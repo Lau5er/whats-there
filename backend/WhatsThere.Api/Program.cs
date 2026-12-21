@@ -20,6 +20,10 @@ var jwtOptions = jwtSection.Get<JwtOptions>() ?? new JwtOptions();
 if (string.IsNullOrWhiteSpace(jwtOptions.Key) || jwtOptions.Key.Length < 32)
     throw new InvalidOperationException("Jwt:Key must be set and at least 32 characters long.");
 
+if (string.IsNullOrWhiteSpace(builder.Configuration["OpenFoodFacts:UserAgent"]))
+    throw new InvalidOperationException(
+        "OpenFoodFacts:UserAgent must be set with your own contact, e.g. \"WhatsThere/1.0 (you@example.com)\".");
+
 builder.Services.Configure<JwtOptions>(jwtSection);
 builder.Services.Configure<OpenFoodFactsOptions>(
     builder.Configuration.GetSection(OpenFoodFactsOptions.SectionName));

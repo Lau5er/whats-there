@@ -29,7 +29,18 @@ dotnet user-secrets set "Geoapify:ApiKey" "YOUR_GEOAPIFY_API_KEY" \
   --project backend/WhatsThere.Api
 ```
 
-### 2. Start the backend
+### 2. Set your Open Food Facts contact
+
+Open Food Facts asks API clients to identify themselves with a contact. Use your own:
+
+```bash
+dotnet user-secrets set "OpenFoodFacts:UserAgent" "WhatsThere/1.0 (you@example.com)" \
+  --project backend/WhatsThere.Api
+```
+
+The backend refuses to start without it.
+
+### 3. Start the backend
 
 From the repository root:
 
@@ -39,7 +50,7 @@ dotnet run --project backend/WhatsThere.Api --launch-profile http
 
 The HTTP profile listens on port `5114`.
 
-### 3. Start the Android app
+### 4. Start the Android app
 
 Start an Android emulator, open the `frontend` directory in Android Studio, and
 run the `app` configuration. In the app's server setup screen, enter:
