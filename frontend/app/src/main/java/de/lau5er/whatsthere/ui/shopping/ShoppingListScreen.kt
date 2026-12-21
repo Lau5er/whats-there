@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.shopping
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.TextButton
@@ -60,8 +61,6 @@ import kotlinx.coroutines.flow.emptyFlow
 data class ShoppingItem(
     val name: String,
     val quantity: Int,
-    val store: String? = null,
-    val price: String? = null,
     val isBought: Boolean = false,
     val id: String = java.util.UUID.randomUUID().toString(),
     val barcode: String? = null,
@@ -116,7 +115,7 @@ fun SearchField(
                 ) {
                     if (searchQuery.isEmpty()) {
                         Text(
-                            text = "Search items...",
+                            text = stringResource(R.string.search_items),
                             color = Color.White.copy(alpha = 0.7f),
                             fontSize = 15.sp
                         )
@@ -130,7 +129,7 @@ fun SearchField(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Clear search",
+                            contentDescription = stringResource(R.string.clear_search),
                             tint = Color.White,
                             modifier = Modifier.size(18.dp)
                         )
@@ -261,7 +260,7 @@ fun ShoppingListScreen(
                                     IconButton(onClick = { isSearching = true }) {
                                         Icon(
                                             imageVector = Icons.Default.Search,
-                                            contentDescription = "Search",
+                                            contentDescription = stringResource(R.string.search),
                                             tint = Color.White,
                                             modifier = Modifier.size(24.dp)
                                         )
@@ -276,7 +275,7 @@ fun ShoppingListScreen(
                                         } else {
                                             Icon(
                                                 imageVector = Icons.Default.Refresh,
-                                                contentDescription = "Refresh",
+                                                contentDescription = stringResource(R.string.refresh),
                                                 tint = Color.White,
                                                 modifier = Modifier.size(24.dp)
                                             )
@@ -286,7 +285,7 @@ fun ShoppingListScreen(
                                         IconButton(onClick = { menuExpanded = true }) {
                                             Icon(
                                                 imageVector = Icons.Default.MoreVert,
-                                                contentDescription = "More",
+                                                contentDescription = stringResource(R.string.more),
                                                 tint = Color.White,
                                                 modifier = Modifier.size(24.dp)
                                             )
@@ -296,7 +295,7 @@ fun ShoppingListScreen(
                                             onDismissRequest = { menuExpanded = false }
                                         ) {
                                             DropdownMenuItem(
-                                                text = { Text("Full sync") },
+                                                text = { Text(stringResource(R.string.full_sync)) },
                                                 onClick = {
                                                     menuExpanded = false
                                                     onFullSync()
@@ -310,7 +309,7 @@ fun ShoppingListScreen(
                                                 }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text("Manage stores") },
+                                                text = { Text(stringResource(R.string.manage_stores)) },
                                                 onClick = {
                                                     menuExpanded = false
                                                     onStoresClick()
@@ -318,7 +317,7 @@ fun ShoppingListScreen(
                                             )
                                             HorizontalDivider()
                                             DropdownMenuItem(
-                                                text = { Text("Finish shopping ($boughtItemCount)") },
+                                                text = { Text(stringResource(R.string.finish_shopping_count, boughtItemCount)) },
                                                 enabled = boughtItemCount > 0,
                                                 onClick = {
                                                     menuExpanded = false
@@ -327,7 +326,7 @@ fun ShoppingListScreen(
                                             )
                                             HorizontalDivider()
                                             DropdownMenuItem(
-                                                text = { Text("Log out") },
+                                                text = { Text(stringResource(R.string.log_out)) },
                                                 onClick = {
                                                     menuExpanded = false
                                                     onLogoutClick()
@@ -343,7 +342,7 @@ fun ShoppingListScreen(
                 navigationIcon = {
                     if (isSearching) {
                         IconButton(onClick = { isSearching = false; searchQuery = "" }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = Color.White)
                         }
                     }
                 },
@@ -374,19 +373,19 @@ fun ShoppingListScreen(
                         stores = stores,
                         selectedStoreId = selectedStoreId,
                         onStoreSelected = onStoreFilterChange,
-                        emptySelectionLabel = "All stores"
+                        emptySelectionLabel = stringResource(R.string.all_stores)
                     )
                     if (selectedStoreId != null) {
                         val selectedStore = stores.firstOrNull { it.chain.id == selectedStoreId }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "Showing ${selectedStore?.chain?.name ?: "selected store"} + general items",
+                                text = stringResource(R.string.showing_store_items, selectedStore?.chain?.name.orEmpty()),
                                 color = TurquoiseDark,
                                 fontSize = 12.sp,
                                 modifier = Modifier.weight(1f)
                             )
                             TextButton(onClick = { onStoreFilterChange(null) }) {
-                                Text("Clear")
+                                Text(stringResource(R.string.clear))
                             }
                         }
                     } else {
@@ -417,7 +416,7 @@ fun ShoppingListScreen(
             if (isSearching && searchQuery.isNotEmpty()) {
                 item {
                     Text(
-                        text = "${filteredItems.size} of ${shoppingItems.size} items match \"$searchQuery\"",
+                        text = stringResource(R.string.search_match, filteredItems.size, shoppingItems.size, searchQuery),
                         color = TextMedium,
                         fontSize = 14.sp,
                         modifier = Modifier.padding(bottom = 8.dp)
@@ -459,9 +458,9 @@ fun ShoppingListScreen(
     if (showFinishShoppingConfirmation) {
         AlertDialog(
             onDismissRequest = { showFinishShoppingConfirmation = false },
-            title = { Text("Finish shopping?") },
+            title = { Text(stringResource(R.string.finish_shopping_title)) },
             text = {
-                Text("Move all $boughtItemCount checked ${if (boughtItemCount == 1) "item" else "items"} to your pantry?")
+                Text(pluralStringResource(R.plurals.move_checked, boughtItemCount, boughtItemCount))
             },
             confirmButton = {
                 TextButton(
@@ -469,11 +468,11 @@ fun ShoppingListScreen(
                         showFinishShoppingConfirmation = false
                         onFinishShopping()
                     }
-                ) { Text("Move to pantry") }
+                ) { Text(stringResource(R.string.move_to_pantry)) }
             },
             dismissButton = {
                 TextButton(onClick = { showFinishShoppingConfirmation = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )
@@ -500,9 +499,9 @@ fun FilterBadge(storeSpecificCount: Int) {
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = if (storeSpecificCount == 0) {
-                    "Available at any store"
+                    stringResource(R.string.available_any_store)
                 } else {
-                    "$storeSpecificCount store-specific items"
+                    pluralStringResource(R.plurals.store_specific_items, storeSpecificCount, storeSpecificCount)
                 },
                 color = TurquoiseDark,
                 fontSize = 12.sp,
@@ -521,21 +520,21 @@ fun Header(itemCount: Int) {
     ) {
         Column {
             Text(
-                text = "WHAT'S THERE?",
+                text = stringResource(R.string.app_tagline),
                 color = Turquoise,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Shopping list",
+                text = stringResource(R.string.shopping_list),
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextDark
             )
         }
         Text(
-            text = "$itemCount items",
+            text = pluralStringResource(R.plurals.items_count, itemCount, itemCount),
             color = TextMedium,
             fontSize = 14.sp,
             fontWeight = FontWeight.Normal
@@ -608,26 +607,11 @@ fun ShoppingItemCard(
                         )
                     }
                 }
-                if (item.store != null && item.price != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = LidlBadge
-                    ) {
-                        Text(
-                            text = "${item.store} ${item.price}",
-                            color = LidlRed,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
             }
             IconButton(onClick = onEdit) {
                 Icon(
                     imageVector = Icons.Default.Edit,
-                    contentDescription = "Edit item",
+                    contentDescription = stringResource(R.string.edit_item),
                     tint = Turquoise
                 )
             }
@@ -635,7 +619,7 @@ fun ShoppingItemCard(
                 IconButton(onClick = onAddToPantry) {
                     Icon(
                         imageVector = Icons.Default.Inventory2,
-                        contentDescription = "Add bought item to pantry",
+                        contentDescription = stringResource(R.string.add_bought_to_pantry),
                         tint = Turquoise
                     )
                 }
@@ -669,7 +653,7 @@ fun BottomBar(
         ) {
             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Add", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.add), fontSize = 16.sp, fontWeight = FontWeight.Medium)
         }
 
         OutlinedButton(
@@ -682,7 +666,7 @@ fun BottomBar(
         ) {
             Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(modifier = Modifier.width(4.dp))
-            Text("Pantry", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.pantry), fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
     }
 }

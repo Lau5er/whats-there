@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.sync
 
+import de.lau5er.whatsthere.R
 import android.content.Context
 import android.util.Log
 import androidx.work.CoroutineWorker
@@ -33,7 +34,7 @@ class SyncWorker(
             onFailure = {
                 Log.e(TAG, "Sync failed; WorkManager will retry", it)
                 sessionStore.lastSyncError =
-                    "Sync failed. Your changes remain saved on this device and will be retried."
+                    applicationContext.getString(R.string.sync_failed)
                 Result.retry()
             }
         )

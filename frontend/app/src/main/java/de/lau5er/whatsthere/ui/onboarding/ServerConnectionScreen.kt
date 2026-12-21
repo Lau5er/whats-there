@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui.onboarding
 
+import de.lau5er.whatsthere.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -55,7 +57,7 @@ fun ServerConnectionScreen(
     val trimmedUrl = serverUrl.trim()
     val isValidUrl = trimmedUrl.startsWith("http://") || trimmedUrl.startsWith("https://")
     val urlError = if (trimmedUrl.isNotEmpty() && !isValidUrl) {
-        "URL must start with http:// or https://"
+        stringResource(R.string.url_scheme)
     } else {
         null
     }
@@ -75,11 +77,7 @@ fun ServerConnectionScreen(
                 onConnected()
             } else {
                 val e = result.exceptionOrNull()
-                errorMessage = if (e != null) {
-                    "Server not reachable: ${e.javaClass.simpleName}: ${e.message ?: "no message"}"
-                } else {
-                    "Server not reachable: unknown error"
-                }
+                errorMessage = context.getString(R.string.server_unreachable, e?.message ?: e?.javaClass?.simpleName.orEmpty())
             }
         }
     }
@@ -90,23 +88,22 @@ fun ServerConnectionScreen(
         if (granted) {
             connect()
         } else {
-            errorMessage = "Local network access is required to reach the backend. " +
-                "Allow it for What's There in the app settings."
+            errorMessage = context.getString(R.string.local_network_required)
         }
     }
 
-    OnboardingScaffold(title = "Connect to Server") {
+    OnboardingScaffold(title = stringResource(R.string.connect_title)) {
         OnboardingHeader(
-            headline = "Connect to server",
-            subtitle = "Enter your backend URL to get started"
+            headline = stringResource(R.string.connect_title),
+            subtitle = stringResource(R.string.connect_subtitle)
         )
 
         OutlinedTextField(
             value = serverUrl,
             onValueChange = { serverUrl = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Server URL") },
-            placeholder = { Text("http://brobook:5114") },
+            label = { Text(stringResource(R.string.server_url)) },
+            placeholder = { Text("https://whatsthere.example.com") },
             singleLine = true,
             enabled = !isLoading,
             isError = urlError != null,
@@ -154,7 +151,7 @@ fun ServerConnectionScreen(
                     strokeWidth = 2.dp
                 )
             } else {
-                Text(text = "Connect", fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.connect), fontWeight = FontWeight.Bold)
             }
         }
 

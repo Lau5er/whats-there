@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui.pantry
 
+import de.lau5er.whatsthere.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -64,7 +66,7 @@ fun AddPantryItemDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add to Pantry") },
+        title = { Text(stringResource(R.string.add_to_pantry)) },
         text = {
             Column {
                 // Product info preview
@@ -74,7 +76,7 @@ fun AddPantryItemDialog(
                             .data(suggestedImageUrl)
                             .crossfade(true)
                             .build(),
-                        contentDescription = "Product image",
+                        contentDescription = stringResource(R.string.product_image),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(120.dp)
@@ -85,7 +87,7 @@ fun AddPantryItemDialog(
                 }
                 if (suggestedBrand != null && suggestedBrand.isNotBlank()) {
                     Text(
-                        text = "Brand: $suggestedBrand",
+                        text = stringResource(R.string.brand_value, suggestedBrand),
                         color = TextMedium,
                         fontSize = 12.sp,
                         modifier = Modifier.fillMaxWidth()
@@ -93,7 +95,7 @@ fun AddPantryItemDialog(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
                 Text(
-                    text = "Barcode: $barcode",
+                    text = stringResource(R.string.barcode_value, barcode),
                     color = TextMedium,
                     fontSize = 12.sp
                 )
@@ -105,7 +107,7 @@ fun AddPantryItemDialog(
                 OutlinedTextField(
                     value = nameValue,
                     onValueChange = { nameValue = it },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(R.string.name)) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -127,7 +129,7 @@ fun AddPantryItemDialog(
                 OutlinedTextField(
                     value = quantityValue,
                     onValueChange = { quantityValue = it },
-                    label = { Text("Quantity") },
+                    label = { Text(stringResource(R.string.quantity)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier
@@ -162,12 +164,12 @@ fun AddPantryItemDialog(
                     contentColor = Color.White
                 )
             ) {
-                Text("Confirm")
+                Text(stringResource(R.string.confirm))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.cancel))
             }
         }
     )
@@ -203,13 +205,13 @@ fun EditPantryItemDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit pantry item") },
+        title = { Text(stringResource(R.string.edit_pantry_item)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = nameValue,
                     onValueChange = { nameValue = it },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(R.string.name)) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -229,7 +231,7 @@ fun EditPantryItemDialog(
                 OutlinedTextField(
                     value = quantityValue,
                     onValueChange = { quantityValue = it },
-                    label = { Text("Quantity") },
+                    label = { Text(stringResource(R.string.quantity)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier
@@ -248,7 +250,7 @@ fun EditPantryItemDialog(
                 )
                 if (selectedDate != null) {
                     TextButton(onClick = { selectedDate = null }) {
-                        Text("Remove expiry date")
+                        Text(stringResource(R.string.remove_expiry))
                     }
                 }
             }
@@ -268,10 +270,10 @@ fun EditPantryItemDialog(
                     contentColor = Color.White
                 )
             ) {
-                Text("Save")
+                Text(stringResource(R.string.save))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 
     if (showDatePicker) {
@@ -294,14 +296,14 @@ fun DatePickerField(
     OutlinedTextField(
         value = selectedDate?.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) ?: "",
         onValueChange = {},
-        label = { Text("Expiry date (optional)") },
+        label = { Text(stringResource(R.string.expiry_optional)) },
         singleLine = true,
         readOnly = true,
         trailingIcon = {
             IconButton(onClick = onDateClick) {
                 Icon(
                     imageVector = Icons.Default.CalendarMonth,
-                    contentDescription = "Select expiry date",
+                    contentDescription = stringResource(R.string.select_expiry),
                     tint = Turquoise
                 )
             }
@@ -322,7 +324,7 @@ fun SimpleDatePickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Select expiry date") },
+        title = { Text(stringResource(R.string.select_expiry)) },
         text = {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -362,12 +364,12 @@ fun SimpleDatePickerDialog(
                     // Invalid date, ignore
                 }
             }) {
-                Text("OK")
+                Text(stringResource(R.string.ok))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.cancel))
             }
         }
     )
@@ -386,7 +388,7 @@ fun NumberPicker(
         IconButton(onClick = { onValueChange(value + 1) }, enabled = value < range.last) {
             Icon(
                 imageVector = Icons.Default.KeyboardArrowUp,
-                contentDescription = "Increase",
+                contentDescription = stringResource(R.string.increase),
                 tint = Turquoise
             )
         }
@@ -400,7 +402,7 @@ fun NumberPicker(
         IconButton(onClick = { onValueChange(value - 1) }, enabled = value > range.first) {
             Icon(
                 imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = "Decrease",
+                contentDescription = stringResource(R.string.decrease),
                 tint = Turquoise
             )
         }

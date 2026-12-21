@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui
 
+import de.lau5er.whatsthere.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -14,8 +16,8 @@ import de.lau5er.whatsthere.network.ConnectionStatus
 @Composable
 fun ConnectionStatusBanner(status: ConnectionStatus, syncError: String? = null) {
     val message = syncError ?: when (status) {
-        ConnectionStatus.OFFLINE -> "Offline – changes are saved on this device and will sync when you're back online."
-        ConnectionStatus.SERVER_UNAVAILABLE -> "Server unavailable – changes are saved on this device and will sync when the server responds."
+        ConnectionStatus.OFFLINE -> stringResource(R.string.status_offline)
+        ConnectionStatus.SERVER_UNAVAILABLE -> stringResource(R.string.status_server_down)
         else -> return
     }
     val isSyncError = syncError != null

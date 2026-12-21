@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.pantry
 
+import de.lau5er.whatsthere.R
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -41,6 +42,8 @@ class PantryViewModel(application: Application) : AndroidViewModel(application) 
         .map { infos -> infos.any { it.state in setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+
     fun refresh(fullSync: Boolean = false) {
         SyncScheduler.enqueueManual(getApplication<Application>(), fullSync)
     }
@@ -51,31 +54,31 @@ class PantryViewModel(application: Application) : AndroidViewModel(application) 
 
     fun addItem(
         name: String, quantity: Int, barcode: String?, expiryDate: Long?, imageUrl: String? = null, storeId: String? = null
-    ) = run("Could not add pantry item") {
+    ) = run(R.string.err_add_item) {
         app.pantry.add(requireHousehold(), name, quantity, barcode, expiryDate, imageUrl, storeId)
     }
 
-    fun updateQuantity(id: String, quantity: Int) = run("Could not update quantity") {
+    fun updateQuantity(id: String, quantity: Int) = run(R.string.err_update_item) {
         app.pantry.updateQuantity(id, quantity)
     }
 
     fun updateItem(id: String, name: String, quantity: Int, expiryDate: Long?, storeId: String?) =
-        run("Could not update pantry item") { app.pantry.updateItem(id, name, quantity, expiryDate, storeId) }
+        run(R.string.err_update_item) { app.pantry.updateItem(id, name, quantity, expiryDate, storeId) }
 
-    fun deleteItem(id: String) = run("Could not delete pantry item") {
+    fun deleteItem(id: String) = run(R.string.err_delete_item) {
         app.pantry.deleteItem(id)
     }
 
-    fun addToShoppingList(item: PantryItem, quantity: Int) = run("Could not add item to shopping list") {
-        val list = app.currentList.first() ?: error("Create a shopping list first.")
+    fun addToShoppingList(item: PantryItem, quantity: Int) = run(R.string.err_add_item) {
+        val list = app.currentList.first() ?: error(str(R.string.need_list))
         app.pantry.addToShoppingList(item, quantity, list.id)
-        _messages.send("${item.name} added to ${list.name}")
+        _messages.send(str(R.string.added_to_list, item.name, list.name))
     }
 
     private suspend fun requireHousehold(): String =
-        app.currentHousehold.first()?.id ?: error("Join or create a household first.")
+        app.currentHousehold.first()?.id ?: error(str(R.string.need_household))
 
-    private fun run(failureMessage: String, operation: suspend () -> Unit) {
+    private fun run(failure: Int, operation: suspend () -> Unit) {
         viewModelScope.launch {
             try {
                 operation()
@@ -83,7 +86,7 @@ class PantryViewModel(application: Application) : AndroidViewModel(application) 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _messages.send("$failureMessage: ${e.message ?: "Please try again."}")
+                _messages.send(str(R.string.error_with_reason, str(failure), e.message ?: str(R.string.try_again_later)))
             }
         }
     }

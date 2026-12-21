@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.stores
 
+import de.lau5er.whatsthere.R
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -30,21 +31,21 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun autocompleteAddress(text: String) = geocodingRepository.autocomplete(text)
 
     fun addStore(name: String) {
-        runOperation("Could not add store") {
+        runOperation(R.string.err_store) {
             repository.addStore(name)
             SyncScheduler.enqueueOneTime(getApplication<Application>())
         }
     }
 
     fun updateStore(id: String, name: String) {
-        runOperation("Could not update store") {
+        runOperation(R.string.err_store) {
             repository.updateStore(id, name)
             SyncScheduler.enqueueOneTime(getApplication<Application>())
         }
     }
 
     fun deleteStore(id: String) {
-        runOperation("Could not delete store") {
+        runOperation(R.string.err_store) {
             repository.deleteStore(id)
             SyncScheduler.enqueueOneTime(getApplication<Application>())
         }
@@ -57,7 +58,7 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
         longitude: Double,
         radiusMeters: Int
     ) {
-        runOperation("Could not add store location") {
+        runOperation(R.string.err_location) {
             repository.addLocation(storeId, name, latitude, longitude, radiusMeters)
             SyncScheduler.enqueueOneTime(getApplication<Application>())
         }
@@ -70,21 +71,21 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
         longitude: Double,
         radiusMeters: Int
     ) {
-        runOperation("Could not update store location") {
+        runOperation(R.string.err_location) {
             repository.updateLocation(id, name, latitude, longitude, radiusMeters)
             SyncScheduler.enqueueOneTime(getApplication<Application>())
         }
     }
 
     fun deleteLocation(id: String) {
-        runOperation("Could not delete store location") {
+        runOperation(R.string.err_location) {
             repository.deleteLocation(id)
             SyncScheduler.enqueueOneTime(getApplication<Application>())
         }
     }
 
     private fun runOperation(
-        failureMessage: String,
+        failure: Int,
         operation: suspend () -> Unit
     ) {
         viewModelScope.launch {
@@ -93,7 +94,9 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _messages.send("$failureMessage: ${e.message ?: "Please try again."}")
+                _messages.send(getApplication<Application>().run {
+                    getString(R.string.error_with_reason, getString(failure), e.message ?: getString(R.string.try_again_later))
+                })
             }
         }
     }

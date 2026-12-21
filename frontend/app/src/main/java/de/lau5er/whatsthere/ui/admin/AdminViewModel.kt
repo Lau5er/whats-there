@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.admin
 
+import de.lau5er.whatsthere.R
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -57,7 +58,7 @@ class AdminViewModel(application: Application) : AndroidViewModel(application) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _messages.send(e.message ?: "Please try again.")
+            _messages.send(e.message ?: getApplication<Application>().getString(R.string.try_again_later))
         }
     }
 }

@@ -73,7 +73,7 @@ class HouseholdsViewModel(application: Application) : AndroidViewModel(applicati
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _messages.send(e.message ?: "Please try again.")
+            _messages.send(e.message ?: getApplication<Application>().getString(R.string.try_again_later))
         }
     }
 
@@ -84,7 +84,7 @@ class HouseholdsViewModel(application: Application) : AndroidViewModel(applicati
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _messages.send(e.message ?: "Please try again.")
+            _messages.send(e.message ?: getApplication<Application>().getString(R.string.try_again_later))
         }
     }
 }
