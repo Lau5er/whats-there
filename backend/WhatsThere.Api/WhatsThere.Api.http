@@ -1,0 +1,159 @@
+@HostAddress = http://localhost:5114
+
+### 1. Health Check
+GET {{HostAddress}}/api/v1/health
+Accept: application/json
+
+###
+
+### 2. Auth: Registrieren
+# Speichert Access- und Refresh-Token in den globalen Variablen.
+POST {{HostAddress}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "username": "anna",
+  "password": "test1234"
+}
+
+> {%
+    client.global.set("authToken", response.body.accessToken);
+    client.global.set("refreshToken", response.body.refreshToken);
+%}
+
+###
+
+### 3. Auth: Login
+POST {{HostAddress}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "username": "anna",
+  "password": "test1234"
+}
+
+> {%
+    client.global.set("authToken", response.body.accessToken);
+    client.global.set("refreshToken", response.body.refreshToken);
+%}
+
+###
+
+### 4. Auth: Access- und Refresh-Token erneuern
+POST {{HostAddress}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+> {%
+    client.global.set("authToken", response.body.accessToken);
+    client.global.set("refreshToken", response.body.refreshToken);
+%}
+
+###
+
+### 5. Products: Produkt per Barcode abfragen
+GET {{HostAddress}}/api/v1/products/4001724033501
+Accept: application/json
+Authorization: Bearer {{authToken}}
+
+###
+
+### 6. Geocoding: Adressvorschlaege suchen
+GET {{HostAddress}}/api/v1/geocoding/autocomplete?text=Trollhättan&lang=de&limit=5
+Accept: application/json
+Authorization: Bearer {{authToken}}
+
+###
+
+### 7. Sync: Initialer Abgleich (alle Daten abrufen)
+# null als lastSyncTimestamp startet einen vollstaendigen Abgleich.
+POST {{HostAddress}}/api/v1/sync
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "lastSyncTimestamp": null,
+  "storeChains": [],
+  "storeLocations": [],
+  "shoppingItems": [],
+  "pantryItems": []
+}
+
+###
+
+### 8. Sync: Aenderungen fuer alle Entitaeten hochladen
+POST {{HostAddress}}/api/v1/sync
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "lastSyncTimestamp": "2026-10-27T10:00:00Z",
+  "storeChains": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440001",
+      "name": "Lidl",
+      "brandColor": "#0050AA",
+      "logoUrl": "https://example.com/logos/lidl.png",
+      "updatedAt": "2026-10-27T14:00:00Z",
+      "isDeleted": false,
+      "deletedAt": null,
+      "version": 1
+    }
+  ],
+  "storeLocations": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440002",
+      "storeId": "550e8400-e29b-41d4-a716-446655440001",
+      "name": "Lidl Trollhättan Centrum",
+      "latitude": 58.2833,
+      "longitude": 12.2833,
+      "radiusMeters": 200,
+      "updatedAt": "2026-10-27T14:00:00Z",
+      "isDeleted": false,
+      "deletedAt": null,
+      "version": 1
+    }
+  ],
+  "shoppingItems": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440003",
+      "name": "Hafermilch Barista",
+      "quantity": 2,
+      "barcode": "4008400404127",
+      "isBought": false,
+      "storeId": "550e8400-e29b-41d4-a716-446655440001",
+      "updatedAt": "2026-10-27T14:00:00Z",
+      "isDeleted": false,
+      "deletedAt": null,
+      "version": 1
+    }
+  ],
+  "pantryItems": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440004",
+      "name": "Spaghetti No. 5",
+      "barcode": null,
+      "imageUrl": null,
+      "quantity": 3,
+      "expiryDate": "2027-06-01T00:00:00Z",
+      "storeId": "550e8400-e29b-41d4-a716-446655440001",
+      "updatedAt": "2026-10-27T14:00:00Z",
+      "isDeleted": false,
+      "deletedAt": null,
+      "version": 1
+    }
+  ]
+}
+
+###
+
+### 9. Auth: Logout (Refresh-Token widerrufen)
+POST {{HostAddress}}/api/v1/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}

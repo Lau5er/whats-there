@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net">
+  <diagram name="Wireframe 2: Pantry" id="pantry">
+    <mxGraphModel dx="721" dy="615" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        
+        <!-- Header Bar -->
+        <mxCell id="hdr" value="🏠 Pantry" style="html;whiteSpace=wrap;spacingTop=16;spacingBottom=16;fillColor=#00BCD4;fontColor=#ffffff;fontSize=20;fontStyle=1;strokeColor=#00BCD4;" vertex="1" parent="0">
+          <mxGeometry x="0" y="0" width="827" height="56" as="geometry" />
+        </mxCell>
+        
+        <!-- Search icon in header right -->
+        <mxCell id="search" value="🔍" style="html;whiteSpace=wrap;spacingTop=16;spacingBottom=16;fillColor=#2196F3;fontColor=#ffffff;fontStyle=1;strokeColor=#2196F3;rounded=1;" vertex="1" parent="0">
+          <mxGeometry x="735" y="10" width="56" height="36" as="geometry" />
+        </mxCell>
+        
+        <!-- Search Bar -->
+        <mxCell id="searchBar" value="🔍 Search..." style="html;whiteSpace=wrap;fontColor=#999999;fontSize=14;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="120" y="80" width="620" height="48" as="geometry" />
+          <mxCell style="fillColor=#f5f5f5;strokeColor=#e0e0e0;strokeWidth=1;rounded=4;" vertex="1" parent="0">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </mxCell>
+        
+        <!-- Item Card 1: Milk -->
+        <mxCell id="card1" value="" style="fillColor=#ffffff;strokeColor=#eeeeee;strokeWidth=1;rounded=1;" vertex="1" parent="0">
+          <mxGeometry x="120" y="145" width="620" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="icon1" value="🥛" style="html;whiteSpace=wrap;fontSize=20;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="145" y="155" width="36" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="item1" value="Milk (2)" style="html;whiteSpace=wrap;fontColor=#000000;fontSize=16;fontStyle=1;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="195" y="152" width="150" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="expiry1" value="⏰ 2 days" style="html;whiteSpace=wrap;fontColor=#666666;fontSize=12;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="500" y="154" width="100" height="20" as="geometry" />
+        </mxCell>
+        
+        <!-- Item Card 2: Bread -->
+        <mxCell id="card2" value="" style="fillColor=#ffffff;strokeColor=#eeeeee;strokeWidth=1;rounded=1;" vertex="1" parent="0">
+          <mxGeometry x="120" y="210" width="620" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="icon2" value="🍞" style="html;whiteSpace=wrap;fontSize=20;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="145" y="220" width="36" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="item2" value="Bread (1)" style="html;whiteSpace=wrap;fontColor=#000000;fontSize=16;fontStyle=1;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="195" y="217" width="150" height="24" as="geometry" />
+        </mxCell>
+        
+        <!-- Item Card 3: Salt -->
+        <mxCell id="card3" value="" style="fillColor=#ffffff;strokeColor=#eeeeee;strokeWidth=1;rounded=1;" vertex="1" parent="0">
+          <mxGeometry x="120" y="275" width="620" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="icon3" value="🧂" style="html;whiteSpace=wrap;fontSize=20;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="145" y="285" width="36" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="item3" value="Salt (1)" style="html;whiteSpace=wrap;fontColor=#000000;fontSize=16;fontStyle=1;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="195" y="282" width="150" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="expiry3" value="⏰ 5 days" style="html;whiteSpace=wrap;fontColor=#666666;fontSize=12;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="500" y="284" width="100" height="20" as="geometry" />
+        </mxCell>
+        
+        <!-- FAB: Add Product -->
+        <mxCell id="fab" value="+ Add Product" style="html;whiteSpace=wrap;spacingTop=12;spacingBottom=12;fillColor=#00BCD4;fontColor=#ffffff;fontSize=16;fontStyle=1;strokeColor=#00BCD4;rounded=4;" vertex="1" parent="0">
+          <mxGeometry x="120" y="360" width="280" height="48" as="geometry" />
+        </mxCell>
+        
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net">
+  <diagram name="Wireframe 1: Server Connection" id="server">
+    <mxGraphModel dx="721" dy="615" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        
+        <!-- Header Bar -->
+        <mxCell id="hdr" value="Connect to Server" style="html;whiteSpace=wrap;spacingTop=16;spacingBottom=16;fillColor=#00BCD4;fontColor=#ffffff;fontSize=20;fontStyle=1;strokeColor=#00BCD4;" vertex="1" parent="0">
+          <mxGeometry x="0" y="0" width="827" height="56" as="geometry" />
+        </mxCell>
+        
+        <!-- Subtitle -->
+        <mxCell id="sub" value="Enter your backend URL to get started" style="html;whiteSpace=wrap;fontColor=#666666;fontSize=14;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="120" y="100" width="620" height="24" as="geometry" />
+        </mxCell>
+        
+        <!-- Server URL Input -->
+        <mxCell id="inputUrl" value="http://10.0.2.2:5000" style="html;whiteSpace=wrap;fontColor=#000000;fontSize=14;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="120" y="140" width="620" height="48" as="geometry" />
+          <mxCell style="fillColor=#ffffff;strokeColor=#cccccc;strokeWidth=1;rounded=4;" vertex="1" parent="0">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </mxCell>
+        
+        <!-- Health Check Button -->
+        <mxCell id="btnHealth" value="Check Connection" style="html;whiteSpace=wrap;spacingTop=10;spacingBottom=10;fillColor=#00BCD4;fontColor=#ffffff;fontSize=16;fontStyle=1;strokeColor=#00BCD4;rounded=4;" vertex="1" parent="0">
+          <mxGeometry x="120" y="210" width="280" height="48" as="geometry" />
+        </mxCell>
+        
+        <!-- Status indicator -->
+        <mxCell id="status" value="Status: Not connected" style="html;whiteSpace=wrap;fontColor=#999999;fontSize=12;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="120" y="280" width="300" height="20" as="geometry" />
+        </mxCell>
+        
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

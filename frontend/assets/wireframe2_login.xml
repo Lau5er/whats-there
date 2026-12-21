@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net">
+  <diagram name="Wireframe 2: Login" id="login">
+    <mxGraphModel dx="721" dy="615" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        
+        <!-- Header Bar -->
+        <mxCell id="hdr" value="Login" style="html;whiteSpace=wrap;spacingTop=16;spacingBottom=16;fillColor=#00BCD4;fontColor=#ffffff;fontSize=20;fontStyle=1;strokeColor=#00BCD4;" vertex="1" parent="0">
+          <mxGeometry x="0" y="0" width="827" height="56" as="geometry" />
+        </mxCell>
+        
+        <!-- Username Label -->
+        <mxCell id="lblUser" value="Username" style="html;whiteSpace=wrap;fontColor=#000000;fontSize=14;fontStyle=1;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="120" y="100" width="200" height="24" as="geometry" />
+        </mxCell>
+        
+        <!-- Username Input -->
+        <mxCell id="inputUser" value="" style="html;whiteSpace=wrap;fontColor=#000000;fontSize=14;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="120" y="130" width="620" height="48" as="geometry" />
+          <mxCell style="fillColor=#ffffff;strokeColor=#cccccc;strokeWidth=1;rounded=4;" vertex="1" parent="0">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </mxCell>
+        
+        <!-- Password Label -->
+        <mxCell id="lblPass" value="Password" style="html;whiteSpace=wrap;fontColor=#000000;fontSize=14;fontStyle=1;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="120" y="200" width="200" height="24" as="geometry" />
+        </mxCell>
+        
+        <!-- Password Input -->
+        <mxCell id="inputPass" value="" style="html;whiteSpace=wrap;fontColor=#000000;fontSize=14;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="120" y="230" width="620" height="48" as="geometry" />
+          <mxCell style="fillColor=#ffffff;strokeColor=#cccccc;strokeWidth=1;rounded=4;" vertex="1" parent="0">
+            <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+        </mxCell>
+        
+        <!-- Login Button -->
+        <mxCell id="btnLogin" value="Login" style="html;whiteSpace=wrap;spacingTop=10;spacingBottom=10;fillColor=#00BCD4;fontColor=#ffffff;fontSize=16;fontStyle=1;strokeColor=#00BCD4;rounded=4;" vertex="1" parent="0">
+          <mxGeometry x="120" y="300" width="280" height="48" as="geometry" />
+        </mxCell>
+        
+        <!-- No Register -->
+        <mxCell id="note" value="No registration — login only" style="html;whiteSpace=wrap;fontColor=#999999;fontSize=12;strokeColor=none;" vertex="1" parent="0">
+          <mxGeometry x="120" y="365" width="250" height="20" as="geometry" />
+        </mxCell>
+        
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

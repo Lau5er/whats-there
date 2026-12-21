@@ -1,0 +1,9 @@
+namespace WhatsThere.Api.Options;
+
+public sealed class GeoapifyOptions
+{
+    public const string SectionName = "Geoapify";
+
+    public string ApiKey { get; set; } = string.Empty;
+    public string BaseUrl { get; set; } = "https://api.geoapify.com";
+}

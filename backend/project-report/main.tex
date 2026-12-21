@@ -1,0 +1,253 @@
+\documentclass[stu, floatsintext, a4paper, 12pt]{apa7}
+
+% --- Wichtige Pakete ---
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{csquotes}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{setspace}
+\onehalfspacing
+
+% --- APA 7 Literatur-Setup (Biber) ---
+\usepackage[style=apa, backend=biber]{biblatex}
+\addbibresource{references.bib}
+
+% --- Code-Design für C# ---
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.96,0.96,0.94}
+\definecolor{csharpblue}{rgb}{0.1,0.3,0.85}
+
+\lstloadlanguages{[Sharp]C}
+\lstdefinestyle{csharpstyle}{
+    language=[Sharp]C,
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{csharpblue}\bfseries,
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2,
+    morekeywords={var, async, await, record, init, ValueTask, primary}
+}
+\lstset{style=csharpstyle}
+
+% --- Deckblatt-Angaben ---
+\title{Technical Backend Report: "What's There?" -- A Synchronization REST API in .NET 10}
+\shorttitle{Technical Report: Backend Architecture}
+\author{Linus Hager}
+\authorsaffiliations{University West}
+\course{Advanced C\# Programming / APR400}
+\professor{Andreas Mikko, William Jobe}
+\duedate{\today}
+
+% --- Absatzeinzug entfernen & Abstand zwischen Absätzen setzen ---
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+
+\begin{document}
+
+\maketitle
+
+% ==========================================================
+\section{Project Description and Technology Stack}
+% ==========================================================
+
+\subsection{Application Purpose and Core Functionality}
+The backend of "What's There?" serves as the centralized persistence, synchronization, and catalog integration service for an offline-first pantry inventory and shopping list application. Its primary operational requirement is reconciling data divergence that occurs when distributed mobile clients mutate state locally while disconnected from cellular networks.
+
+To support this model, the backend exposes RESTful endpoints for identity management, barcode product lookups, text-based geocoding autocompletion, and delta-based state synchronization. The central synchronization boundary (\texttt{POST /api/v1/sync}) receives client mutations and returns incremental server updates based on high-precision UTC timestamps (\texttt{LastSyncTimestamp}). Conflict resolution adheres to a Last-Write-Wins (LWW) policy comparing entity \texttt{UpdatedAt} timestamps; incoming mutations overwrite existing server records only if their client modification timestamp is strictly newer. While an entity \texttt{Version} property is incremented, timestamps govern conflict decisions. Historical deletions are handled through soft-delete tombstones (\texttt{IsDeleted}, \texttt{DeletedAt}), allowing clients whose last sync predates a deletion to receive its tombstone during subsequent requests.
+
+User registration is documented in the OpenAPI contract but is currently disabled at runtime; \texttt{WhatsThere.Api/Controllers/AuthController.cs} returns a \texttt{409 Conflict} status, requiring users to log in with an existing account (which can be initialized during development via seeding configuration in \texttt{WhatsThere.Api/Program.cs}).
+
+\subsection{Technology Selection and Implementation Rationale}
+The application is implemented as an \textbf{ASP.NET Core Web API} targeting the \textbf{.NET 10} runtime with Nullable Reference Types enabled. The technical stack balances type safety, asynchronous runtime efficiency, and lightweight deployment:
+
+\begin{itemize}
+    \item \textbf{Framework (.NET 10 \& ASP.NET Core):} Selected for its asynchronous HTTP pipeline, built-in dependency injection, and native JSON serialization.
+    \item \textbf{Object-Relational Mapping (Entity Framework Core):} Persistence is abstracted using EF Core with the official SQLite provider, persisting into a local database file (\texttt{whatsthere.db}) configured in \texttt{WhatsThere.Api/Program.cs}. SQLite provides full transactional ACID guarantees without introducing external database server overhead.
+    \item \textbf{Authentication and Cryptography (JWT \& BCrypt):} User identity is validated via standard ASP.NET Core JWT Bearer authentication. In \texttt{WhatsThere.Api/Program.cs}, configuration validation enforces a signing secret of at least 32 characters, alongside issuer, audience, and expiration checks with a 30-second clock-skew tolerance. Passwords are \textbf{hashed} using \textbf{BCrypt.Net-Next} to mitigate credential database exposure. Refresh tokens are hashed using SHA-256 before database storage and rotated upon renewal.
+    \item \textbf{Contract-First Code Generation (NSwag):} The API surface is governed by an OpenAPI specification (\texttt{WhatsThere.Api/openapi.yaml}). \texttt{NSwag.MSBuild} compiles strongly typed C\# controller base classes and DTOs into \texttt{Generated/OpenApiGenerated.cs}, aligning runtime signatures directly with the specification.
+    \item \textbf{External Integration Clients:} Outbound communication is managed via \texttt{IHttpClientFactory}, providing connection pooling when querying Open Food Facts for barcode metadata and Geoapify for address search returning geographic coordinates.
+\end{itemize}
+
+% ==========================================================
+\section{Advanced C\# Concepts Used}
+% ==========================================================
+The implementation leverages modern C\# language features to enforce non-blocking execution, shallow immutability, and null safety.
+
+\subsection{Asynchronous Programming and Cooperative Cancellation}
+In high-throughput server runtimes, blocking worker threads during network or database operations degrades scalability and can exhaust the ASP.NET Core thread pool. To maintain non-blocking execution, database and HTTP I/O operations across request endpoints are predominantly implemented asynchronously using C\#'s \texttt{async} and \texttt{await} keywords. Startup operations in \texttt{WhatsThere.Api/Program.cs} (such as applying schema migrations and seeding development data) remain synchronous, isolating asynchronous mechanics strictly to request pipelines.
+
+In \texttt{WhatsThere.Api/Controllers/SyncController.cs}, asynchronous processing is used across multi-entity reconciliation routines. Furthermore, cooperative cancellation is incorporated in \texttt{WhatsThere.Api/Controllers/GeocodingController.cs} by propagating the ambient \texttt{HttpContext.RequestAborted} token directly into \texttt{HttpClient.GetAsync}, \texttt{ReadAsStreamAsync}, and \texttt{JsonSerializer.DeserializeAsync}. In \texttt{SyncController.cs}, the cancellation token is likewise forwarded to EF Core queries. This ensures that if a mobile client disconnects prematurely, pending database and downstream network operations can be cooperatively cancelled.
+
+\subsection{LINQ Query Construction and Entity Materialization}
+Entity Framework Core relies on LINQ expression trees to translate high-level C\# expressions into parameterized SQL queries executed by the database engine. In \texttt{WhatsThere.Api/Controllers/SyncController.cs}, query construction separates user-scoped filtering, synchronization timestamp constraints, and requested entity identifiers across multiple composable steps. These expressions are translated by SQLite into SQL, filtering records before data crosses the process boundary.
+
+During the merge phase, \texttt{SyncController.cs} extracts an identifier list from incoming DTOs via \texttt{.Select(x => x.Id).ToList()}. EF Core then executes a database query using \texttt{ToDictionaryAsync} to load matching entities directly into a dictionary keyed by ID. The subsequent reconciliation for each inbound item is resolved locally in memory using \texttt{TryGetValue}. This establishes a clear separation: database queries retrieve candidate sets via indexed lookups, while entity-level field matching is resolved through fast in-memory dictionary access.
+
+\subsection{Records, Primary Constructors, and Relational Pattern Matching}
+Modern C\# introduces language idioms that enhance immutability and code conciseness. In \texttt{WhatsThere.Api/Services/Products/OpenFoodFactsProductLookupStrategy.cs}, private positional records with \texttt{[property: JsonPropertyName]} attributes map deserialized external JSON responses. Positional records provide shallow immutability via init-only properties and value-based equality, preventing accidental state mutation after data ingestion.
+
+Primary constructors are applied across controllers and services, such as \texttt{WhatsThere.Api/Controllers/ProductController.cs} and \texttt{WhatsThere.Api/Controllers/AuthController.cs}, eliminating repetitive field assignment boilerplate during dependency injection. Furthermore, relational pattern matching is utilized inline within \texttt{GeocodingController.AutocompleteAddress} to enforce spatial coordinate validation cleanly without nested conditional operators:
+
+\begin{lstlisting}[caption={Schematic Relational Pattern Matching in GeocodingController.cs}]
+// Validating geographic coordinate ranges within address filtering
+lat is >= -90.0 and <= 90.0 && lon is >= -180.0 and <= 180.0
+\end{lstlisting}
+
+% ==========================================================
+\section{Approach to Unit Tests}
+% ==========================================================
+
+\subsection{Development Methodology: Pragmatic Test-After versus TDD}
+While Test-Driven Development (TDD) advocates writing failing unit tests before implementing application logic, a pragmatic \textbf{Code-First / Test-After} approach was adopted for this project. During initial development, domain models, database relationships, and OpenAPI specifications evolved rapidly. Adhering strictly to TDD in this exploratory phase introduces substantial maintenance overhead, as minor schema refactorings frequently invalidate existing unit test assertions.
+
+Instead, the development process combined exploratory API testing with automated regression test suites. During early iterations, endpoints and routing behaviors were verified interactively by dispatching manual HTTP requests against the running endpoints. Once database contracts, serialization schemas, and core routing stabilized, automated unit test suites were implemented in the \texttt{WhatsThere.Api.Tests} project using \textbf{xUnit v3} (with \texttt{coverlet.collector} gathering coverage metrics) to safeguard critical synchronization and cryptographic invariants against future regressions.
+
+\subsection{Relational In-Memory SQLite Test Fixtures}
+A common challenge in testing Entity Framework Core applications is choosing an appropriate test persistence mechanism. While EF Core provides a generic in-memory database provider, it does not enforce relational integrity, foreign key constraints, or SQL column types \parencite{microsoft2026testing}. Consequently, passing tests against the generic in-memory provider can still fail in production SQLite environments.
+
+To eliminate this discrepancy, the test suite executes persistence tests against an in-memory SQLite database instance (\texttt{Data Source=:memory:}) held open for the duration of each test fixture:
+
+\begin{lstlisting}[caption={Schematic SQLite In-Memory Setup in SyncControllerTest.cs}]
+var connection = new SqliteConnection("Data Source=:memory:");
+await connection.OpenAsync();
+var options = new DbContextOptionsBuilder<AppDbContext>()
+    .UseSqlite(connection)
+    .Options;
+using var context = new AppDbContext(options);
+await context.Database.EnsureCreatedAsync();
+\end{lstlisting}
+
+Implemented in \texttt{WhatsThere.Api.Tests/Controllers/SyncControllerTest.cs} and \texttt{ProductControllerTest.cs}, this configuration exercises the active EF Core entity model against the real relational SQLite provider via \texttt{EnsureCreatedAsync}. While this approach builds the schema directly from model metadata rather than executing the historical migration pipeline, it accurately tests column mappings, entity relations, and database constraints without disk I/O latency.
+
+\subsection{Custom Protocol-Level Test Doubles}
+Instead of relying on dynamic mocking libraries like Moq or NSubstitute, the test suite utilizes handcrafted HTTP stubs via a custom \texttt{StubHttpClientFactory} and a derived \texttt{HttpMessageHandler}. Subclassing \texttt{HttpMessageHandler} directly intercepts outbound calls at the transport level in \texttt{WhatsThere.Api.Tests/Controllers/ProductControllerTest.cs}. This exercises the application's actual JSON deserialization, HTTP status handling, and fallback behavior across simulated edge cases, including valid product payloads, HTTP \texttt{503 ServiceUnavailable} responses, payloads with missing product properties, and malformed image URLs.
+
+\subsection{Verification of Synchronization and Security Invariants}
+Automated tests intentionally focus on mission-critical business logic where manual testing is insufficient:
+\begin{enumerate}
+    \item \textbf{Delta Synchronization Reconciliation (\texttt{SyncControllerTest.cs}):} The tests verify timestamp-based conflict handling and user isolation for shopping-list items. In the controller, pantry items are also scoped by user, whereas store entities are queried without a user filter.
+    \item \textbf{Shopping-List Tombstone Verification:} A targeted test verifies a shopping-list tombstone, asserting that an existing soft-deleted record retains \texttt{IsDeleted = true} along with its existing \texttt{DeletedAt} timestamp, and confirms that the tombstone is returned to the client even when an incoming client item presents an older state.
+    \item \textbf{Token Cryptography (\texttt{TokenServiceTest.cs}):} Asserts that issued JWTs contain expected claims, validates cryptographic signatures against the configured secret, and verifies SHA-256 hashing for refresh tokens.
+\end{enumerate}
+
+% ==========================================================
+\section{Memory Usage and Optimization}
+% ==========================================================
+
+\subsection{Change Tracker Overhead and AsNoTracking}
+Entity Framework Core automatically tracks the state of queried entities using internal snapshots and identity maps. While essential for tracking updates, this mechanism incurs memory overhead when executing read-only operations. In high-frequency API endpoints, tracking graph allocations increase memory pressure on the managed heap and trigger frequent Garbage Collector (GC) collections.
+
+To optimize memory consumption, non-tracking queries (\texttt{.AsNoTracking()}) are targeted at specific read queries in \texttt{SyncController.cs}, \texttt{CachedProductLookupStrategy.cs}, and \texttt{OpenFoodFactsProductLookupStrategy.cs} \parencite{microsoft2026tracking}. Bypassing change tracker snapshots reduces heap allocations per request. Conversely, merge routines in \texttt{SyncController.cs} deliberately retain tracking because incoming entity mutations must be tracked to commit updates via \texttt{SaveChangesAsync()}.
+
+\subsection{Stream-Based JSON Deserialization}
+When handling external HTTP responses, buffering entire response payloads into intermediate memory strings increases transient heap allocations. To mitigate this in \texttt{WhatsThere.Api/Controllers/GeocodingController.cs}, the application streams HTTP responses directly into the deserializer using \texttt{ReadAsStreamAsync()} and \texttt{JsonSerializer.DeserializeAsync()}.
+
+This approach avoids allocating an additional contiguous string representation of the response body. However, because the outbound request invokes \texttt{HttpClient.GetAsync} without specifying \texttt{HttpCompletionOption.ResponseHeadersRead}, the response body is still buffered in memory by default before stream access begins. While this technique avoids creating an additional intermediate string, it does not constitute an end-to-end socket-level streaming pipeline.
+
+\subsection{Memory Trade-offs and Materialization Bottlenecks}
+Table~\ref{tab:memory} summarizes the memory management practices and trade-offs within the backend architecture.
+
+\begin{table}[H]
+\centering
+\caption{Memory Management Techniques and Architectural Trade-Offs}
+\label{tab:memory}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Component} & \textbf{Applied Technique} & \textbf{Architectural Trade-off} \\ \midrule
+Read Queries       & \texttt{AsNoTracking()}    & Entities are not tracked automatically; mutations require explicit attachment or re-querying \\
+JSON Deserializer  & \texttt{ReadAsStreamAsync()} & Avoids intermediate string allocations; response is buffered by default \\
+Delta Sync Engine  & \texttt{ToListAsync()}     & Materializes full batches; memory scales with query volume \\ \bottomrule
+\end{tabular}
+\end{table}
+
+While point reads are optimized, \texttt{SyncController.cs} materializes query results via \texttt{ToListAsync()} without enforcing batch pagination boundaries (\texttt{Skip}/\texttt{Take}) or asynchronous streaming (\texttt{IAsyncEnumerable<T>}). When synchronizing extensive datasets, memory allocations scale proportionally with the volume of records queried and returned in the batch payload, introducing potential heap spikes under heavy concurrent sync operations.
+
+% ==========================================================
+\section{Applied Design Patterns}
+% ==========================================================
+
+\subsection{The Strategy Pattern (Multi-Tier Product Resolution)}
+Barcode lookups require a structured fallback mechanism across distinct data tiers. Querying a local database cache and querying an external web service exhibit vastly different latencies, failure rates, and quota limits. Hardcoding these disparate lookups within a single controller would tightly couple the presentation layer to external dependencies, violating the Open/Closed Principle.
+
+To decouple lookup mechanics from the controller, the application implements the Strategy Pattern. \texttt{WhatsThere.Api/Services/Products/IProductLookupStrategy.cs} defines a common asynchronous search interface implemented by \texttt{CachedProductLookupStrategy} (local SQLite cache) and \texttt{OpenFoodFactsProductLookupStrategy} (external web service) \parencite{openFoodFacts2026}. In \texttt{WhatsThere.Api/Controllers/ProductController.cs}, the controller injects a collection of strategies (\texttt{IEnumerable<IProductLookupStrategy>}) and iterates through them sequentially until a valid product is found:
+
+\begin{lstlisting}[caption={Schematic Strategy Pattern Iteration in ProductController.cs}]
+foreach (var strategy in strategies)
+{
+    var product = await strategy.FindAsync(barcode, cancellationToken);
+    if (product != null) return Ok(product);
+}
+return NotFound();
+\end{lstlisting}
+
+This architecture allows introducing future catalog providers (such as proprietary supermarket APIs) simply by registering a new strategy class in \texttt{Program.cs}, without modifying controller logic.
+
+\subsection{Dependency Injection and the Options Pattern}
+The application structure relies on ASP.NET Core's built-in Inversion of Control (IoC) container to decouple class instantiation and manage component lifecycles. In \texttt{Program.cs}, services such as \texttt{AppDbContext}, \texttt{TokenService}, and the product lookup strategies are registered as \textbf{Scoped}, binding their lifespan to the incoming HTTP request.
+
+To avoid hardcoded configuration strings across the codebase, configuration settings are bound using the Options Pattern. Classes such as \texttt{JwtOptions} bind directly to configuration sections via \texttt{builder.Services.Configure<JwtOptions>(...)}. Injecting \texttt{IOptions<JwtOptions>} supplies strongly typed configuration objects to dependent services at runtime.
+
+\subsection{Data Transfer Object (DTO) Pattern}
+Exposing internal database entities directly across network boundaries introduces security risks (such as over-posting vulnerabilities) and tightly couples database schema migrations to client compatibility. The application enforces the Data Transfer Object (DTO) pattern via OpenAPI contracts. Controllers accept incoming request models (such as \texttt{SyncRequest}) and return generated DTOs, mapping values to and from internal entities (\texttt{ShoppingListItem}, \texttt{PantryItem}).
+
+\subsection{Architectural Simplification: Direct DbContext Access}
+The architecture intentionally omits an artificial generic repository layer over Entity Framework Core. Because EF Core already implements the Repository pattern through \texttt{DbSet<T>} and the Unit of Work pattern through \texttt{DbContext}, wrapping it in generic repository abstractions introduces redundant pass-through code. Instead, business logic accesses \texttt{AppDbContext} directly, preserving query flexibility and explicit transaction boundaries.
+
+% ==========================================================
+\section{Areas of Improvement and Future Work}
+% ==========================================================
+A review of the backend implementation reveals five concrete engineering areas for future development:
+
+\begin{enumerate}
+    \item \textbf{Chunked Delta Synchronization and Cursor Pagination:} The current sync endpoint materializes and returns all changes within a single HTTP payload. As account histories grow, large delta sets will degrade memory performance. Future work should implement cursor-based pagination (e.g., limiting sync responses to 250 records per chunk), stabilizing server memory consumption.
+    \item \textbf{Automated Background Tombstone Pruning with Stale-Client Handling:} Entities flagged as \texttt{IsDeleted = true} remain stored permanently to notify disconnected clients of deletions. Over time, these records inflate table indices. A scheduled \texttt{BackgroundService} should be introduced to purge tombstones older than a defined retention threshold (e.g., 90 days). However, introducing a fixed retention window requires a complementary mechanism—such as forcing a full resynchronization for clients whose \texttt{LastSyncTimestamp} predates the purge horizon—to prevent clients with prolonged offline periods from missing historical deletions.
+    \item \textbf{Structured Health Check Probes:} The existing health endpoint in \texttt{WhatsThere.Api/Controllers/HealthController.cs} always reports an \texttt{OK} status along with the current UTC timestamp, without probing SQLite or external dependencies. It should be refactored to utilize ASP.NET Core's native diagnostics package (\texttt{Microsoft.Extensions.Diagnostics.HealthChecks}), providing distinct readiness and liveness probes that verify database connectivity and external API reachability.
+    \item \textbf{Rate Limiting Middleware:} Exposed and resource-intensive endpoints currently lack request throttling. While the geocoding proxy (\texttt{/api/v1/geocoding}) enforces authentication via \texttt{[Authorize]}, excessive authenticated traffic can still exhaust upstream third-party API quotas. Introducing ASP.NET Core's native rate-limiting middleware (\texttt{app.UseRateLimiter()}) with sliding-window policies would guard public endpoints (such as \texttt{/api/v1/auth/login}) against brute-force attacks while shielding downstream external services from quota depletion.
+    \item \textbf{Decoupling Synchronization Logic into Application Services:} \texttt{SyncController.cs} currently handles HTTP routing, authentication extraction, transactional coordination, and in-memory reconciliation across four entity domains. Refactoring this reconciliation logic into a dedicated application service (\texttt{ISyncService}) will isolate domain rules from controller mechanics and improve isolated unit testability.
+\end{enumerate}
+
+% ==========================================================
+% Literaturverzeichnis
+% ==========================================================
+\printbibliography
+
+% ==========================================================
+% Appendix: Declaration of Generative AI Usage
+% ==========================================================
+\appendix
+\section{Declaration of Generative AI Usage}
+
+In accordance with the course guidelines for APR400 (Module 2), this appendix transparently declares the use of generative artificial intelligence throughout both the development of the backend application and the authoring of this report.
+
+\subsection{Code Generation in Project Development}
+Generative AI tools (Google Gemini) were utilized as programming aids across the \texttt{WhatsThere.Api} codebase:
+\begin{itemize}
+    \item \textbf{Generated Code Sections:} AI assistance was used to generate initial implementations of API controller endpoints, Entity Framework Core data configurations, DTO structures, and xUnit test fixtures (such as the in-memory SQLite harness and the \texttt{HttpMessageHandler} stub).
+    \item \textbf{Review, Debugging, and Ownership:} All AI-generated code was critically reviewed, debugged, and integrated by the student. The student verified business rules, resolved compiler and runtime issues, validated endpoint behavior through manual API testing, and takes full ownership of the final implementation.
+\end{itemize}
+
+\subsection{Report Drafting and Refinement}
+The written report was authored with the assistance of generative AI tools (Google Gemini):
+\begin{itemize}
+    \item \textbf{Drafting and Formatting:} AI tools assisted in structuring raw project notes according to course criteria, translating technical observations into academic English, and configuring LaTeX environments.
+    \item \textbf{Critical Auditing and Fact-Checking:} The student audited the drafts against the actual C\# codebase, correcting technical inaccuracies (such as refining cryptographic terms to password hashing, ensuring accurate type names, documenting the actual Code-First testing workflow, and adjusting synchronization nuances). The student assumes full responsibility for the submitted text.
+\end{itemize}
+
+\end{document}

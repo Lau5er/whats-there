@@ -1,0 +1,779 @@
+openapi: 3.0.3
+info:
+  title: What's There? API
+  version: 1.0.0
+  description: |
+    Pantry & Shopping List App - Full multi-entity offline-first architecture with delta sync.
+    Backend: ASP.NET Core | Frontend: Android/Kotlin/Jetpack Compose
+  contact:
+    name: What's There? Team
+servers:
+  - url: http://localhost:5114
+    description: Development server (adjust via app settings)
+  - url: https://api.whatsthere.example.com
+    description: Production server
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: auth
+    description: Authentication endpoints
+  - name: sync
+    description: Delta synchronization (Offline-first for all entities)
+  - name: products
+    description: Product lookup (Open Food Facts proxy)
+  - name: geocoding
+    description: Address autocomplete proxy
+  - name: health
+    description: Health checks
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    # ==================== AUTH ====================
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          example: "anna"
+        password:
+          type: string
+          format: password
+          example: "securePass123"
+
+    RegisterRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          example: "anna"
+        password:
+          type: string
+          format: password
+          example: "securePass123"
+
+    RefreshRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+
+    LogoutRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+
+    TokenResponse:
+      type: object
+      required:
+        - accessToken
+        - refreshToken
+        - accessTokenExpiresAt
+      properties:
+        accessToken:
+          type: string
+          description: JWT access token (15-60 min lifetime)
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        refreshToken:
+          type: string
+          description: Opaque refresh token (30 days lifetime)
+          example: "dGhpcyBpcyBhIHJlZnJlc2ggdG9rZW4..."
+        accessTokenExpiresAt:
+          type: string
+          format: date-time
+          description: UTC timestamp when access token expires
+          example: "2026-10-29T15:30:00Z"
+
+    # ==================== SYNC DTOs ====================
+    SyncStoreChainDto:
+      type: object
+      required:
+        - id
+        - name
+        - updatedAt
+        - isDeleted
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Client-generated UUID for the store chain
+          example: "550e8400-e29b-41d4-a716-446655440001"
+        name:
+          type: string
+          maxLength: 200
+          description: Name of the store chain (e.g. Lidl, ICA, Rewe)
+          example: "Lidl"
+        brandColor:
+          type: string
+          nullable: true
+          description: Hex color code for UI badges
+          example: "#0050AA"
+        logoUrl:
+          type: string
+          format: uri
+          nullable: true
+          example: "https://example.com/logos/lidl.png"
+        updatedAt:
+          type: string
+          format: date-time
+          description: UTC timestamp of last modification
+          example: "2026-10-29T10:00:00Z"
+        isDeleted:
+          type: boolean
+          description: Soft delete flag
+          example: false
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+        version:
+          type: integer
+          format: int64
+          description: Concurrency version counter
+          example: 1
+
+    SyncStoreLocationDto:
+      type: object
+      required:
+        - id
+        - storeId
+        - name
+        - latitude
+        - longitude
+        - radiusMeters
+        - updatedAt
+        - isDeleted
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Client-generated UUID for this specific branch
+          example: "550e8400-e29b-41d4-a716-446655440002"
+        storeId:
+          type: string
+          format: uuid
+          description: Foreign key reference to parent SyncStoreChainDto
+          example: "550e8400-e29b-41d4-a716-446655440001"
+        name:
+          type: string
+          maxLength: 200
+          description: Branch name or street address
+          example: "Lidl Trollhättan Centrum"
+        latitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+          example: 58.2833
+        longitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+          example: 12.2833
+        radiusMeters:
+          type: integer
+          minimum: 1
+          description: Geofence radius in meters
+          example: 200
+        updatedAt:
+          type: string
+          format: date-time
+          description: UTC timestamp of last modification
+          example: "2026-10-29T10:00:00Z"
+        isDeleted:
+          type: boolean
+          description: Soft delete flag
+          example: false
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+        version:
+          type: integer
+          format: int64
+          description: Concurrency version counter
+          example: 1
+
+    SyncShoppingItemDto:
+      type: object
+      required:
+        - id
+        - name
+        - quantity
+        - isBought
+        - updatedAt
+        - isDeleted
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Client-generated UUID
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        name:
+          type: string
+          maxLength: 200
+          example: "Milk 3.5%"
+        quantity:
+          type: integer
+          minimum: 1
+          example: 2
+        barcode:
+          type: string
+          nullable: true
+          pattern: '^[0-9]{8,14}$'
+          example: "4001724033501"
+        isBought:
+          type: boolean
+          example: false
+        updatedAt:
+          type: string
+          format: date-time
+          description: UTC timestamp of last change
+          example: "2026-10-29T14:22:10Z"
+        isDeleted:
+          type: boolean
+          description: Soft delete flag
+          example: false
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+        version:
+          type: integer
+          format: int64
+          description: Concurrency version counter
+          example: 1
+        storeId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Optional reference to a SyncStoreChainDto (null = available anywhere)
+          example: "550e8400-e29b-41d4-a716-446655440001"
+
+    SyncPantryItemDto:
+      type: object
+      required:
+        - id
+        - name
+        - quantity
+        - updatedAt
+        - isDeleted
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Client-generated UUID
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        name:
+          type: string
+          maxLength: 200
+          description: Product name
+          example: "Milk 3.5%"
+        barcode:
+          type: string
+          nullable: true
+          pattern: '^[0-9]{8,14}$'
+          example: "4001724033501"
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: Product image URL used by pantry clients
+          example: "https://images.openfoodfacts.org/images/products/..."
+        quantity:
+          type: integer
+          minimum: 0
+          example: 3
+        expiryDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Expiry date for pantry item
+          example: "2026-11-15T00:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          description: UTC timestamp of last change
+          example: "2026-10-29T14:22:10Z"
+        isDeleted:
+          type: boolean
+          description: Soft delete flag
+          example: false
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+        version:
+          type: integer
+          format: int64
+          description: Concurrency version counter
+          example: 1
+        storeId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Optional reference to a SyncStoreChainDto
+          example: "550e8400-e29b-41d4-a716-446655440001"
+
+    SyncRequest:
+      type: object
+      properties:
+        lastSyncTimestamp:
+          type: string
+          format: date-time
+          nullable: true
+          description: Client's last successful sync timestamp (UTC). Null = full initial sync.
+          example: "2026-10-28T10:00:00Z"
+        storeChains:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncStoreChainDto'
+          nullable: true
+          default: []
+        storeLocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncStoreLocationDto'
+          nullable: true
+          default: []
+        shoppingItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncShoppingItemDto'
+          nullable: true
+          default: []
+        pantryItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncPantryItemDto'
+          nullable: true
+          default: []
+
+    SyncResponse:
+      type: object
+      required:
+        - newSyncTimestamp
+        - storeChains
+        - storeLocations
+        - shoppingItems
+        - pantryItems
+      properties:
+        newSyncTimestamp:
+          type: string
+          format: date-time
+          description: Server timestamp to use as lastSyncTimestamp on next sync
+          example: "2026-10-29T15:30:00Z"
+        storeChains:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncStoreChainDto'
+        storeLocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncStoreLocationDto'
+        shoppingItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncShoppingItemDto'
+        pantryItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncPantryItemDto'
+
+    # ==================== PRODUCTS ====================
+    ProductResponse:
+      type: object
+      required:
+        - barcode
+        - name
+      properties:
+        barcode:
+          type: string
+          pattern: '^[0-9]{8,14}$'
+          example: "4001724033501"
+        name:
+          type: string
+          maxLength: 200
+          example: "Milch 3,5% Fett"
+        brand:
+          type: string
+          nullable: true
+          example: "Müller"
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+          example: "https://images.openfoodfacts.org/..."
+
+    AddressSuggestion:
+      type: object
+      required:
+        - formatted
+        - latitude
+        - longitude
+      properties:
+        formatted:
+          type: string
+          maxLength: 500
+        latitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        placeId:
+          type: string
+          nullable: true
+
+    AddressAutocompleteResponse:
+      type: object
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/AddressSuggestion'
+
+    # ==================== HEALTH ====================
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - time
+      properties:
+        status:
+          type: string
+          enum: [ok]
+          example: "ok"
+        time:
+          type: string
+          format: date-time
+          example: "2026-10-29T15:30:00Z"
+
+    # ==================== ERRORS ====================
+    ErrorResponse:
+      type: object
+      properties:
+        type:
+          type: string
+          example: "https://tools.ietf.org/html/rfc7231#section-6.5.1"
+        title:
+          type: string
+          example: "One or more validation errors occurred."
+        status:
+          type: integer
+          example: 400
+        traceId:
+          type: string
+          example: "00-1234567890abcdef-1234567890abcdef-00"
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+paths:
+  /api/v1/geocoding/autocomplete:
+    get:
+      tags: [geocoding]
+      summary: Find address suggestions
+      operationId: autocompleteAddress
+      parameters:
+        - name: text
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 200
+        - name: lang
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 2
+            default: de
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
+            default: 5
+      responses:
+        '200':
+          description: Address suggestions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddressAutocompleteResponse'
+        '400':
+          description: Invalid search text
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Address search provider unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/health:
+    get:
+      tags: [health]
+      summary: Health check
+      description: Returns server status and current time. Used during initial server configuration.
+      operationId: getHealth
+      security: []  # Anonymous
+      responses:
+        '200':
+          description: Server is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: Service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      summary: User login
+      description: Returns access token (JWT) and refresh token on successful authentication.
+      operationId: login
+      security: []  # Anonymous
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      summary: User registration
+      description: Creates a new user account and returns tokens.
+      operationId: register
+      security: []  # Anonymous
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '200':
+          description: Registration successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '409':
+          description: Username already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [auth]
+      summary: Refresh access token
+      description: |
+        Rotates the refresh token (old one revoked, new one issued).
+        Used by OkHttp Authenticator for silent token refresh on 401.
+      operationId: refreshToken
+      security: []  # Anonymous (uses refresh token in body)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: Tokens refreshed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          description: Invalid or expired refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: Logout / revoke refresh token
+      description: Revokes the refresh token. Access token expires naturally.
+      operationId: logout
+      security: []  # Anonymous (uses refresh token in body)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+      responses:
+        '204':
+          description: Token revoked
+        '400':
+          description: Invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/sync:
+    post:
+      tags: [sync]
+      summary: Full multi-entity delta synchronization
+      description: |
+        Core delta synchronization endpoint for all offline entities:
+        1. Store Chains
+        2. Store Locations
+        3. Shopping List Items
+        4. Pantry Items
+        Server applies client changes (Last-Write-Wins based on UTC updatedAt) and returns
+        all server changes since lastSyncTimestamp.
+      operationId: sync
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncRequest'
+      responses:
+        '200':
+          description: Sync successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncResponse'
+        '401':
+          description: Invalid/expired access token (triggers silent refresh)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/products/{barcode}:
+    get:
+      tags: [products]
+      summary: Get product by barcode (with Open Food Facts fallback)
+      description: |
+        Returns product from local cache if available, otherwise fetches from Open Food Facts,
+        caches it, and returns it. Requires authentication to prevent open proxy abuse.
+      operationId: getProduct
+      parameters:
+        - name: barcode
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9]{8,14}$'
+          example: "4001724033501"
+      responses:
+        '200':
+          description: Product found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Product not found (not in cache, not in Open Food Facts)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Invalid barcode format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'

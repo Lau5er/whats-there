@@ -1,0 +1,246 @@
+package de.lau5er.whatsthere.ui.scan
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import de.lau5er.whatsthere.data.ProductRepository
+import de.lau5er.whatsthere.data.ProductInfo
+import de.lau5er.whatsthere.ui.pantry.AddPantryItemDialog
+import de.lau5er.whatsthere.ui.shopping.AddItemDialog
+import de.lau5er.whatsthere.data.StoreWithLocations
+import de.lau5er.whatsthere.ui.theme.*
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScanScreen(
+    productRepository: ProductRepository,
+    stores: List<StoreWithLocations> = emptyList(),
+    target: String = "shopping",
+    onItemConfirmed: (name: String, quantity: Int, barcode: String, expiryDate: Long?, brand: String?, imageUrl: String?, storeId: String?) -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var hasPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> hasPermission = granted }
+
+    LaunchedEffect(Unit) {
+        if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+
+    var pendingBarcode by remember { mutableStateOf<String?>(null) }
+    var suggestedProduct by remember { mutableStateOf<ProductInfo?>(null) }
+    var productLookupMessage by remember { mutableStateOf<String?>(null) }
+    var showAddDialog by remember { mutableStateOf(false) }
+    var cameraErrorMessage by remember { mutableStateOf<String?>(null) }
+    var cameraRetryKey by remember { mutableIntStateOf(0) }
+
+    val analyzer = remember {
+        BarcodeAnalyzer { barcode ->
+            scope.launch {
+                val lookup = productRepository.lookupByBarcode(barcode)
+                suggestedProduct = lookup.getOrNull()
+                productLookupMessage = when {
+                    lookup.isFailure -> "Product details could not be loaded. Enter the name manually."
+                    lookup.getOrNull() == null -> "Product not found. Enter the name manually."
+                    else -> null
+                }
+                pendingBarcode = barcode
+            }
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            analyzer.close()
+        }
+    }
+
+    // Show appropriate dialog when barcode is detected
+    if (pendingBarcode != null && !showAddDialog) {
+        showAddDialog = true
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "Scan barcode",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Turquoise,
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White
+                )
+            )
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            if (hasPermission) {
+                if (cameraErrorMessage == null) {
+                    CameraPreview(
+                        analyzer = analyzer,
+                        retryKey = cameraRetryKey,
+                        onError = { cameraErrorMessage = it },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(24.dp),
+                        shape = RoundedCornerShape(50),
+                        color = SurfaceWhite
+                    ) {
+                        Text(
+                            text = "Point the camera at the barcode",
+                            color = TextDark,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = cameraErrorMessage.orEmpty(),
+                            color = TextDark,
+                            textAlign = TextAlign.Center
+                        )
+                        Button(
+                            onClick = {
+                                cameraErrorMessage = null
+                                cameraRetryKey++
+                            },
+                            modifier = Modifier.padding(top = 16.dp)
+                        ) {
+                            Text("Try again")
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Camera permission is required to scan barcodes.",
+                        color = TextDark,
+                        fontSize = 16.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(
+                        onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Turquoise,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("Grant permission")
+                    }
+                }
+            }
+        }
+    }
+
+    // Show appropriate dialog based on target
+    if (showAddDialog) {
+        pendingBarcode?.let { barcode ->
+            when (target) {
+                "pantry" -> AddPantryItemDialog(
+                    barcode = barcode,
+                    suggestedName = suggestedProduct?.name,
+                    lookupMessage = productLookupMessage,
+                    suggestedBrand = suggestedProduct?.brand,
+                    suggestedImageUrl = suggestedProduct?.imageUrl,
+                    stores = stores,
+                    onConfirm = { name, quantity, expiryDate, storeId ->
+                        val product = suggestedProduct
+                        showAddDialog = false
+                        pendingBarcode = null
+                        suggestedProduct = null
+                        productLookupMessage = null
+                        analyzer.reset()
+                        onItemConfirmed(name, quantity, barcode, expiryDate, product?.brand, product?.imageUrl, storeId)
+                    },
+                    onDismiss = {
+                        showAddDialog = false
+                        pendingBarcode = null
+                        suggestedProduct = null
+                        productLookupMessage = null
+                        analyzer.reset()
+                    }
+                )
+                else -> AddItemDialog(
+                    barcode = barcode,
+                    suggestedName = suggestedProduct?.name,
+                    lookupMessage = productLookupMessage,
+                    stores = stores,
+                    onConfirm = { name, quantity, storeId ->
+                        showAddDialog = false
+                        pendingBarcode = null
+                        suggestedProduct = null
+                        productLookupMessage = null
+                        analyzer.reset()
+                        onItemConfirmed(name, quantity, barcode, null, null, null, storeId)
+                    },
+                    onDismiss = {
+                        showAddDialog = false
+                        pendingBarcode = null
+                        suggestedProduct = null
+                        productLookupMessage = null
+                        analyzer.reset()
+                    }
+                )
+            }
+        }
+    }
+}

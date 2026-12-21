@@ -1,0 +1,41 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
+        <UserSecretsId>ed10f7d1-2222-4bc5-a77f-23d1c2e245d1</UserSecretsId>
+
+        <!-- ZWINGT RIDER DAZU, JEDES MAL ECHTES MSBUILD AUSZUFÜHREN (Keine Heuristik-Überspringung mehr!) -->
+        <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.14" />
+        <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.14" />
+        <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14">
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+            <PrivateAssets>all</PrivateAssets>
+        </PackageReference>
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
+        <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+        <PackageReference Include="NSwag.MSBuild" Version="14.7.1">
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+            <PrivateAssets>all</PrivateAssets>
+        </PackageReference>
+        <OpenApiSpec Include="openapi.yaml" />
+    </ItemGroup>
+
+    <!-- Runs at every build -->
+    <Target Name="GenerateApiControllers" BeforeTargets="BeforeCompile">
+
+        <Message Importance="high" Text="Generiere C# Schnittstellen aus openapi.yaml..." />
+        <MakeDir Directories="Generated" />
+
+        <Exec Command="$(NSwagExe_Net80) openapi2cscontroller /input:@(OpenApiSpec) /output:Generated/OpenApiGenerated.cs /namespace:WhatsThere.Generated /controllerStyle:Abstract /useActionResultType:true /operationGenerationMode:MultipleClientsFromFirstTagAndOperationId" EnvironmentVariables="DOTNET_ROLL_FORWARD=Major" />
+    </Target>
+
+</Project>
