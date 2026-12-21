@@ -23,8 +23,23 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Release signing comes from the environment (CI secrets or a local shell), never from the repo.
+    // Without WHATSTHERE_KEYSTORE the release APK is built unsigned.
+    val keystore = providers.environmentVariable("WHATSTHERE_KEYSTORE").orNull
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = providers.environmentVariable("WHATSTHERE_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("WHATSTHERE_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("WHATSTHERE_KEY_PASSWORD").get()
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (keystore != null) signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

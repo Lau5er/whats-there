@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui.stores
 
+import de.lau5er.whatsthere.R
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -57,7 +59,7 @@ fun StoreLocationMap(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var mapLoading by remember { mutableStateOf(true) }
     var mapLoadError by remember { mutableStateOf<String?>(null) }
-    var mapStage by remember { mutableStateOf("Initialisiere Karte...") }
+    var mapStage by remember { mutableStateOf(context.getString(R.string.map_init)) }
 
     val currentLatitude by rememberUpdatedState(latitude)
     val currentLongitude by rememberUpdatedState(longitude)
@@ -110,9 +112,9 @@ fun StoreLocationMap(
 
     // 3. Karten-Setup einmalig ausführen
     LaunchedEffect(mapView) {
-        mapStage = "Warte auf MapLibre..."
+        mapStage = context.getString(R.string.map_init)
         mapView.getMapAsync { mapLibreMap ->
-            mapStage = "Lade Karte..."
+            mapStage = context.getString(R.string.map_loading)
             Log.i("StoreLocationMap", "getMapAsync aufgerufen. Setze Stil...")
 
             mapView.addOnDidFailLoadingMapListener(
@@ -127,7 +129,7 @@ fun StoreLocationMap(
                 Log.i("StoreLocationMap", "Kartenstil geladen")
                 mapLoading = false
                 mapLoadError = null
-                mapStage = "Kartenstil geladen"
+                mapStage = context.getString(R.string.map_loaded)
                 map = mapLibreMap
 
                 mapLibreMap.moveCamera(
@@ -192,7 +194,7 @@ fun StoreLocationMap(
                 }
             )
 
-            (mapLoadError?.let { "Fehler: $it" } ?: if (mapLoading) "Laden..." else null)?.let { message ->
+            (mapLoadError?.let { stringResource(R.string.map_error, it) } ?: if (mapLoading) stringResource(R.string.map_loading) else null)?.let { message ->
                 Surface(
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                     modifier = Modifier.align(Alignment.TopCenter).padding(8.dp)
@@ -208,7 +210,7 @@ fun StoreLocationMap(
             // Feste Nadel in der Mitte der Karte
             Icon(
                 imageVector = Icons.Default.LocationOn,
-                contentDescription = "Selected location",
+                contentDescription = stringResource(R.string.selected_location),
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.align(Alignment.Center).padding(bottom = 24.dp)
             )

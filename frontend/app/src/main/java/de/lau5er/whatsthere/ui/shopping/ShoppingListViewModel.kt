@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.shopping
 
+import de.lau5er.whatsthere.R
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -50,6 +51,8 @@ class ShoppingListViewModel(application: Application) : AndroidViewModel(applica
         .map { infos -> infos.any { it.state in setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+
     fun refresh(fullSync: Boolean = false) {
         SyncScheduler.enqueueManual(getApplication<Application>(), fullSync)
     }
@@ -58,44 +61,44 @@ class ShoppingListViewModel(application: Application) : AndroidViewModel(applica
         app.session.currentListId = id
     }
 
-    fun createList(name: String, householdId: String?) = run("Could not create list") {
+    fun createList(name: String, householdId: String?) = run(R.string.err_create_list) {
         app.session.currentListId = app.lists.create(name, householdId)
     }
 
-    fun addItem(name: String, quantity: Int, barcode: String?, storeId: String? = null) = run("Could not add shopping item") {
-        val list = currentList.value ?: app.currentList.first() ?: error("Create a shopping list first.")
+    fun addItem(name: String, quantity: Int, barcode: String?, storeId: String? = null) = run(R.string.err_add_item) {
+        val list = currentList.value ?: app.currentList.first() ?: error(str(R.string.need_list))
         app.shopping.add(list.id, name, quantity, barcode, storeId)
     }
 
-    fun toggleBought(item: ShoppingItem, checked: Boolean) = run("Could not update shopping item") {
+    fun toggleBought(item: ShoppingItem, checked: Boolean) = run(R.string.err_update_item) {
         app.shopping.setBought(item.id, checked)
         val location = app.currentLocationId.value
         if (checked && location != null) app.recordCheckoff(location, item.name, item.barcode)
     }
 
-    fun updateItem(id: String, name: String, quantity: Int, storeId: String?) = run("Could not update shopping item") {
+    fun updateItem(id: String, name: String, quantity: Int, storeId: String?) = run(R.string.err_update_item) {
         app.shopping.update(id, name, quantity, storeId)
     }
 
-    fun deleteItem(id: String) = run("Could not delete shopping item") {
+    fun deleteItem(id: String) = run(R.string.err_delete_item) {
         app.shopping.delete(id)
     }
 
-    fun addBoughtItemToPantry(id: String, name: String) = run("Could not add $name to pantry") {
+    fun addBoughtItemToPantry(id: String, name: String) = run(R.string.err_move_to_pantry) {
         app.shopping.moveToPantry(id, requireHousehold())
-        _messages.send("$name added to pantry")
+        _messages.send(str(R.string.added_to_pantry, name))
     }
 
-    fun finishShopping() = run("Could not finish shopping") {
+    fun finishShopping() = run(R.string.err_finish_shopping) {
         val list = currentList.value ?: return@run
         val count = app.shopping.moveBoughtToPantry(list.id, requireHousehold())
-        _messages.send(if (count > 0) "$count ${if (count == 1) "item" else "items"} moved to pantry" else "There are no checked items to move")
+        _messages.send(if (count > 0) getApplication<Application>().resources.getQuantityString(R.plurals.moved_to_pantry, count, count) else str(R.string.nothing_to_move))
     }
 
     private suspend fun requireHousehold(): String =
-        app.currentHousehold.first()?.id ?: error("Join or create a household to use the pantry.")
+        app.currentHousehold.first()?.id ?: error(str(R.string.need_household))
 
-    private fun run(failureMessage: String, operation: suspend () -> Unit) {
+    private fun run(failure: Int, operation: suspend () -> Unit) {
         viewModelScope.launch {
             try {
                 operation()
@@ -103,7 +106,7 @@ class ShoppingListViewModel(application: Application) : AndroidViewModel(applica
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _messages.send("$failureMessage: ${e.message ?: "Please try again."}")
+                _messages.send(str(R.string.error_with_reason, str(failure), e.message ?: str(R.string.try_again_later)))
             }
         }
     }

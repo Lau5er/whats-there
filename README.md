@@ -60,6 +60,30 @@ Username: anna
 Password: test1234
 ```
 
+## Releasing the Android app
+
+Release builds are minified with R8 and only talk to servers over HTTPS
+(plain HTTP is allowed in debug builds only).
+
+1. Create a signing key once and keep it safe; losing it means users must
+   reinstall instead of updating:
+
+   ```bash
+   keytool -genkeypair -keystore release.jks -alias whatsthere \
+     -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+2. Add these repository secrets on GitHub: `KEYSTORE_BASE64`
+   (`base64 -w0 release.jks`), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+3. Push a tag such as `v1.0.0`. The `Release` workflow builds the signed APK and
+   attaches it to a GitHub release.
+
+Locally, set `WHATSTHERE_KEYSTORE`, `WHATSTHERE_KEYSTORE_PASSWORD`,
+`WHATSTHERE_KEY_ALIAS` and `WHATSTHERE_KEY_PASSWORD`, then run
+`./gradlew assembleRelease` in `frontend/`.
+
+The app is available in English and German.
+
 ## Notes
 
 - The test login is for local development/demo use only.

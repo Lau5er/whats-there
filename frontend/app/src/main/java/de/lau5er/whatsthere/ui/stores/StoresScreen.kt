@@ -1,5 +1,8 @@
 package de.lau5er.whatsthere.ui.stores
 
+import de.lau5er.whatsthere.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -86,15 +89,15 @@ fun StoresScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Stores", color = Color.White) },
+                title = { Text(stringResource(R.string.stores), color = Color.White) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = Color.White)
                     }
                 },
                 actions = {
                     IconButton(onClick = { showAddStore = true }) {
-                        Icon(Icons.Default.Add, contentDescription = "Add store", tint = Color.White)
+                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_store), tint = Color.White)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Turquoise)
@@ -109,7 +112,7 @@ fun StoresScreen(
             if (stores.isEmpty()) {
                 item {
                     Text(
-                        "No stores yet. Add a store chain, then add its locations.",
+                        stringResource(R.string.no_stores),
                         color = TextMedium
                     )
                 }
@@ -130,11 +133,11 @@ fun StoresScreen(
                         ) {
                             Text(store.chain.name, style = MaterialTheme.typography.titleMedium)
                             IconButton(onClick = { editingStoreId = store.chain.id }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit store")
+                                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit_store))
                             }
                         }
                         if (store.locations.isEmpty()) {
-                            Text("No locations yet", color = TextMedium)
+                            Text(stringResource(R.string.no_locations), color = TextMedium)
                         } else {
                             store.locations.forEach { location ->
                                 Text(
@@ -203,17 +206,17 @@ fun StoresScreen(
         if (store != null) {
             AlertDialog(
                 onDismissRequest = { deletingStoreId = null },
-                title = { Text("Delete ${store.chain.name}?") },
-                text = { Text("This also deletes all ${store.locations.size} locations. Items already assigned to this store will keep their saved store ID.") },
+                title = { Text(stringResource(R.string.delete_list_title, store.chain.name)) },
+                text = { Text(pluralStringResource(R.plurals.delete_store_text, store.locations.size, store.locations.size)) },
                 confirmButton = {
                     Button(onClick = {
                         onDeleteStore(storeId)
                         deletingStoreId = null
                         editingStoreId = null
-                    }) { Text("Delete") }
+                    }) { Text(stringResource(R.string.delete)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { deletingStoreId = null }) { Text("Cancel") }
+                    TextButton(onClick = { deletingStoreId = null }) { Text(stringResource(R.string.cancel)) }
                 }
             )
         }
@@ -224,16 +227,16 @@ fun StoresScreen(
         if (location != null) {
             AlertDialog(
                 onDismissRequest = { deletingLocationId = null },
-                title = { Text("Delete location?") },
-                text = { Text("Delete ${location.name}?") },
+                title = { Text(stringResource(R.string.delete_location_title)) },
+                text = { Text(stringResource(R.string.delete_list_title, location.name)) },
                 confirmButton = {
                     Button(onClick = {
                         onDeleteLocation(locationId)
                         deletingLocationId = null
-                    }) { Text("Delete") }
+                    }) { Text(stringResource(R.string.delete)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { deletingLocationId = null }) { Text("Cancel") }
+                    TextButton(onClick = { deletingLocationId = null }) { Text(stringResource(R.string.cancel)) }
                 }
             )
         }
@@ -253,7 +256,7 @@ private fun StoreManagementDialog(
     var name by remember(store.chain.id) { mutableStateOf(store.chain.name) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit ${store.chain.name}") },
+        title = { Text(stringResource(R.string.edit_named, store.chain.name)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
@@ -262,18 +265,18 @@ private fun StoreManagementDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(200) },
-                    label = { Text("Store name") },
+                    label = { Text(stringResource(R.string.store_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Button(
                     onClick = { onSaveName(name.trim()) },
                     enabled = name.isNotBlank() && name.trim() != store.chain.name
-                ) { Text("Save name") }
+                ) { Text(stringResource(R.string.save_name)) }
 
-                Text("Locations", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.locations), style = MaterialTheme.typography.titleSmall)
                 if (store.locations.isEmpty()) {
-                    Text("No locations yet", color = TextMedium)
+                    Text(stringResource(R.string.no_locations), color = TextMedium)
                 }
                 store.locations.forEach { location ->
                     Row(
@@ -282,27 +285,27 @@ private fun StoreManagementDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(location.name, style = MaterialTheme.typography.bodyMedium)
-                            Text("${location.radiusMeters} m radius", color = TextMedium)
+                            Text(stringResource(R.string.radius_m, location.radiusMeters), color = TextMedium)
                         }
                         IconButton(onClick = { onEditLocation(location.id) }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Edit location")
+                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit_location))
                         }
                         IconButton(onClick = { onDeleteLocation(location.id) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete location")
+                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete_location_title))
                         }
                     }
                 }
                 TextButton(onClick = onAddLocation) {
                     Icon(Icons.Default.Add, contentDescription = null)
-                    Text("Add location")
+                    Text(stringResource(R.string.add_location))
                 }
                 TextButton(onClick = onDeleteStore) {
                     Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                    Text("Delete store", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.delete_store), color = MaterialTheme.colorScheme.error)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
     )
 }
 
@@ -315,12 +318,12 @@ private fun AddStoreDialog(
     var name by remember(initialName) { mutableStateOf(initialName) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initialName.isEmpty()) "Add store" else "Edit store") },
+        title = { Text(stringResource(if (initialName.isEmpty()) R.string.add_store else R.string.edit_store)) },
         text = {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it.take(200) },
-                label = { Text("Store chain name") },
+                label = { Text(stringResource(R.string.store_chain_name)) },
                 singleLine = true
             )
         },
@@ -329,9 +332,9 @@ private fun AddStoreDialog(
                 onClick = { onConfirm(name.trim()) },
                 enabled = name.isNotBlank() && name.length <= 200
             ) {
-                Text(if (initialName.isEmpty()) "Add" else "Save")
+                Text(stringResource(if (initialName.isEmpty()) R.string.add else R.string.save))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }

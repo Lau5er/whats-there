@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui.stores
 
+import de.lau5er.whatsthere.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.Context
 import android.location.Location
@@ -64,12 +66,12 @@ internal fun StoreLocationDialog(
 
     fun applyLocation(location: Location?) {
         if (location == null) {
-            locationError = "Der aktuelle Standort konnte nicht ermittelt werden."
+            locationError = context.getString(R.string.location_unavailable)
             return
         }
         latitude = location.latitude
         longitude = location.longitude
-        if (name.isBlank()) name = "Aktueller Standort"
+        if (name.isBlank()) name = context.getString(R.string.current_location)
         locationError = null
     }
 
@@ -78,7 +80,7 @@ internal fun StoreLocationDialog(
         val provider = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
             .firstOrNull { locationManager.isProviderEnabled(it) }
         if (provider == null) {
-            locationError = "Standortdienste sind deaktiviert."
+            locationError = context.getString(R.string.location_disabled)
             return
         }
         try {
@@ -88,7 +90,7 @@ internal fun StoreLocationDialog(
                 ContextCompat.getMainExecutor(context)
             ) { location -> applyLocation(location) }
         } catch (_: SecurityException) {
-            locationError = "Standortberechtigung fehlt."
+            locationError = context.getString(R.string.location_permission_missing)
         }
     }
 
@@ -98,7 +100,7 @@ internal fun StoreLocationDialog(
         if (permissions.values.any { it }) {
             readCurrentLocation()
         } else {
-            locationError = "Standortberechtigung wurde nicht erteilt."
+            locationError = context.getString(R.string.location_permission_denied)
         }
     }
 
@@ -113,18 +115,18 @@ internal fun StoreLocationDialog(
         onSearchAddress(query).fold(
             onSuccess = {
                 suggestions = it
-                searchError = if (it.isEmpty()) "Keine passenden Adressen gefunden." else null
+                searchError = if (it.isEmpty()) context.getString(R.string.no_addresses) else null
             },
             onFailure = {
                 suggestions = emptyList()
-                searchError = "Adresssuche nicht verfügbar: ${it.message ?: "unbekannter Fehler"}"
+                searchError = context.getString(R.string.address_search_unavailable, it.message.orEmpty())
             }
         )
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${if (initialLocation == null) "Add" else "Edit"} ${store.chain.name} location") },
+        title = { Text(stringResource(if (initialLocation == null) R.string.add_named_location else R.string.edit_named_location, store.chain.name)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
@@ -133,7 +135,7 @@ internal fun StoreLocationDialog(
                 OutlinedTextField(
                     value = addressQuery,
                     onValueChange = { addressQuery = it.take(200) },
-                    label = { Text("Adresse suchen") },
+                    label = { Text(stringResource(R.string.search_address)) },
                     singleLine = true
                 )
                 suggestions.forEach { suggestion ->
@@ -179,7 +181,7 @@ internal fun StoreLocationDialog(
                         }
                     ) {
                         Icon(Icons.Default.MyLocation, contentDescription = null)
-                        Text("Aktueller Standort")
+                        Text(stringResource(R.string.current_location))
                     }
                 }
                 locationError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -193,23 +195,23 @@ internal fun StoreLocationDialog(
                     modifier = Modifier.fillMaxWidth().height(240.dp)
                 )
                 Text(
-                    text = "Pin auf der Karte antippen oder verschieben",
+                    text = stringResource(R.string.map_pin_hint),
                     style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(200) },
-                    label = { Text("Filialname / Adresse") },
+                    label = { Text(stringResource(R.string.location_name)) },
                     singleLine = true
                 )
                 Text(
-                    text = "Koordinaten: %.6f, %.6f".format(java.util.Locale.US, latitude, longitude),
+                    text = stringResource(R.string.coordinates, "%.6f, %.6f".format(java.util.Locale.US, latitude, longitude)),
                     style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedTextField(
                     value = radius,
                     onValueChange = { radius = it },
-                    label = { Text("Geofence radius (m)") },
+                    label = { Text(stringResource(R.string.geofence_radius)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true
                 )
@@ -223,9 +225,9 @@ internal fun StoreLocationDialog(
                 },
                 enabled = name.isNotBlank() && parsedRadius != null
             ) {
-                Text(if (initialLocation == null) "Add location" else "Save location")
+                Text(stringResource(if (initialLocation == null) R.string.add_location else R.string.save_location))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }

@@ -1,5 +1,8 @@
 package de.lau5er.whatsthere.ui.stores
 
+import de.lau5er.whatsthere.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -28,14 +31,13 @@ fun StorePicker(
     selectedStoreId: String?,
     onStoreSelected: (String?) -> Unit,
     modifier: Modifier = Modifier,
-    emptySelectionLabel: String = "Any store"
+    emptySelectionLabel: String = stringResource(R.string.any_store)
 ) {
     var expanded by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     val selectedStore = stores.firstOrNull { it.chain.id == selectedStoreId }
     val selectedName = selectedStore?.let { store ->
-        val locationLabel = if (store.locations.size == 1) "location" else "locations"
-        "${store.chain.name} · ${store.locations.size} $locationLabel"
+        store.chain.name + " · " + pluralStringResource(R.plurals.locations_count, store.locations.size, store.locations.size)
     }
 
     Box(modifier = modifier) {
@@ -60,13 +62,13 @@ fun StorePicker(
                 expanded = false
                 searchQuery = ""
             },
-            title = { Text("Select store") },
+            title = { Text(stringResource(R.string.select_store)) },
             text = {
                 Column {
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        label = { Text("Search stores or locations") },
+                        label = { Text(stringResource(R.string.search_stores)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -86,8 +88,7 @@ fun StorePicker(
                         items(matchingStores, key = { it.chain.id }) { store ->
                             DropdownMenuItem(
                                 text = {
-                                    val locationLabel = if (store.locations.size == 1) "location" else "locations"
-                                    Text("${store.chain.name} · ${store.locations.size} $locationLabel")
+                                    Text(store.chain.name + " · " + pluralStringResource(R.plurals.locations_count, store.locations.size, store.locations.size))
                                 },
                                 onClick = {
                                     expanded = false
@@ -99,7 +100,7 @@ fun StorePicker(
                         if (matchingStores.isEmpty()) {
                             item {
                                 Text(
-                                    "No stores found",
+                                    stringResource(R.string.no_stores_found),
                                     modifier = Modifier.padding(16.dp)
                                 )
                             }
@@ -112,7 +113,7 @@ fun StorePicker(
                     expanded = false
                     searchQuery = ""
                 }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )

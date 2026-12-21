@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui
 
+import de.lau5er.whatsthere.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -16,18 +18,17 @@ fun GeofencePermissionDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Store alerts") },
+        title = { Text(stringResource(R.string.store_alerts)) },
         text = {
             Text(
-                "Allow location access while the app is open to detect saved store locations " +
-                    "and offer their shopping-list filter."
+                stringResource(R.string.store_alerts_text)
             )
         },
         confirmButton = {
-            TextButton(onClick = onEnable) { Text("Enable") }
+            TextButton(onClick = onEnable) { Text(stringResource(R.string.enable)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Not now") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.not_now)) }
         }
     )
 }
@@ -45,11 +46,10 @@ fun LogoutConfirmationDialog(
         onDismissRequest = {
             if (!isLoggingOut) onDismiss()
         },
-        title = { Text("Log out?") },
+        title = { Text(stringResource(R.string.log_out_title)) },
         text = {
             Text(
-                "Your synced data stays on the server. Cached data on this device " +
-                    "will be cleared; changes that have not synced yet will be lost."
+                stringResource(R.string.log_out_text)
             )
         },
         confirmButton = {
@@ -57,14 +57,14 @@ fun LogoutConfirmationDialog(
                 enabled = !isLoggingOut,
                 onClick = onConfirm
             ) {
-                Text(if (isLoggingOut) "Logging out…" else "Log out")
+                Text(stringResource(if (isLoggingOut) R.string.logging_out else R.string.log_out))
             }
         },
         dismissButton = {
             TextButton(
                 enabled = !isLoggingOut,
                 onClick = onDismiss
-            ) { Text("Cancel") }
+            ) { Text(stringResource(R.string.cancel)) }
         }
     )
 }
@@ -78,10 +78,10 @@ fun LogoutErrorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Logout incomplete") },
+        title = { Text(stringResource(R.string.logout_incomplete)) },
         text = { Text(message) },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("OK") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) }
         }
     )
 }
@@ -96,13 +96,13 @@ fun NearbyStoreDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("You are near ${store.chain.name}") },
-        text = { Text("Filter the shopping list to this store?") },
+        title = { Text(stringResource(R.string.near_store, store.chain.name)) },
+        text = { Text(stringResource(R.string.filter_to_store)) },
         confirmButton = {
-            TextButton(onClick = { onFilterList(store) }) { Text("Filter list") }
+            TextButton(onClick = { onFilterList(store) }) { Text(stringResource(R.string.filter_list)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Not now") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.not_now)) }
         }
     )
 }

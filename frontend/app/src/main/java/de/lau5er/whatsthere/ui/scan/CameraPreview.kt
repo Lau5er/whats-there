@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.scan
 
+import de.lau5er.whatsthere.R
 import android.util.Log
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -56,7 +57,7 @@ internal fun CameraPreview(
                 )
             } catch (e: Exception) {
                 Log.e("CameraPreview", "Could not initialize the camera preview", e)
-                currentOnError.value("The camera couldn't start. Check camera access and try again.")
+                currentOnError.value(context.getString(R.string.camera_failed))
             }
         }, ContextCompat.getMainExecutor(context))
 

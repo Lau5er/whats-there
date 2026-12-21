@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui.scan
 
+import de.lau5er.whatsthere.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -66,8 +68,8 @@ fun ScanScreen(
                 val lookup = productRepository.lookupByBarcode(barcode)
                 suggestedProduct = lookup.getOrNull()
                 productLookupMessage = when {
-                    lookup.isFailure -> "Product details could not be loaded. Enter the name manually."
-                    lookup.getOrNull() == null -> "Product not found. Enter the name manually."
+                    lookup.isFailure -> context.getString(R.string.product_lookup_failed)
+                    lookup.getOrNull() == null -> context.getString(R.string.product_not_found)
                     else -> null
                 }
                 pendingBarcode = barcode
@@ -90,7 +92,7 @@ fun ScanScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Scan barcode",
+                        text = stringResource(R.string.scan_barcode),
                         color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium
@@ -100,7 +102,7 @@ fun ScanScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.back),
                             tint = Color.White
                         )
                     }
@@ -134,7 +136,7 @@ fun ScanScreen(
                         color = SurfaceWhite
                     ) {
                         Text(
-                            text = "Point the camera at the barcode",
+                            text = stringResource(R.string.point_camera),
                             color = TextDark,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
@@ -158,7 +160,7 @@ fun ScanScreen(
                             },
                             modifier = Modifier.padding(top = 16.dp)
                         ) {
-                            Text("Try again")
+                            Text(stringResource(R.string.try_again))
                         }
                     }
                 }
@@ -170,7 +172,7 @@ fun ScanScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Camera permission is required to scan barcodes.",
+                        text = stringResource(R.string.camera_permission),
                         color = TextDark,
                         fontSize = 16.sp,
                         textAlign = TextAlign.Center
@@ -184,7 +186,7 @@ fun ScanScreen(
                             contentColor = Color.White
                         )
                     ) {
-                        Text("Grant permission")
+                        Text(stringResource(R.string.grant_permission))
                     }
                 }
             }

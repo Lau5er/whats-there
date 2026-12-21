@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui.onboarding
 
+import de.lau5er.whatsthere.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -62,7 +64,7 @@ fun OnboardingScaffold(
 fun OnboardingHeader(headline: String, subtitle: String) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "WHAT'S THERE?",
+            text = stringResource(R.string.app_tagline),
             style = MaterialTheme.typography.labelLarge,
             color = Turquoise,
             fontWeight = FontWeight.Bold,

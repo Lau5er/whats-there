@@ -44,7 +44,7 @@ class SessionStore(private val context: Context) {
         const val KEY_CURRENT_HOUSEHOLD = "current_household"
         const val KEY_CURRENT_LIST = "current_list"
         const val KEY_LAST_SYNC_ERROR = "last_sync_error"
-        const val DEFAULT_SERVER_URL = "http://brobook:5114"
+        const val DEFAULT_SERVER_URL = ""
         const val GCM_IV_LENGTH = 12
         const val GCM_TAG_LENGTH_BITS = 128
     }

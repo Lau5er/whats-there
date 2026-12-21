@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.pantry
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
@@ -110,7 +111,7 @@ fun SearchField(
                 ) {
                     if (searchQuery.isEmpty()) {
                         Text(
-                            text = "Search pantry items...",
+                            text = stringResource(R.string.search_pantry),
                             color = Color.White.copy(alpha = 0.7f),
                             fontSize = 15.sp
                         )
@@ -124,7 +125,7 @@ fun SearchField(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Clear search",
+                            contentDescription = stringResource(R.string.clear_search),
                             tint = Color.White,
                             modifier = Modifier.size(18.dp)
                         )
@@ -259,7 +260,7 @@ fun PantryScreen(
                                     IconButton(onClick = { isSearching = true }) {
                                         Icon(
                                             imageVector = Icons.Default.Search,
-                                            contentDescription = "Search",
+                                            contentDescription = stringResource(R.string.search),
                                             tint = Color.White,
                                             modifier = Modifier.size(24.dp)
                                         )
@@ -274,7 +275,7 @@ fun PantryScreen(
                                         } else {
                                             Icon(
                                                 imageVector = Icons.Default.Refresh,
-                                                contentDescription = "Refresh",
+                                                contentDescription = stringResource(R.string.refresh),
                                                 tint = Color.White,
                                                 modifier = Modifier.size(24.dp)
                                             )
@@ -284,7 +285,7 @@ fun PantryScreen(
                                         IconButton(onClick = { menuExpanded = true }) {
                                             Icon(
                                                 imageVector = Icons.Default.MoreVert,
-                                                contentDescription = "More",
+                                                contentDescription = stringResource(R.string.more),
                                                 tint = Color.White,
                                                 modifier = Modifier.size(24.dp)
                                             )
@@ -294,14 +295,14 @@ fun PantryScreen(
                                             onDismissRequest = { menuExpanded = false }
                                         ) {
                                             DropdownMenuItem(
-                                                text = { Text("Full sync") },
+                                                text = { Text(stringResource(R.string.full_sync)) },
                                                 onClick = {
                                                     menuExpanded = false
                                                     onFullSync()
                                                 }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text("Manage stores") },
+                                                text = { Text(stringResource(R.string.manage_stores)) },
                                                 onClick = {
                                                     menuExpanded = false
                                                     onStoresClick()
@@ -309,7 +310,7 @@ fun PantryScreen(
                                             )
                                             HorizontalDivider()
                                             DropdownMenuItem(
-                                                text = { Text("Log out") },
+                                                text = { Text(stringResource(R.string.log_out)) },
                                                 onClick = {
                                                     menuExpanded = false
                                                     onLogoutClick()
@@ -325,7 +326,7 @@ fun PantryScreen(
                 navigationIcon = {
                     if (isSearching) {
                         IconButton(onClick = { isSearching = false; searchQuery = "" }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = Color.White)
                         }
                     }
                 },
@@ -374,9 +375,9 @@ fun PantryScreen(
                 item {
                     Text(
                         text = if (searchQuery.isNotEmpty()) {
-                            "${filteredItems.size} of ${pantryItems.size} items match \"$searchQuery\""
+                            stringResource(R.string.search_match, filteredItems.size, pantryItems.size, searchQuery)
                         } else {
-                            "Showing ${filteredItems.size} of ${pantryItems.size} fresh items"
+                            stringResource(R.string.showing_fresh, filteredItems.size, pantryItems.size)
                         },
                         color = TextMedium,
                         fontSize = 14.sp,
@@ -424,9 +425,6 @@ fun PantryScreen(
             onConfirm = { quantity ->
                 onAddToShoppingList(item, quantity)
                 addingToShoppingList = null
-                scope.launch {
-                    snackbarHostState.showSnackbar("${item.name} added to shopping list")
-                }
             }
         )
     }
@@ -434,8 +432,8 @@ fun PantryScreen(
     deletingItem?.let { item ->
         AlertDialog(
             onDismissRequest = { deletingItem = null },
-            title = { Text("Delete item?") },
-            text = { Text("Delete ${item.name} from your pantry?") },
+            title = { Text(stringResource(R.string.delete_item_title)) },
+            text = { Text(stringResource(R.string.delete_pantry_item_text, item.name)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -443,10 +441,10 @@ fun PantryScreen(
                         onItemDelete(item)
                         deletingItem = null
                     }
-                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                ) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingItem = null }) { Text("Cancel") }
+                TextButton(onClick = { deletingItem = null }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }
@@ -457,7 +455,7 @@ fun FilterBadge(selected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text("Fresh items") }
+        label = { Text(stringResource(R.string.fresh_items)) }
     )
 }
 
@@ -470,14 +468,14 @@ fun Header(itemCount: Int) {
     ) {
         Column {
             Text(
-                text = "Pantry items",
+                text = stringResource(R.string.pantry_items),
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextDark
             )
         }
         Text(
-            text = "$itemCount items",
+            text = pluralStringResource(R.plurals.items_count, itemCount, itemCount),
             color = TextMedium,
             fontSize = 14.sp,
             fontWeight = FontWeight.Normal
@@ -523,7 +521,7 @@ fun PantryItemCard(
                                 .data(imageUrl)
                                 .crossfade(true)
                                 .build(),
-                            contentDescription = "Product image",
+                            contentDescription = stringResource(R.string.product_image),
                             modifier = Modifier.fillMaxSize(),
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             onError = { state ->
@@ -546,7 +544,7 @@ fun PantryItemCard(
                         )
                         if (imageLoadFailed) {
                             Text(
-                                text = "Image\nunavailable",
+                                text = stringResource(R.string.image_unavailable),
                                 color = TextMedium,
                                 fontSize = 9.sp,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -567,7 +565,7 @@ fun PantryItemCard(
                         IconButton(onClick = onEdit) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
-                                contentDescription = "Edit item",
+                                contentDescription = stringResource(R.string.edit_item),
                                 tint = Turquoise,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -604,7 +602,7 @@ fun PantryItemCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Remove,
-                                contentDescription = "Decrease quantity",
+                                contentDescription = stringResource(R.string.decrease_quantity),
                                 tint = if (item.quantity > 0) Turquoise else TextMedium.copy(alpha = 0.4f),
                                 modifier = Modifier.size(20.dp)
                             )
@@ -623,7 +621,7 @@ fun PantryItemCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Add,
-                                contentDescription = "Increase quantity",
+                                contentDescription = stringResource(R.string.increase_quantity),
                                 tint = Turquoise,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -635,9 +633,9 @@ fun PantryItemCard(
                             Instant.now()
                         ).toInt()
                         val (expiryText, expiryColor) = when {
-                            expiryDays < 0 -> Pair("Expired", LidlRed)
-                            expiryDays <= 3 -> Pair("Expires soon", LidlRed)
-                            else -> Pair("Expires in $expiryDays days", LidlBadge)
+                            expiryDays < 0 -> Pair(stringResource(R.string.expired), LidlRed)
+                            expiryDays <= 3 -> Pair(stringResource(R.string.expires_soon), LidlRed)
+                            else -> Pair(pluralStringResource(R.plurals.expires_in_days, expiryDays.toInt(), expiryDays.toInt()), LidlBadge)
                         }
                         Surface(
                             shape = RoundedCornerShape(50),
@@ -659,7 +657,7 @@ fun PantryItemCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.ShoppingCart,
-                            contentDescription = "Add to shopping list",
+                            contentDescription = stringResource(R.string.add_to_shopping_list),
                             tint = Turquoise,
                             modifier = Modifier.size(20.dp)
                         )
@@ -671,7 +669,7 @@ fun PantryItemCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
-                            contentDescription = "Delete item",
+                            contentDescription = stringResource(R.string.delete_item_title),
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(20.dp)
                         )
@@ -721,10 +719,10 @@ private fun AddToShoppingListDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add to shopping list") },
+        title = { Text(stringResource(R.string.add_to_shopping_list)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("How many of ${item.name} do you need?")
+                Text(stringResource(R.string.how_many_needed, item.name))
                 OutlinedTextField(
                     value = quantityValue,
                     onValueChange = { value ->
@@ -737,7 +735,7 @@ private fun AddToShoppingListDialog(
                             )
                         )
                     },
-                    label = { Text("Quantity") },
+                    label = { Text(stringResource(R.string.quantity)) },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
                     ),
@@ -750,9 +748,9 @@ private fun AddToShoppingListDialog(
             Button(
                 onClick = { quantity?.let(onConfirm) },
                 enabled = quantity != null
-            ) { Text("Add") }
+            ) { Text(stringResource(R.string.add)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }
 
@@ -781,7 +779,7 @@ fun BottomBar(
         ) {
             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Add", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.add), fontSize = 16.sp, fontWeight = FontWeight.Medium)
         }
 
         OutlinedButton(
@@ -794,7 +792,7 @@ fun BottomBar(
         ) {
             Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(modifier = Modifier.width(4.dp))
-            Text("Shopping", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.shopping), fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
