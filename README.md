@@ -2,6 +2,14 @@
 
 ## Local setup
 
+### 0. Dependencies
+
+With Nix, `nix develop` provides the .NET 10 SDK, JDK 25 and `dotnet-ef`
+(Android SDK is taken from Android Studio at `~/Android/Sdk`).
+Note: `nix develop` fails if the project path contains an apostrophe.
+
+Without Nix, install the .NET 10 SDK and Android Studio.
+
 ### 1. Configure the Geoapify API key
 
 Use your own Geoapify API key in both the Android app and backend. 
