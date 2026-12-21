@@ -26,7 +26,7 @@
             if [ -z "''${ANDROID_HOME:-}" ] && [ -d "$HOME/Android/Sdk" ]; then
               export ANDROID_HOME="$HOME/Android/Sdk"
             fi
-            (cd backend && dotnet tool restore >/dev/null 2>&1) || true
+            (cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)/backend" && dotnet tool restore >/dev/null 2>&1) || true
           '';
         };
       });

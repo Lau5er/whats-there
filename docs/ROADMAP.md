@@ -7,7 +7,8 @@ Goal: portfolio/demo **and** self-hosted for a family. Decisions made 2026-12-21
 - **Users:** no open registration. The first user becomes admin. The admin creates users directly
   (in the app or via a CLI command in the container) **and** can issue invite codes
   (single use, expiring, bound to a household).
-- **Households:** a user can belong to several households (membership with a role per household).
+- **Households:** a user can belong to several households. All members are equal (no roles):
+  members invite, rename and leave; only admins remove others. The last member leaving deletes it.
   The pantry belongs to a household and is shared by its members.
 - **Shopping lists:** several lists per user, each either private or shared with a household.
 - **Stores:** global per server instance (one instance = one family).
@@ -26,8 +27,8 @@ Goal: portfolio/demo **and** self-hosted for a family. Decisions made 2026-12-21
 ## Steps
 
 1. [x] `flake.nix`, CI (GitHub Actions)
-2. [ ] Backend: households, memberships, lists, admin role, invite codes, `create-user` CLI
-3. [ ] New sync (backend + app)
+2. [x] Backend: households, memberships, lists, admin role, invite codes, `create-user` CLI
+3. [ ] New sync: backend [x] (see `docs/SYNC.md`), app [ ]
 4. [ ] App: households, lists, invite registration, admin area, smart ordering, map tile proxy
 5. [ ] `strings.xml` (de/en), release signing, minify
 6. [ ] Production setup: compose + volume, env config, auth rate limiting, backups, proxy examples, README

@@ -23,6 +23,12 @@ tags:
     description: Delta synchronization (Offline-first for all entities)
   - name: products
     description: Product lookup (Open Food Facts proxy)
+  - name: account
+    description: Current user
+  - name: households
+    description: Households, members and invites
+  - name: admin
+    description: User administration (admins only)
   - name: geocoding
     description: Address autocomplete proxy
   - name: health
@@ -56,14 +62,23 @@ components:
       required:
         - username
         - password
+        - inviteCode
       properties:
         username:
           type: string
+          minLength: 3
+          maxLength: 32
+          pattern: '^[A-Za-z0-9_.-]+$'
           example: "anna"
         password:
           type: string
           format: password
+          minLength: 8
+          maxLength: 128
           example: "securePass123"
+        inviteCode:
+          type: string
+          description: Invite code from a household member or admin. There is no open registration.
 
     RefreshRequest:
       type: object
@@ -104,310 +119,580 @@ components:
           description: UTC timestamp when access token expires
           example: "2026-10-29T15:30:00Z"
 
-    # ==================== SYNC DTOs ====================
-    SyncStoreChainDto:
+    # ==================== ACCOUNT & HOUSEHOLDS ====================
+    HouseholdMemberDto:
       type: object
-      required:
-        - id
-        - name
-        - updatedAt
-        - isDeleted
-        - version
+      required: [userId, username]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+
+    HouseholdDto:
+      type: object
+      required: [id, name, members]
       properties:
         id:
           type: string
           format: uuid
-          description: Client-generated UUID for the store chain
-          example: "550e8400-e29b-41d4-a716-446655440001"
+        name:
+          type: string
+          maxLength: 100
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/HouseholdMemberDto'
+
+    MeResponse:
+      type: object
+      required: [id, username, isAdmin, households]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        isAdmin:
+          type: boolean
+        households:
+          type: array
+          items:
+            $ref: '#/components/schemas/HouseholdDto'
+
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+          format: password
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+
+    HouseholdNameRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+
+    CreateInviteRequest:
+      type: object
+      properties:
+        expiresInHours:
+          type: integer
+          minimum: 1
+          maximum: 720
+          default: 72
+
+    InviteResponse:
+      type: object
+      required: [code, householdId, expiresAt]
+      properties:
+        code:
+          type: string
+          description: Single-use code. Only returned once; the server stores a hash.
+          example: "K7QM-2XPA-9TDF"
+        householdId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+
+    JoinHouseholdRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+
+    # ==================== ADMIN ====================
+    AdminUserDto:
+      type: object
+      required: [id, username, isAdmin, createdAt, householdIds]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        isAdmin:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        householdIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    AdminHouseholdDto:
+      type: object
+      required: [id, name, members]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/HouseholdMemberDto'
+
+    CreateUserRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 32
+          pattern: '^[A-Za-z0-9_.-]+$'
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+        isAdmin:
+          type: boolean
+          default: false
+        householdId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Existing household to add the user to. Null = no household.
+
+    ResetPasswordRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+
+    # ==================== SYNC ====================
+    # Pull: full rows with seq > cursor. Push: ops; only fields named in `fields` are written,
+    # quantities change only through quantityDelta. See docs/SYNC.md.
+    StoreChainDto:
+      type: object
+      required: [id, name, isDeleted]
+      properties:
+        id:
+          type: string
+          format: uuid
         name:
           type: string
           maxLength: 200
-          description: Name of the store chain (e.g. Lidl, ICA, Rewe)
-          example: "Lidl"
         brandColor:
           type: string
           nullable: true
-          description: Hex color code for UI badges
-          example: "#0050AA"
         logoUrl:
           type: string
-          format: uri
           nullable: true
-          example: "https://example.com/logos/lidl.png"
-        updatedAt:
-          type: string
-          format: date-time
-          description: UTC timestamp of last modification
-          example: "2026-10-29T10:00:00Z"
         isDeleted:
           type: boolean
-          description: Soft delete flag
-          example: false
-        deletedAt:
-          type: string
-          format: date-time
-          nullable: true
-          example: null
-        version:
-          type: integer
-          format: int64
-          description: Concurrency version counter
-          example: 1
 
-    SyncStoreLocationDto:
+    StoreLocationDto:
       type: object
-      required:
-        - id
-        - storeId
-        - name
-        - latitude
-        - longitude
-        - radiusMeters
-        - updatedAt
-        - isDeleted
-        - version
+      required: [id, storeId, name, latitude, longitude, radiusMeters, isDeleted]
       properties:
         id:
           type: string
           format: uuid
-          description: Client-generated UUID for this specific branch
-          example: "550e8400-e29b-41d4-a716-446655440002"
         storeId:
           type: string
           format: uuid
-          description: Foreign key reference to parent SyncStoreChainDto
-          example: "550e8400-e29b-41d4-a716-446655440001"
         name:
           type: string
           maxLength: 200
-          description: Branch name or street address
-          example: "Lidl Trollhättan Centrum"
         latitude:
           type: number
           format: double
-          minimum: -90
-          maximum: 90
-          example: 58.2833
         longitude:
           type: number
           format: double
-          minimum: -180
-          maximum: 180
-          example: 12.2833
         radiusMeters:
           type: integer
-          minimum: 1
-          description: Geofence radius in meters
-          example: 200
-        updatedAt:
-          type: string
-          format: date-time
-          description: UTC timestamp of last modification
-          example: "2026-10-29T10:00:00Z"
         isDeleted:
           type: boolean
-          description: Soft delete flag
-          example: false
-        deletedAt:
-          type: string
-          format: date-time
-          nullable: true
-          example: null
-        version:
-          type: integer
-          format: int64
-          description: Concurrency version counter
-          example: 1
 
-    SyncShoppingItemDto:
+    ShoppingListDto:
       type: object
-      required:
-        - id
-        - name
-        - quantity
-        - isBought
-        - updatedAt
-        - isDeleted
-        - version
+      required: [id, name, isDeleted]
       properties:
         id:
           type: string
           format: uuid
-          description: Client-generated UUID
-          example: "550e8400-e29b-41d4-a716-446655440000"
+        name:
+          type: string
+          maxLength: 100
+        ownerUserId:
+          type: string
+          format: uuid
+          nullable: true
+        householdId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Null = private list of the owner.
+        isDeleted:
+          type: boolean
+
+    ShoppingItemDto:
+      type: object
+      required: [id, listId, name, quantity, isBought, isDeleted, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        listId:
+          type: string
+          format: uuid
         name:
           type: string
           maxLength: 200
-          example: "Milk 3.5%"
-        quantity:
-          type: integer
-          minimum: 1
-          example: 2
         barcode:
           type: string
           nullable: true
-          pattern: '^[0-9]{8,14}$'
-          example: "4001724033501"
+        quantity:
+          type: integer
         isBought:
           type: boolean
-          example: false
-        updatedAt:
-          type: string
-          format: date-time
-          description: UTC timestamp of last change
-          example: "2026-10-29T14:22:10Z"
-        isDeleted:
-          type: boolean
-          description: Soft delete flag
-          example: false
-        deletedAt:
-          type: string
-          format: date-time
-          nullable: true
-          example: null
-        version:
-          type: integer
-          format: int64
-          description: Concurrency version counter
-          example: 1
         storeId:
           type: string
           format: uuid
           nullable: true
-          description: Optional reference to a SyncStoreChainDto (null = available anywhere)
-          example: "550e8400-e29b-41d4-a716-446655440001"
+          description: Null = available in every store.
+        isDeleted:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+          description: Server time of the last change.
 
-    SyncPantryItemDto:
+    PantryItemDto:
       type: object
-      required:
-        - id
-        - name
-        - quantity
-        - updatedAt
-        - isDeleted
-        - version
+      required: [id, householdId, name, quantity, isDeleted, updatedAt]
       properties:
         id:
           type: string
           format: uuid
-          description: Client-generated UUID
-          example: "550e8400-e29b-41d4-a716-446655440000"
+        householdId:
+          type: string
+          format: uuid
         name:
           type: string
           maxLength: 200
-          description: Product name
-          example: "Milk 3.5%"
         barcode:
           type: string
           nullable: true
-          pattern: '^[0-9]{8,14}$'
-          example: "4001724033501"
         imageUrl:
           type: string
-          format: uri
           nullable: true
-          description: Product image URL used by pantry clients
-          example: "https://images.openfoodfacts.org/images/products/..."
         quantity:
           type: integer
-          minimum: 0
-          example: 3
         expiryDate:
           type: string
           format: date-time
           nullable: true
-          description: Expiry date for pantry item
-          example: "2026-11-15T00:00:00Z"
-        updatedAt:
-          type: string
-          format: date-time
-          description: UTC timestamp of last change
-          example: "2026-10-29T14:22:10Z"
-        isDeleted:
-          type: boolean
-          description: Soft delete flag
-          example: false
-        deletedAt:
-          type: string
-          format: date-time
-          nullable: true
-          example: null
-        version:
-          type: integer
-          format: int64
-          description: Concurrency version counter
-          example: 1
         storeId:
           type: string
           format: uuid
           nullable: true
-          description: Optional reference to a SyncStoreChainDto
-          example: "550e8400-e29b-41d4-a716-446655440001"
+        isDeleted:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+
+    CheckoffEventDto:
+      type: object
+      required: [id, storeLocationId, itemKey, tripId, position]
+      properties:
+        id:
+          type: string
+          format: uuid
+        storeLocationId:
+          type: string
+          format: uuid
+        itemKey:
+          type: string
+          maxLength: 200
+          description: Barcode, or the normalized item name.
+        tripId:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          minimum: 0
+
+    StoreChainOp:
+      type: object
+      required: [opId, id]
+      properties:
+        opId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        delete:
+          type: boolean
+          default: false
+        fields:
+          type: array
+          items:
+            type: string
+        name:
+          type: string
+          nullable: true
+          maxLength: 200
+        brandColor:
+          type: string
+          nullable: true
+        logoUrl:
+          type: string
+          nullable: true
+
+    StoreLocationOp:
+      type: object
+      required: [opId, id]
+      properties:
+        opId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        delete:
+          type: boolean
+          default: false
+        fields:
+          type: array
+          items:
+            type: string
+        storeId:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+          nullable: true
+          maxLength: 200
+        latitude:
+          type: number
+          format: double
+          nullable: true
+        longitude:
+          type: number
+          format: double
+          nullable: true
+        radiusMeters:
+          type: integer
+          nullable: true
+
+    ShoppingListOp:
+      type: object
+      required: [opId, id]
+      properties:
+        opId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        delete:
+          type: boolean
+          default: false
+        fields:
+          type: array
+          items:
+            type: string
+        name:
+          type: string
+          nullable: true
+          maxLength: 100
+        householdId:
+          type: string
+          format: uuid
+          nullable: true
+
+    ShoppingItemOp:
+      type: object
+      required: [opId, id]
+      properties:
+        opId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        delete:
+          type: boolean
+          default: false
+        fields:
+          type: array
+          items:
+            type: string
+        listId:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+          nullable: true
+          maxLength: 200
+        barcode:
+          type: string
+          nullable: true
+        isBought:
+          type: boolean
+          nullable: true
+        storeId:
+          type: string
+          format: uuid
+          nullable: true
+        quantityDelta:
+          type: integer
+          nullable: true
+
+    PantryItemOp:
+      type: object
+      required: [opId, id]
+      properties:
+        opId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        delete:
+          type: boolean
+          default: false
+        fields:
+          type: array
+          items:
+            type: string
+        householdId:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+          nullable: true
+          maxLength: 200
+        barcode:
+          type: string
+          nullable: true
+        imageUrl:
+          type: string
+          nullable: true
+        expiryDate:
+          type: string
+          format: date-time
+          nullable: true
+        storeId:
+          type: string
+          format: uuid
+          nullable: true
+        quantityDelta:
+          type: integer
+          nullable: true
 
     SyncRequest:
       type: object
       properties:
-        lastSyncTimestamp:
-          type: string
-          format: date-time
-          nullable: true
-          description: Client's last successful sync timestamp (UTC). Null = full initial sync.
-          example: "2026-10-28T10:00:00Z"
-        storeChains:
+        cursor:
+          type: integer
+          format: int64
+          default: 0
+          description: Cursor from the last successful sync. 0 = full sync.
+        storeChainOps:
           type: array
           items:
-            $ref: '#/components/schemas/SyncStoreChainDto'
-          nullable: true
-          default: []
-        storeLocations:
+            $ref: '#/components/schemas/StoreChainOp'
+        storeLocationOps:
           type: array
           items:
-            $ref: '#/components/schemas/SyncStoreLocationDto'
-          nullable: true
-          default: []
-        shoppingItems:
+            $ref: '#/components/schemas/StoreLocationOp'
+        shoppingListOps:
           type: array
           items:
-            $ref: '#/components/schemas/SyncShoppingItemDto'
-          nullable: true
-          default: []
-        pantryItems:
+            $ref: '#/components/schemas/ShoppingListOp'
+        shoppingItemOps:
           type: array
           items:
-            $ref: '#/components/schemas/SyncPantryItemDto'
-          nullable: true
-          default: []
+            $ref: '#/components/schemas/ShoppingItemOp'
+        pantryItemOps:
+          type: array
+          items:
+            $ref: '#/components/schemas/PantryItemOp'
+        checkoffEvents:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckoffEventDto'
 
     SyncResponse:
       type: object
-      required:
-        - newSyncTimestamp
-        - storeChains
-        - storeLocations
-        - shoppingItems
-        - pantryItems
+      required: [cursor, households, shoppingListIds, rejectedOpIds, storeChains, storeLocations, shoppingLists, shoppingItems, pantryItems, checkoffEvents]
       properties:
-        newSyncTimestamp:
-          type: string
-          format: date-time
-          description: Server timestamp to use as lastSyncTimestamp on next sync
-          example: "2026-10-29T15:30:00Z"
+        cursor:
+          type: integer
+          format: int64
+          description: Send this as cursor on the next sync.
+        households:
+          type: array
+          description: All households of the user. Drop local data of households not listed.
+          items:
+            $ref: '#/components/schemas/HouseholdDto'
+        shoppingListIds:
+          type: array
+          description: All lists the user can access. Drop local lists not listed.
+          items:
+            type: string
+            format: uuid
+        rejectedOpIds:
+          type: array
+          description: Ops the server refused (no access or invalid). Drop them locally.
+          items:
+            type: string
+            format: uuid
         storeChains:
           type: array
           items:
-            $ref: '#/components/schemas/SyncStoreChainDto'
+            $ref: '#/components/schemas/StoreChainDto'
         storeLocations:
           type: array
           items:
-            $ref: '#/components/schemas/SyncStoreLocationDto'
+            $ref: '#/components/schemas/StoreLocationDto'
+        shoppingLists:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShoppingListDto'
         shoppingItems:
           type: array
           items:
-            $ref: '#/components/schemas/SyncShoppingItemDto'
+            $ref: '#/components/schemas/ShoppingItemDto'
         pantryItems:
           type: array
           items:
-            $ref: '#/components/schemas/SyncPantryItemDto'
+            $ref: '#/components/schemas/PantryItemDto'
+        checkoffEvents:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckoffEventDto'
 
     # ==================== PRODUCTS ====================
     ProductResponse:
@@ -615,8 +900,8 @@ paths:
   /api/v1/auth/register:
     post:
       tags: [auth]
-      summary: User registration
-      description: Creates a new user account and returns tokens.
+      summary: Register with an invite code
+      description: Creates a user, adds them to the invite's household and returns tokens.
       operationId: register
       security: []  # Anonymous
       requestBody:
@@ -639,7 +924,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '400':
-          description: Invalid request body
+          description: Invalid request body or invite code
           content:
             application/json:
               schema:
@@ -700,15 +985,11 @@ paths:
   /api/v1/sync:
     post:
       tags: [sync]
-      summary: Full multi-entity delta synchronization
+      summary: Delta synchronization (push ops, pull changes since cursor)
       description: |
-        Core delta synchronization endpoint for all offline entities:
-        1. Store Chains
-        2. Store Locations
-        3. Shopping List Items
-        4. Pantry Items
-        Server applies client changes (Last-Write-Wins based on UTC updatedAt) and returns
-        all server changes since lastSyncTimestamp.
+        Applies the client's ops (idempotent by opId, field-level, quantities as deltas, in server
+        arrival order) and returns every row in the user's scope changed after `cursor`.
+        See docs/SYNC.md.
       operationId: sync
       requestBody:
         required: true
@@ -777,3 +1058,276 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/me:
+    get:
+      tags: [account]
+      summary: Current user with households
+      operationId: getMe
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+        '401':
+          description: Unauthorized
+
+  /api/v1/me/password:
+    post:
+      tags: [account]
+      summary: Change own password
+      operationId: changePassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Password changed; all refresh tokens revoked
+        '400':
+          description: Current password wrong or new password invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/households:
+    post:
+      tags: [households]
+      summary: Create a household (caller becomes member)
+      operationId: createHousehold
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HouseholdNameRequest'
+      responses:
+        '200':
+          description: Household created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HouseholdDto'
+
+  /api/v1/households/join:
+    post:
+      tags: [households]
+      summary: Join a household with an invite code
+      operationId: joinHousehold
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinHouseholdRequest'
+      responses:
+        '200':
+          description: Joined
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HouseholdDto'
+        '400':
+          description: Invalid, used or expired code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/households/{householdId}:
+    patch:
+      tags: [households]
+      summary: Rename a household (members only)
+      operationId: renameHousehold
+      parameters:
+        - name: householdId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HouseholdNameRequest'
+      responses:
+        '200':
+          description: Renamed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HouseholdDto'
+        '404':
+          description: Not found or not a member
+
+  /api/v1/households/{householdId}/invites:
+    post:
+      tags: [households]
+      summary: Create an invite code (members and admins)
+      operationId: createInvite
+      parameters:
+        - name: householdId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInviteRequest'
+      responses:
+        '200':
+          description: Invite created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteResponse'
+        '404':
+          description: Not found or not allowed
+
+  /api/v1/households/{householdId}/members/{userId}:
+    delete:
+      tags: [households]
+      summary: Leave a household (self) or remove a member (admin). The last member leaving deletes the household and its data.
+      operationId: removeMember
+      parameters:
+        - name: householdId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Removed
+        '404':
+          description: Not found or not allowed
+
+  /api/v1/admin/users:
+    get:
+      tags: [admin]
+      summary: List users
+      operationId: listUsers
+      responses:
+        '200':
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminUserDto'
+        '403':
+          description: Not an admin
+    post:
+      tags: [admin]
+      summary: Create a user
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '200':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDto'
+        '400':
+          description: Invalid request or unknown household
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not an admin
+        '409':
+          description: Username already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/users/{userId}:
+    delete:
+      tags: [admin]
+      summary: Delete a user (not yourself)
+      operationId: deleteUser
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted
+        '400':
+          description: Cannot delete yourself
+        '403':
+          description: Not an admin
+        '404':
+          description: Not found
+
+  /api/v1/admin/users/{userId}/password:
+    post:
+      tags: [admin]
+      summary: Set a user's password
+      operationId: resetPassword
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '204':
+          description: Password set; the user's refresh tokens are revoked
+        '403':
+          description: Not an admin
+        '404':
+          description: Not found
+
+  /api/v1/admin/households:
+    get:
+      tags: [admin]
+      summary: List all households
+      operationId: listHouseholds
+      responses:
+        '200':
+          description: Households
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminHouseholdDto'
+        '403':
+          description: Not an admin

@@ -25,22 +25,20 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
 
     public override async Task<ActionResult<TokenResponse>> Register(RegisterRequest body)
     {
-        // if (await db.Users.AnyAsync(u => u.Username == body.Username))
-        //     return Conflict(new ErrorResponse { Title = "Username already exists", Status = 409 });
-        //
-        // var user = new User
-        // {
-        //     Id = Guid.NewGuid(),
-        //     Username = body.Username,
-        //     PasswordHash = BCrypt.Net.BCrypt.HashPassword(body.Password),
-        //     CreatedAt = DateTime.UtcNow
-        // };
-        //
-        // db.Users.Add(user);
-        // await db.SaveChangesAsync();
-        //
-        // return Ok(await IssueTokensAsync(user));
-        return Conflict(new ErrorResponse { Title = "Registration not allowed", Status = 409 });
+        var ct = HttpContext.RequestAborted;
+        if (Users.Validate(body.Username, body.Password) is { } error)
+            return BadRequest(new ErrorResponse { Title = error, Status = 400 });
+        if (await Users.ExistsAsync(db, body.Username, ct))
+            return Conflict(new ErrorResponse { Title = "Username already exists", Status = 409 });
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var user = Users.Add(db, body.Username, body.Password, isAdmin: false);
+        if (await Invites.RedeemAsync(db, body.InviteCode, user.Id, ct) is null)
+            return BadRequest(new ErrorResponse { Title = "Invalid, used or expired invite code", Status = 400 });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return Ok(await IssueTokensAsync(user));
     }
 
     public override async Task<ActionResult<TokenResponse>> RefreshToken(RefreshRequest body)
