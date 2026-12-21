@@ -41,7 +41,8 @@ class ApiFactory(private val sessionStore: SessionStore) {
 
     fun adminApi(): AdminApi = createApi(authenticatedClient(), AdminApi::class.java)
 
-    private fun authenticatedClient(): OkHttpClient {
+    // Also used by MapLibre for map tiles from our server.
+    fun authenticatedClient(): OkHttpClient {
         val plainAuthApi = createApi(baseClient, AuthApi::class.java)
         return baseClient.newBuilder()
             .addInterceptor(AuthInterceptor(sessionStore))
