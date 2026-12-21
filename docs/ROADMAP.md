@@ -29,6 +29,6 @@ Goal: portfolio/demo **and** self-hosted for a family. Decisions made 2026-12-21
 1. [x] `flake.nix`, CI (GitHub Actions)
 2. [x] Backend: households, memberships, lists, admin role, invite codes, `create-user` CLI
 3. [x] New sync: backend and app (see `docs/SYNC.md`)
-4. [ ] App: households, lists, invite registration, admin area, smart ordering [x]; map tile proxy [ ]
+4. [x] App: households, lists, invite registration, admin area, smart ordering, map tile proxy
 5. [ ] `strings.xml` (de/en), release signing, minify
 6. [ ] Production setup: compose + volume, env config, auth rate limiting, backups, proxy examples, README

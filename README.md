@@ -12,17 +12,8 @@ Without Nix, install the .NET 10 SDK and Android Studio.
 
 ### 1. Configure the Geoapify API key
 
-Use your own Geoapify API key in both the Android app and backend. 
-
-**Android frontend:** create `frontend/secrets.properties` with:
-
-```properties
-GEOAPIFY_MAP_API_KEY=YOUR_GEOAPIFY_API_KEY
-```
-
-Gradle reads this value when building the app. Rebuild the app after changing the key.
-
-**Backend:** store the key with .NET User Secrets:
+The key stays on the server: address search and map tiles go through the backend
+(tiles are cached in `tile-cache/`), so the Android app contains no key.
 
 ```bash
 dotnet user-secrets set "Geoapify:ApiKey" "YOUR_GEOAPIFY_API_KEY" \
@@ -71,5 +62,4 @@ Password: test1234
 
 ## Notes
 
-- `frontend/secrets.properties` is ignored by Git.
 - The test login is for local development/demo use only.

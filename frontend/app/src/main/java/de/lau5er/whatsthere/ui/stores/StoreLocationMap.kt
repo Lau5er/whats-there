@@ -31,7 +31,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import de.lau5er.whatsthere.BuildConfig
+import de.lau5er.whatsthere.data.AppContainer
+import org.maplibre.android.maps.Style
+import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -50,7 +52,7 @@ fun StoreLocationMap(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val mapKey = BuildConfig.GEOAPIFY_MAP_API_KEY
+    val app = remember { AppContainer.get(context) }
 
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var mapLoading by remember { mutableStateOf(true) }
@@ -65,6 +67,8 @@ fun StoreLocationMap(
     val mapView = remember {
         Logger.setVerbosity(Logger.VERBOSE)
         MapLibre.getInstance(context.applicationContext)
+        // Tiles come from our own server (it holds the Geoapify key), so send our login token.
+        HttpRequestUtil.setOkHttpClient(app.api.authenticatedClient())
 
         val mapOptions = MapLibreMapOptions.createFromAttributes(context)
             .textureMode(true)
@@ -108,25 +112,19 @@ fun StoreLocationMap(
     LaunchedEffect(mapView) {
         mapStage = "Warte auf MapLibre..."
         mapView.getMapAsync { mapLibreMap ->
-            mapStage = "Lade Kartenstil von Geoapify..."
+            mapStage = "Lade Karte..."
             Log.i("StoreLocationMap", "getMapAsync aufgerufen. Setze Stil...")
 
             mapView.addOnDidFailLoadingMapListener(
                 MapView.OnDidFailLoadingMapListener { message ->
                     mapLoading = false
-                    mapLoadError = message
-                        .replace(mapKey, "[redacted]")
-                        .replace(Regex("apiKey=[^&\\s]+"), "apiKey=[redacted]")
-                        .take(300)
+                    mapLoadError = message.take(300)
                     Log.w("StoreLocationMap", "Map load failed: $message")
                 }
             )
 
-            val styleUrl =
-                "https://maps.geoapify.com/v1/styles/osm-bright/style.json?apiKey=$mapKey"
-
-            mapLibreMap.setStyle(styleUrl) {
-                Log.i("StoreLocationMap", "Geoapify-Stil erfolgreich geladen!")
+            mapLibreMap.setStyle(Style.Builder().fromJson(rasterStyle(app.session.serverUrl))) {
+                Log.i("StoreLocationMap", "Kartenstil geladen")
                 mapLoading = false
                 mapLoadError = null
                 mapStage = "Kartenstil geladen"
@@ -171,13 +169,6 @@ fun StoreLocationMap(
     }
 
     Box(modifier = modifier) {
-        if (mapKey.isBlank()) {
-            Text(
-                text = "Karten-Schlüssel fehlt. GEOAPIFY_MAP_API_KEY in frontend/secrets.properties setzen.",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.align(Alignment.Center).padding(16.dp)
-            )
-        } else {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = {
@@ -235,11 +226,20 @@ fun StoreLocationMap(
                     }
             ) {
                 Text(
-                    text = "© Geoapify · © OpenStreetMap contributors",
+                    text = "Powered by Geoapify · © OpenMapTiles · © OpenStreetMap contributors",
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                 )
             }
-        }
     }
+}
+
+// Raster style pointing at our server's tile proxy (GET /api/v1/maps/tiles/{z}/{x}/{y}.png).
+internal fun rasterStyle(serverUrl: String): String {
+    val tiles = serverUrl.trimEnd('/') + "/api/v1/maps/tiles/{z}/{x}/{y}.png"
+    return """
+        {"version": 8,
+         "sources": {"base": {"type": "raster", "tiles": ["$tiles"], "tileSize": 256, "maxzoom": 20}},
+         "layers": [{"id": "base", "type": "raster", "source": "base"}]}
+    """.trimIndent()
 }

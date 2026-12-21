@@ -6,4 +6,9 @@ public sealed class GeoapifyOptions
 
     public string ApiKey { get; set; } = string.Empty;
     public string BaseUrl { get; set; } = "https://api.geoapify.com";
+    public string MapsBaseUrl { get; set; } = "https://maps.geoapify.com";
+    public string MapStyle { get; set; } = "osm-bright";
+    // Relative paths are resolved against the content root. Tiles may be cached per Geoapify's terms.
+    public string TileCacheDir { get; set; } = "tile-cache";
+    public int TileCacheDays { get; set; } = 30;
 }

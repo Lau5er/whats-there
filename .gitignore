@@ -27,3 +27,4 @@ frontend/.idea/
 **/project-report/*.out
 **/project-report/*.run.xml
 **/project-report/*.synctex.gz
+tile-cache/

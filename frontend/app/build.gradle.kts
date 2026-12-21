@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -23,18 +21,6 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        val secrets = Properties().apply {
-            val secretsFile = rootProject.file("secrets.properties")
-            if (secretsFile.exists()) {
-                secretsFile.inputStream().use { load(it) }
-            }
-        }
-        val mapKey = (secrets.getProperty("GEOAPIFY_MAP_API_KEY")
-            ?: providers.environmentVariable("GEOAPIFY_MAP_API_KEY").orNull
-            .orEmpty())
-            .replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-        buildConfigField("String", "GEOAPIFY_MAP_API_KEY", "\"$mapKey\"")
     }
 
     buildTypes {
