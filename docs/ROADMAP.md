@@ -20,7 +20,8 @@ Goal: portfolio/demo **and** self-hosted for a family. Decisions made 2026-12-21
   like geocoding already is. The APK contains no key.
 - **Hosting:** the user runs their own reverse proxy. Compose exposes the API only;
   example configs for nginx, Caddy and Traefik.
-- **Open Food Facts contact e-mail:** configurable, placeholder in the repo.
+- **Open Food Facts contact e-mail:** keep the author's address in `appsettings.json` (public is fine);
+  self-hosters override it via `OpenFoodFacts__UserAgent`.
 
 ## Steps
 
