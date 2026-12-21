@@ -21,7 +21,7 @@ fun StoreGeofenceMonitor(
     enabled: Boolean,
     selectedStoreId: String?,
     onPermissionLost: () -> Unit,
-    onStoreEntered: (StoreWithLocations) -> Unit
+    onStoreEntered: (StoreWithLocations, locationId: String) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -40,12 +40,12 @@ fun StoreGeofenceMonitor(
                     }
                     val distanceMeters = location.distanceTo(target)
                     if (distanceMeters <= locationEntity.radiusMeters) {
-                        distanceMeters / locationEntity.radiusMeters.toFloat()
+                        locationEntity.id to distanceMeters / locationEntity.radiusMeters.toFloat()
                     } else {
                         null
                     }
-                }.minOrNull()
-                nearest?.let { store to it }
+                }.minByOrNull { it.second }
+                nearest?.let { Triple(store, it.second, it.first) }
             }
             val currentInside = nearby.mapTo(mutableSetOf()) { it.first.chain.id }
             val entered = currentInside - insideStoreIds
@@ -54,8 +54,7 @@ fun StoreGeofenceMonitor(
             nearby
                 .filter { it.first.chain.id in entered && it.first.chain.id != selectedStoreId }
                 .minByOrNull { it.second }
-                ?.first
-                ?.let(onStoreEntered)
+                ?.let { onStoreEntered(it.first, it.third) }
         }
         val listener = LocationListener { location -> processLocation(location) }
 

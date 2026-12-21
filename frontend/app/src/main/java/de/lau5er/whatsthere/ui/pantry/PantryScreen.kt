@@ -1,5 +1,15 @@
 package de.lau5er.whatsthere.ui.pantry
 
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Box
+import de.lau5er.whatsthere.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.foundation.clickable
 import android.util.Log
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.expandHorizontally
@@ -141,9 +151,14 @@ fun PantryScreen(
     onRefresh: () -> Unit = {},
     onFullSync: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
-    operationMessages: Flow<String> = emptyFlow()
+    operationMessages: Flow<String> = emptyFlow(),
+    householdName: String? = null,
+    households: List<Pair<String, String>> = emptyList(),
+    onSelectHousehold: (String) -> Unit = {},
+    onHouseholdsClick: () -> Unit = {}
 ) {
     var pantryItems by remember(items) { mutableStateOf(items) }
+    var householdMenuExpanded by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearching by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -211,12 +226,34 @@ fun PantryScreen(
                                         modifier = Modifier.size(24.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "My Pantry",
-                                        color = Color.White,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
+                                    Box {
+                                        Row(
+                                            modifier = Modifier.clickable { householdMenuExpanded = true },
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = householdName ?: stringResource(R.string.pantry),
+                                                color = Color.White,
+                                                fontSize = 18.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1
+                                            )
+                                            Icon(Icons.Default.ArrowDropDown, contentDescription = stringResource(R.string.switch_household), tint = Color.White)
+                                        }
+                                        DropdownMenu(expanded = householdMenuExpanded, onDismissRequest = { householdMenuExpanded = false }) {
+                                            households.forEach { (id, name) ->
+                                                DropdownMenuItem(text = { Text(name) }, onClick = {
+                                                    householdMenuExpanded = false
+                                                    onSelectHousehold(id)
+                                                })
+                                            }
+                                            HorizontalDivider()
+                                            DropdownMenuItem(text = { Text(stringResource(R.string.households_and_lists)) }, onClick = {
+                                                householdMenuExpanded = false
+                                                onHouseholdsClick()
+                                            })
+                                        }
+                                    }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     IconButton(onClick = { isSearching = true }) {
@@ -313,6 +350,15 @@ fun PantryScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (householdName == null) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.no_household_hint), color = TextMedium)
+                        TextButton(onClick = onHouseholdsClick) { Text(stringResource(R.string.households_and_lists)) }
+                    }
+                }
+            }
+
             item {
                 FilterBadge(
                     selected = showFreshItemsOnly,

@@ -30,6 +30,8 @@ import de.lau5er.whatsthere.ui.theme.SurfaceWhite
 import de.lau5er.whatsthere.ui.theme.TextLight
 import de.lau5er.whatsthere.ui.theme.Turquoise
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import de.lau5er.whatsthere.R
 
 @Composable
 fun LoginScreen(
@@ -37,32 +39,33 @@ fun LoginScreen(
     onLoggedIn: () -> Unit,
     onChangeServer: () -> Unit
 ) {
+    var isRegistering by rememberSaveable { mutableStateOf(false) }
     var username by rememberSaveable { mutableStateOf("") }
+    var inviteCode by rememberSaveable { mutableStateOf("") }
     // Passwords are intentionally kept out of rememberSaveable.
     var password by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    val canLogin = username.isNotBlank() && password.isNotBlank() && !isLoading
+    val canSubmit = username.isNotBlank() && password.isNotBlank() && !isLoading &&
+        (!isRegistering || inviteCode.isNotBlank())
+    val title = stringResource(if (isRegistering) R.string.register_title else R.string.login_title)
 
-    OnboardingScaffold(title = "Login") {
+    OnboardingScaffold(title = title) {
         OnboardingHeader(
-            headline = "Login",
-            subtitle = "Sign in to your account"
+            headline = title,
+            subtitle = stringResource(if (isRegistering) R.string.register_subtitle else R.string.login_subtitle)
         )
 
         OutlinedTextField(
             value = username,
             onValueChange = { username = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Username") },
+            label = { Text(stringResource(R.string.username)) },
             singleLine = true,
             enabled = !isLoading,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Text,
-                imeAction = ImeAction.Next
-            ),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
             colors = onboardingFieldColors()
         )
 
@@ -70,33 +73,51 @@ fun LoginScreen(
             value = password,
             onValueChange = { password = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Password") },
+            label = { Text(stringResource(R.string.password)) },
+            supportingText = if (isRegistering) {
+                { Text(stringResource(R.string.password_rules)) }
+            } else null,
             singleLine = true,
             enabled = !isLoading,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done
+                imeAction = if (isRegistering) ImeAction.Next else ImeAction.Done
             ),
             colors = onboardingFieldColors()
         )
+
+        if (isRegistering) {
+            OutlinedTextField(
+                value = inviteCode,
+                onValueChange = { inviteCode = it.uppercase() },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.invite_code)) },
+                placeholder = { Text("ABCD-EFGH-JKLM") },
+                singleLine = true,
+                enabled = !isLoading,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
+                colors = onboardingFieldColors()
+            )
+        }
 
         Button(
             onClick = {
                 scope.launch {
                     isLoading = true
                     errorMessage = null
-                    val result = authRepository.login(username.trim(), password)
+                    val result = if (isRegistering) authRepository.register(username.trim(), password, inviteCode)
+                    else authRepository.login(username.trim(), password)
                     isLoading = false
-                    if (result.isSuccess) {
-                        password = ""
-                        onLoggedIn()
-                    } else {
-                        errorMessage = "Login failed. Check username and password."
-                    }
+                    result
+                        .onSuccess {
+                            password = ""
+                            onLoggedIn()
+                        }
+                        .onFailure { errorMessage = it.message }
                 }
             },
-            enabled = canLogin,
+            enabled = canSubmit,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp),
@@ -109,29 +130,31 @@ fun LoginScreen(
             )
         ) {
             if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    color = SurfaceWhite,
-                    strokeWidth = 2.dp
-                )
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = SurfaceWhite, strokeWidth = 2.dp)
             } else {
-                Text(text = "Login", fontWeight = FontWeight.Bold)
+                Text(text = title, fontWeight = FontWeight.Bold)
             }
         }
 
         errorMessage?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error
-            )
+            Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
 
         TextButton(
-            onClick = onChangeServer,
+            onClick = {
+                isRegistering = !isRegistering
+                errorMessage = null
+            },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(text = "Change server", color = Turquoise)
+            Text(
+                text = stringResource(if (isRegistering) R.string.have_account else R.string.have_invite),
+                color = Turquoise
+            )
+        }
+
+        TextButton(onClick = onChangeServer, modifier = Modifier.fillMaxWidth()) {
+            Text(text = stringResource(R.string.change_server), color = Turquoise)
         }
     }
 }

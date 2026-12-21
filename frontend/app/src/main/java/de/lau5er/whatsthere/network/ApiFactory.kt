@@ -2,7 +2,10 @@ package de.lau5er.whatsthere.network
 
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import de.lau5er.whatsthere.network.api.AuthApi
+import de.lau5er.whatsthere.network.api.AccountApi
+import de.lau5er.whatsthere.network.api.AdminApi
 import de.lau5er.whatsthere.network.api.GeocodingApi
+import de.lau5er.whatsthere.network.api.HouseholdsApi
 import de.lau5er.whatsthere.network.api.HealthApi
 import de.lau5er.whatsthere.network.api.ProductsApi
 import de.lau5er.whatsthere.network.api.SyncApi
@@ -31,6 +34,12 @@ class ApiFactory(private val sessionStore: SessionStore) {
 
     fun geocodingApi(): GeocodingApi =
         createApi(authenticatedClient(), GeocodingApi::class.java)
+
+    fun accountApi(): AccountApi = createApi(authenticatedClient(), AccountApi::class.java)
+
+    fun householdsApi(): HouseholdsApi = createApi(authenticatedClient(), HouseholdsApi::class.java)
+
+    fun adminApi(): AdminApi = createApi(authenticatedClient(), AdminApi::class.java)
 
     private fun authenticatedClient(): OkHttpClient {
         val plainAuthApi = createApi(baseClient, AuthApi::class.java)

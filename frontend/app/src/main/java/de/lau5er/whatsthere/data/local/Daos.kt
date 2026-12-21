@@ -1,0 +1,182 @@
+package de.lau5er.whatsthere.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface HouseholdDao {
+    @Query("SELECT * FROM households ORDER BY name COLLATE NOCASE")
+    fun observeAll(): Flow<List<HouseholdEntity>>
+
+    @Query("SELECT * FROM household_members ORDER BY username COLLATE NOCASE")
+    fun observeMembers(): Flow<List<HouseholdMemberEntity>>
+
+    @Query("SELECT id FROM households")
+    suspend fun ids(): List<String>
+
+    @Query("DELETE FROM households")
+    suspend fun deleteAll()
+
+    @Query("DELETE FROM household_members")
+    suspend fun deleteAllMembers()
+
+    @Upsert
+    suspend fun upsert(households: List<HouseholdEntity>)
+
+    @Upsert
+    suspend fun upsertMembers(members: List<HouseholdMemberEntity>)
+}
+
+@Dao
+interface ShoppingListDao {
+    @Query("SELECT * FROM shopping_lists WHERE isDeleted = 0 ORDER BY name COLLATE NOCASE")
+    fun observeActive(): Flow<List<ShoppingListEntity>>
+
+    @Query("SELECT * FROM shopping_lists WHERE id = :id")
+    suspend fun getById(id: String): ShoppingListEntity?
+
+    @Query("SELECT id FROM shopping_lists")
+    suspend fun ids(): List<String>
+
+    @Upsert
+    suspend fun upsert(list: ShoppingListEntity)
+
+    @Query("DELETE FROM shopping_lists WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
+interface ShoppingListItemDao {
+    @Query("SELECT * FROM shopping_list_items WHERE isDeleted = 0 AND listId = :listId ORDER BY updatedAt ASC")
+    fun observeActive(listId: String): Flow<List<ShoppingListItemEntity>>
+
+    @Query("SELECT * FROM shopping_list_items WHERE id = :id")
+    suspend fun getById(id: String): ShoppingListItemEntity?
+
+    @Query(
+        """
+        SELECT * FROM shopping_list_items
+        WHERE isDeleted = 0 AND isBought = 0 AND listId = :listId
+          AND (storeId = :storeId OR (storeId IS NULL AND :storeId IS NULL))
+          AND ((:barcode IS NOT NULL AND barcode = :barcode)
+               OR (name = :name COLLATE NOCASE AND (barcode IS NULL OR :barcode IS NULL)))
+        ORDER BY updatedAt DESC LIMIT 1
+        """
+    )
+    suspend fun findMatchingActive(listId: String, name: String, barcode: String?, storeId: String?): ShoppingListItemEntity?
+
+    @Query("SELECT * FROM shopping_list_items WHERE isBought = 1 AND isDeleted = 0 AND listId = :listId")
+    suspend fun getBoughtActive(listId: String): List<ShoppingListItemEntity>
+
+    @Upsert
+    suspend fun upsert(item: ShoppingListItemEntity)
+
+    @Query("DELETE FROM shopping_list_items WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("DELETE FROM shopping_list_items WHERE listId NOT IN (SELECT id FROM shopping_lists)")
+    suspend fun deleteOrphans()
+}
+
+@Dao
+interface PantryItemDao {
+    @Query("SELECT * FROM pantry_items WHERE isDeleted = 0 AND householdId = :householdId ORDER BY updatedAt ASC")
+    fun observeActive(householdId: String): Flow<List<PantryItemEntity>>
+
+    @Query("SELECT * FROM pantry_items WHERE id = :id")
+    suspend fun getById(id: String): PantryItemEntity?
+
+    @Query(
+        """
+        SELECT * FROM pantry_items
+        WHERE isDeleted = 0 AND householdId = :householdId
+          AND (storeId = :storeId OR storeId IS NULL)
+          AND ((:barcode IS NOT NULL AND barcode = :barcode)
+               OR (customName = :name COLLATE NOCASE AND (barcode IS NULL OR :barcode IS NULL)))
+        ORDER BY updatedAt DESC LIMIT 1
+        """
+    )
+    suspend fun findMatchingActive(householdId: String, name: String, barcode: String?, storeId: String?): PantryItemEntity?
+
+    @Upsert
+    suspend fun upsert(item: PantryItemEntity)
+
+    @Query("DELETE FROM pantry_items WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("DELETE FROM pantry_items WHERE householdId NOT IN (SELECT id FROM households)")
+    suspend fun deleteOrphans()
+}
+
+@Dao
+interface StoreDao {
+    @Query("SELECT * FROM store_chains WHERE isDeleted = 0 ORDER BY name COLLATE NOCASE")
+    fun observeActiveChains(): Flow<List<StoreChainEntity>>
+
+    @Query("SELECT * FROM store_locations WHERE isDeleted = 0 ORDER BY name COLLATE NOCASE")
+    fun observeActiveLocations(): Flow<List<StoreLocationEntity>>
+
+    @Query("SELECT * FROM store_chains WHERE id = :id")
+    suspend fun getChainById(id: String): StoreChainEntity?
+
+    @Query("SELECT * FROM store_locations WHERE id = :id")
+    suspend fun getLocationById(id: String): StoreLocationEntity?
+
+    @Query("SELECT * FROM store_locations WHERE storeId = :storeId AND isDeleted = 0")
+    suspend fun getLocationsForStore(storeId: String): List<StoreLocationEntity>
+
+    @Upsert
+    suspend fun upsertChain(store: StoreChainEntity)
+
+    @Upsert
+    suspend fun upsertLocation(location: StoreLocationEntity)
+
+    @Query("DELETE FROM store_chains WHERE id = :id")
+    suspend fun deleteChain(id: String)
+
+    @Query("DELETE FROM store_locations WHERE id = :id")
+    suspend fun deleteLocation(id: String)
+}
+
+@Dao
+interface CheckoffEventDao {
+    @Query("SELECT * FROM checkoff_events WHERE storeLocationId = :locationId")
+    fun observeForLocation(locationId: String): Flow<List<CheckoffEventEntity>>
+
+    @Query("SELECT COUNT(*) FROM checkoff_events WHERE tripId = :tripId")
+    suspend fun countInTrip(tripId: String): Int
+
+    @Query("SELECT * FROM checkoff_events WHERE isSent = 0")
+    suspend fun getUnsent(): List<CheckoffEventEntity>
+
+    @Query("UPDATE checkoff_events SET isSent = 1 WHERE id IN (:ids)")
+    suspend fun markSent(ids: List<String>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(events: List<CheckoffEventEntity>)
+}
+
+@Dao
+interface SyncDao {
+    @Insert
+    suspend fun enqueue(op: PendingOpEntity)
+
+    @Query("SELECT * FROM pending_ops ORDER BY localId")
+    suspend fun pendingOps(): List<PendingOpEntity>
+
+    @Query("SELECT COUNT(*) FROM pending_ops")
+    fun observePendingCount(): Flow<Int>
+
+    @Query("DELETE FROM pending_ops WHERE localId <= :maxLocalId")
+    suspend fun deleteSentOps(maxLocalId: Long)
+
+    @Query("SELECT cursor FROM sync_meta WHERE id = 1")
+    suspend fun cursor(): Long?
+
+    @Upsert
+    suspend fun setMeta(meta: SyncMetaEntity)
+}

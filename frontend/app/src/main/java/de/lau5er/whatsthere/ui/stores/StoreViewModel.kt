@@ -4,8 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.lau5er.whatsthere.data.GeocodingRepository
-import de.lau5er.whatsthere.data.StoreRepository
-import de.lau5er.whatsthere.data.local.AppDatabase
+import de.lau5er.whatsthere.data.AppContainer
 import de.lau5er.whatsthere.network.ApiFactory
 import de.lau5er.whatsthere.network.SessionStore
 import de.lau5er.whatsthere.sync.SyncScheduler
@@ -18,7 +17,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 class StoreViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = StoreRepository(AppDatabase.getInstance(application).storeDao())
+    private val repository = AppContainer.get(application).stores
     private val geocodingRepository = GeocodingRepository(
         ApiFactory(SessionStore(application.applicationContext))
     )

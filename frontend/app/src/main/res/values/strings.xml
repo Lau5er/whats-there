@@ -1,3 +1,76 @@
 <resources>
     <string name="app_name">What\'s There</string>
+
+    <!-- Common -->
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="create">Create</string>
+    <string name="delete">Delete</string>
+    <string name="remove">Remove</string>
+    <string name="rename">Rename</string>
+    <string name="share">Share</string>
+    <string name="name">Name</string>
+
+    <!-- Login & registration -->
+    <string name="login_title">Log in</string>
+    <string name="login_subtitle">Sign in to your account</string>
+    <string name="register_title">Register</string>
+    <string name="register_subtitle">You need an invite code from someone in your household</string>
+    <string name="username">Username</string>
+    <string name="password">Password</string>
+    <string name="password_rules">At least 8 characters</string>
+    <string name="invite_code">Invite code</string>
+    <string name="have_invite">Have an invite code? Register</string>
+    <string name="have_account">Already have an account? Log in</string>
+    <string name="change_server">Change server</string>
+
+    <!-- Lists & pantry -->
+    <string name="shopping_list">Shopping list</string>
+    <string name="shopping_lists">Shopping lists</string>
+    <string name="pantry">Pantry</string>
+    <string name="switch_list">Switch list</string>
+    <string name="switch_household">Switch household</string>
+    <string name="manage_lists">Manage lists…</string>
+    <string name="no_list_hint">You have no shopping list yet. Create one or join a household.</string>
+    <string name="no_household_hint">You are not in a household yet. Create one, or join one with an invite code.</string>
+    <string name="smart_order_active">Sorted in the order you usually shop at this store</string>
+
+    <!-- Households -->
+    <string name="households_and_lists">Households &amp; lists</string>
+    <string name="households">Households</string>
+    <string name="household">Household</string>
+    <string name="no_household">No household</string>
+    <string name="members">Members: %1$s</string>
+    <string name="invite">Invite</string>
+    <string name="leave">Leave</string>
+    <string name="create_household">Create household</string>
+    <string name="join_with_code">Join with code</string>
+    <string name="leave_household_title">Leave %1$s?</string>
+    <string name="leave_household_text">You lose access to its pantry and shared lists. If you are the last member, the household and its data are deleted.</string>
+    <string name="invite_hint">Single use, valid until %1$s. The code is shown only once.</string>
+    <string name="invite_share_text">Join my household in What\'s There with this invite code: %1$s</string>
+    <string name="new_list">New list</string>
+    <string name="private_list">Private (only you)</string>
+    <string name="shared_with">Shared with %1$s</string>
+    <string name="sharing">Sharing</string>
+    <string name="delete_list_title">Delete %1$s?</string>
+    <string name="delete_list_text">The list and all its items are deleted for everyone.</string>
+
+    <!-- Account & admin -->
+    <string name="account">Account</string>
+    <string name="signed_in_as">Signed in as %1$s</string>
+    <string name="change_password">Change password</string>
+    <string name="current_password">Current password</string>
+    <string name="new_password">New password</string>
+    <string name="password_changed">Password changed</string>
+    <string name="administration">Administration</string>
+    <string name="users">Users</string>
+    <string name="admin">Admin</string>
+    <string name="create_user">Create user</string>
+    <string name="set_password">Set password</string>
+    <string name="set_password_for">New password for %1$s</string>
+    <string name="delete_user_title">Delete %1$s?</string>
+    <string name="delete_user_text">Their private lists are deleted. Households they were the only member of are deleted too.</string>
 </resources>

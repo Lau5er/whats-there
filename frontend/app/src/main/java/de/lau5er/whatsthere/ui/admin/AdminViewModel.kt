@@ -1,0 +1,63 @@
+package de.lau5er.whatsthere.ui.admin
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import de.lau5er.whatsthere.data.AppContainer
+import de.lau5er.whatsthere.network.model.AdminHouseholdDto
+import de.lau5er.whatsthere.network.model.AdminUserDto
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+
+// Admin data is online-only and reloaded after every change.
+class AdminViewModel(application: Application) : AndroidViewModel(application) {
+    private val repo = AppContainer.get(application).households
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
+
+    val users = MutableStateFlow<List<AdminUserDto>>(emptyList())
+    val households = MutableStateFlow<List<AdminHouseholdDto>>(emptyList())
+    // Invite created by the admin for a household; shown once.
+    val inviteCode = MutableStateFlow<String?>(null)
+
+    init {
+        reload()
+    }
+
+    fun reload() = launch {
+        users.value = repo.users().getOrThrow()
+        households.value = repo.allHouseholds().getOrThrow()
+    }
+
+    fun createUser(username: String, password: String, isAdmin: Boolean, householdId: String?) = launch {
+        repo.createUser(username, password, isAdmin, householdId).getOrThrow()
+        reload()
+    }
+
+    fun deleteUser(id: String) = launch {
+        repo.deleteUser(id).getOrThrow()
+        reload()
+    }
+
+    fun resetPassword(id: String, password: String) = launch { repo.resetPassword(id, password).getOrThrow() }
+
+    fun removeMember(householdId: String, userId: String) = launch {
+        repo.removeMember(householdId, userId).getOrThrow()
+        reload()
+    }
+
+    fun createInvite(householdId: String) = launch { inviteCode.value = repo.invite(householdId).getOrThrow().code }
+
+    private fun launch(action: suspend () -> Unit) = viewModelScope.launch {
+        try {
+            action()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _messages.send(e.message ?: "Please try again.")
+        }
+    }
+}

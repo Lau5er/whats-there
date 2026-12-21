@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere
 
+import de.lau5er.whatsthere.data.AppContainer
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -73,7 +74,8 @@ class MainActivity : ComponentActivity() {
                 }
                 var geofencePermissionPromptHandled by remember { mutableStateOf(false) }
                 var showGeofencePermissionPrompt by remember { mutableStateOf(false) }
-                var nearbyStore by remember { mutableStateOf<StoreWithLocations?>(null) }
+                var nearbyStore by remember { mutableStateOf<Pair<StoreWithLocations, String>?>(null) }
+                val appContainer = remember { AppContainer.get(applicationContext) }
                 var shoppingStoreFilter by remember { mutableStateOf<String?>(null) }
                 var showLogoutConfirmation by remember { mutableStateOf(false) }
                 var isLoggingOut by remember { mutableStateOf(false) }
@@ -111,6 +113,14 @@ class MainActivity : ComponentActivity() {
                     isLoggedIn = authRepository.isLoggedIn()
                     isSessionLoaded = true
                 }
+                LaunchedEffect(Unit) {
+                    sessionStore.observeLoggedIn().collect { loggedIn ->
+                        if (isLoggedIn && !loggedIn) {
+                            isLoggedIn = false
+                            navController.navigate("login") { popUpTo(navController.graph.id) { inclusive = true } }
+                        }
+                    }
+                }
 
                 AppNavigation(
                     navController = navController,
@@ -124,7 +134,12 @@ class MainActivity : ComponentActivity() {
                     pantryViewModel = pantryViewModel,
                     storeViewModel = storeViewModel,
                     selectedStoreId = shoppingStoreFilter,
-                    onSelectedStoreChange = { shoppingStoreFilter = it },
+                    onSelectedStoreChange = {
+                        shoppingStoreFilter = it
+                        // A manual pick says nothing about which branch we are in.
+                        appContainer.currentLocationId.value = null
+                    },
+                    currentLocationId = appContainer.currentLocationId,
                     onLogoutClick = { showLogoutConfirmation = true },
                     onServerConnected = {
                         scope.launch {
@@ -145,8 +160,8 @@ class MainActivity : ComponentActivity() {
                     enabled = hasLocationPermission,
                     selectedStoreId = shoppingStoreFilter,
                     onPermissionLost = { hasLocationPermission = false },
-                    onStoreEntered = { store ->
-                        if (nearbyStore == null) nearbyStore = store
+                    onStoreEntered = { store, locationId ->
+                        if (nearbyStore == null) nearbyStore = store to locationId
                     }
                 )
 
@@ -184,6 +199,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 isLoggedIn = false
                                 shoppingStoreFilter = null
+                                appContainer.currentLocationId.value = null
                                 showLogoutConfirmation = false
                                 navController.navigate("login") {
                                     popUpTo(navController.graph.id) { inclusive = true }
@@ -206,10 +222,11 @@ class MainActivity : ComponentActivity() {
                 LogoutErrorDialog(message = logoutError) { logoutError = null }
 
                 NearbyStoreDialog(
-                    store = nearbyStore,
+                    store = nearbyStore?.first,
                     onDismiss = { nearbyStore = null },
                     onFilterList = { store ->
                         shoppingStoreFilter = store.chain.id
+                        appContainer.currentLocationId.value = nearbyStore?.second
                         nearbyStore = null
                         if (navController.currentDestination?.route != "shopping") {
                             navController.navigate("shopping") {

@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /**
@@ -37,7 +38,11 @@ class SessionStore(private val context: Context) {
         const val KEY_ACCESS_TOKEN = "access_token"
         const val KEY_REFRESH_TOKEN = "refresh_token"
         const val KEY_SERVER_CONFIGURED = "server_configured"
-        const val KEY_LAST_SYNC_TIMESTAMP = "last_sync_timestamp"
+        const val KEY_USER_ID = "user_id"
+        const val KEY_USERNAME = "username"
+        const val KEY_IS_ADMIN = "is_admin"
+        const val KEY_CURRENT_HOUSEHOLD = "current_household"
+        const val KEY_CURRENT_LIST = "current_list"
         const val KEY_LAST_SYNC_ERROR = "last_sync_error"
         const val DEFAULT_SERVER_URL = "http://brobook:5114"
         const val GCM_IV_LENGTH = 12
@@ -62,9 +67,40 @@ class SessionStore(private val context: Context) {
     val refreshToken: String?
         get() = getEncryptedString(KEY_REFRESH_TOKEN)
 
-    var lastSyncTimestamp: String?
-        get() = getEncryptedString(KEY_LAST_SYNC_TIMESTAMP)
-        set(value) = putEncryptedString(KEY_LAST_SYNC_TIMESTAMP, value)
+    var userId: String?
+        get() = getEncryptedString(KEY_USER_ID)
+        set(value) = putEncryptedString(KEY_USER_ID, value)
+
+    var username: String?
+        get() = getEncryptedString(KEY_USERNAME)
+        set(value) = putEncryptedString(KEY_USERNAME, value)
+
+    var isAdmin: Boolean
+        get() = getEncryptedString(KEY_IS_ADMIN) == "true"
+        set(value) = putEncryptedString(KEY_IS_ADMIN, value.toString())
+
+    var currentHouseholdId: String?
+        get() = getEncryptedString(KEY_CURRENT_HOUSEHOLD)
+        set(value) = putEncryptedString(KEY_CURRENT_HOUSEHOLD, value)
+
+    var currentListId: String?
+        get() = getEncryptedString(KEY_CURRENT_LIST)
+        set(value) = putEncryptedString(KEY_CURRENT_LIST, value)
+
+    // Emits whenever one of the given keys changes (and once at start).
+    fun observe(vararg keys: String): Flow<Unit> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key in keys) trySend(Unit)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        trySend(Unit)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    // False as soon as the tokens are gone, e.g. when the refresh token expired.
+    fun observeLoggedIn(): Flow<Boolean> = observe(KEY_ACCESS_TOKEN).map { accessToken != null }
+
+    fun observeSelection(): Flow<Unit> = observe(KEY_CURRENT_HOUSEHOLD, KEY_CURRENT_LIST, KEY_IS_ADMIN, KEY_USER_ID)
 
     var lastSyncError: String?
         get() = getEncryptedString(KEY_LAST_SYNC_ERROR)
@@ -90,7 +126,11 @@ class SessionStore(private val context: Context) {
         prefs.edit {
             remove(KEY_ACCESS_TOKEN)
                 .remove(KEY_REFRESH_TOKEN)
-                .remove(KEY_LAST_SYNC_TIMESTAMP)
+                .remove(KEY_USER_ID)
+                .remove(KEY_USERNAME)
+                .remove(KEY_IS_ADMIN)
+                .remove(KEY_CURRENT_HOUSEHOLD)
+                .remove(KEY_CURRENT_LIST)
                 .remove(KEY_LAST_SYNC_ERROR)
         }
     }
@@ -164,11 +204,9 @@ class SessionStore(private val context: Context) {
     suspend fun isServerConfigured(): Boolean = withContext(Dispatchers.IO) { serverConfigured }
     suspend fun getAccessToken(): String? = withContext(Dispatchers.IO) { accessToken }
     suspend fun getRefreshToken(): String? = withContext(Dispatchers.IO) { refreshToken }
-    suspend fun getLastSyncTimestamp(): String? = withContext(Dispatchers.IO) { lastSyncTimestamp }
 
     suspend fun setServerUrl(url: String) = withContext(Dispatchers.IO) { serverUrl = url }
     suspend fun setServerConfigured(configured: Boolean) = withContext(Dispatchers.IO) { serverConfigured = configured }
-    suspend fun setLastSyncTimestamp(timestamp: String?) = withContext(Dispatchers.IO) { lastSyncTimestamp = timestamp }
 
     // Direkte synchrone Getter für OkHttp-Interceptoren (ohne runBlocking-Overhead!)
     fun getAccessTokenBlocking(): String? = accessToken

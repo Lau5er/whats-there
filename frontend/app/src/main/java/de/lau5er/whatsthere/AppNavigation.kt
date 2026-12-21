@@ -1,5 +1,9 @@
 package de.lau5er.whatsthere
 
+import kotlinx.coroutines.flow.StateFlow
+import de.lau5er.whatsthere.ui.households.HouseholdsScreen
+import de.lau5er.whatsthere.ui.admin.AdminScreen
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,6 +47,7 @@ fun AppNavigation(
     onLogoutClick: () -> Unit,
     onServerConnected: () -> Unit,
     onLoginCompleted: () -> Unit,
+    currentLocationId: StateFlow<String?>,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -103,7 +108,15 @@ fun AppNavigation(
         composable("shopping") {
             val items by shoppingListViewModel.items.collectAsStateWithLifecycle()
             val syncing by shoppingListViewModel.isSyncing.collectAsStateWithLifecycle()
+            val currentList by shoppingListViewModel.currentList.collectAsStateWithLifecycle()
+            val lists by shoppingListViewModel.lists.collectAsStateWithLifecycle()
+            val locationId by currentLocationId.collectAsStateWithLifecycle()
             ShoppingListScreen(
+                listName = currentList?.name,
+                lists = lists.map { it.id to it.name },
+                onSelectList = shoppingListViewModel::selectList,
+                onHouseholdsClick = { navController.navigate("households") },
+                isSmartOrdered = locationId != null,
                 items = items,
                 stores = stores,
                 transferMessages = shoppingListViewModel.messages,
@@ -115,7 +128,7 @@ fun AppNavigation(
                 onLogoutClick = onLogoutClick,
                 onStoresClick = { navController.navigate("stores") },
                 onItemBoughtChange = { item, checked ->
-                    shoppingListViewModel.toggleBought(item.id, checked)
+                    shoppingListViewModel.toggleBought(item, checked)
                 },
                 onAddBoughtItemToPantry = { item ->
                     shoppingListViewModel.addBoughtItemToPantry(item.id, item.name)
@@ -131,7 +144,13 @@ fun AppNavigation(
         composable("pantry") {
             val items by pantryViewModel.items.collectAsStateWithLifecycle()
             val syncing by pantryViewModel.isSyncing.collectAsStateWithLifecycle()
+            val household by pantryViewModel.currentHousehold.collectAsStateWithLifecycle()
+            val households by pantryViewModel.households.collectAsStateWithLifecycle()
             PantryScreen(
+                householdName = household?.name,
+                households = households.map { it.id to it.name },
+                onSelectHousehold = pantryViewModel::selectHousehold,
+                onHouseholdsClick = { navController.navigate("households") },
                 items = items,
                 stores = stores,
                 isSyncing = syncing,
@@ -151,6 +170,16 @@ fun AppNavigation(
                 onItemDelete = { item -> pantryViewModel.deleteItem(item.id) },
                 onAddToShoppingList = pantryViewModel::addToShoppingList
             )
+        }
+        composable("households") {
+            HouseholdsScreen(
+                viewModel = viewModel(),
+                onBack = { navController.popBackStack() },
+                onAdminClick = { navController.navigate("admin") }
+            )
+        }
+        composable("admin") {
+            AdminScreen(viewModel = viewModel(), onBack = { navController.popBackStack() })
         }
         composable("stores") {
             StoresScreen(
@@ -183,8 +212,8 @@ fun AppNavigation(
                 productRepository = productRepository,
                 stores = stores,
                 target = "pantry",
-                onItemConfirmed = { name, quantity, barcode, expiryDate, brand, imageUrl, storeId ->
-                    pantryViewModel.addItem(name, quantity, barcode, expiryDate, brand, imageUrl, storeId)
+                onItemConfirmed = { name, quantity, barcode, expiryDate, _, imageUrl, storeId ->
+                    pantryViewModel.addItem(name, quantity, barcode, expiryDate, imageUrl, storeId)
                     navController.popBackStack()
                 },
                 onBack = { navController.popBackStack() }

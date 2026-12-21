@@ -43,30 +43,40 @@ class AuthRepository(
         withContext(Dispatchers.IO) {
             runCatching {
                 val response = apiFactory.authApi().login(LoginRequest(username, password))
-
-                // Prüft auf HTTP 200 und extrahiert die Tokens sicher
-                if (response.isSuccessful && response.body() != null) {
-                    val tokens = response.body()!!
-                    sessionStore.saveTokens(tokens.accessToken, tokens.refreshToken)
-                } else {
-                    throw IllegalStateException("Login fehlgeschlagen: HTTP ${response.code()}")
+                val tokens = response.body()
+                check(response.isSuccessful && tokens != null) {
+                    if (response.code() == 401) "Wrong username or password" else "Login failed: HTTP ${response.code()}"
                 }
+                sessionStore.saveTokens(tokens.accessToken, tokens.refreshToken)
+                refreshProfile()
             }
         }
 
-    suspend fun register(username: String, password: String): Result<Unit> =
+    // Registration needs an invite code from a household member or admin; there is no open sign-up.
+    suspend fun register(username: String, password: String, inviteCode: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val response = apiFactory.authApi().register(RegisterRequest(username, password))
-
-                if (response.isSuccessful && response.body() != null) {
-                    val tokens = response.body()!!
-                    sessionStore.saveTokens(tokens.accessToken, tokens.refreshToken)
-                } else {
-                    throw IllegalStateException("Registrierung fehlgeschlagen: HTTP ${response.code()}")
+                val response = apiFactory.authApi().register(RegisterRequest(username, password, inviteCode.trim()))
+                val tokens = response.body()
+                check(response.isSuccessful && tokens != null) {
+                    when (response.code()) {
+                        409 -> "Username is already taken"
+                        400 -> "Invalid input or invite code"
+                        else -> "Registration failed: HTTP ${response.code()}"
+                    }
                 }
+                sessionStore.saveTokens(tokens.accessToken, tokens.refreshToken)
+                refreshProfile()
             }
         }
+
+    // Caches who we are (id, admin flag) for offline use.
+    suspend fun refreshProfile() = withContext(Dispatchers.IO) {
+        val me = apiFactory.accountApi().getMe().body() ?: return@withContext
+        sessionStore.userId = me.id.toString()
+        sessionStore.username = me.username
+        sessionStore.isAdmin = me.isAdmin
+    }
 
     suspend fun logout() = withContext(Dispatchers.IO) {
         val refresh = sessionStore.getRefreshToken()
