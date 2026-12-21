@@ -1,5 +1,13 @@
 package de.lau5er.whatsthere.ui.shopping
 
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Box
+import de.lau5er.whatsthere.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
@@ -151,9 +159,15 @@ fun ShoppingListScreen(
     isSyncing: Boolean = false,
     onRefresh: () -> Unit = {},
     onFullSync: () -> Unit = {},
-    onLogoutClick: () -> Unit = {}
+    onLogoutClick: () -> Unit = {},
+    listName: String? = null,
+    lists: List<Pair<String, String>> = emptyList(),
+    onSelectList: (String) -> Unit = {},
+    onHouseholdsClick: () -> Unit = {},
+    isSmartOrdered: Boolean = false
 ) {
     var shoppingItems by remember(items) { mutableStateOf(items) }
+    var listMenuExpanded by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearching by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -214,12 +228,34 @@ fun ShoppingListScreen(
                                         modifier = Modifier.size(24.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Shopping list",
-                                        color = Color.White,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
+                                    Box {
+                                        Row(
+                                            modifier = Modifier.clickable { listMenuExpanded = true },
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = listName ?: stringResource(R.string.shopping_list),
+                                                color = Color.White,
+                                                fontSize = 18.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1
+                                            )
+                                            Icon(Icons.Default.ArrowDropDown, contentDescription = stringResource(R.string.switch_list), tint = Color.White)
+                                        }
+                                        DropdownMenu(expanded = listMenuExpanded, onDismissRequest = { listMenuExpanded = false }) {
+                                            lists.forEach { (id, name) ->
+                                                DropdownMenuItem(text = { Text(name) }, onClick = {
+                                                    listMenuExpanded = false
+                                                    onSelectList(id)
+                                                })
+                                            }
+                                            HorizontalDivider()
+                                            DropdownMenuItem(text = { Text(stringResource(R.string.manage_lists)) }, onClick = {
+                                                listMenuExpanded = false
+                                                onHouseholdsClick()
+                                            })
+                                        }
+                                    }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     IconButton(onClick = { isSearching = true }) {
@@ -264,6 +300,13 @@ fun ShoppingListScreen(
                                                 onClick = {
                                                     menuExpanded = false
                                                     onFullSync()
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.households_and_lists)) },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    onHouseholdsClick()
                                                 }
                                             )
                                             DropdownMenuItem(
@@ -352,8 +395,23 @@ fun ShoppingListScreen(
                 }
             }
 
+            if (listName == null) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.no_list_hint), color = TextMedium)
+                        TextButton(onClick = onHouseholdsClick) { Text(stringResource(R.string.households_and_lists)) }
+                    }
+                }
+            }
+
             item {
                 Header(itemCount = filteredItems.size)
+            }
+
+            if (isSmartOrdered) {
+                item {
+                    Text(stringResource(R.string.smart_order_active), color = TurquoiseDark, fontSize = 12.sp)
+                }
             }
 
             if (isSearching && searchQuery.isNotEmpty()) {

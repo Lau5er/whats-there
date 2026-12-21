@@ -7,12 +7,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<Household> Households => Set<Household>();
+    public DbSet<HouseholdMember> HouseholdMembers => Set<HouseholdMember>();
+    public DbSet<Invite> Invites => Set<Invite>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<PantryItem> PantryItems => Set<PantryItem>();
+    public DbSet<ShoppingList> ShoppingLists => Set<ShoppingList>();
     public DbSet<ShoppingListItem> ShoppingListItems => Set<ShoppingListItem>();
     public DbSet<Store> Stores => Set<Store>();
-    // JETZT DABEI:
     public DbSet<StoreLocation> StoreLocations => Set<StoreLocation>();
+    public DbSet<CheckoffEvent> CheckoffEvents => Set<CheckoffEvent>();
+    public DbSet<AppliedOp> AppliedOps => Set<AppliedOp>();
+    public DbSet<SyncState> SyncState => Set<SyncState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -28,16 +34,30 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<RefreshToken>(entity =>
             entity.HasIndex(r => r.TokenHash).IsUnique());
 
+        modelBuilder.Entity<HouseholdMember>(entity =>
+        {
+            entity.HasKey(m => new { m.HouseholdId, m.UserId });
+            entity.HasOne(m => m.Household).WithMany(h => h.Members)
+                .HasForeignKey(m => m.HouseholdId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(m => m.User).WithMany(u => u.Memberships)
+                .HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Invite>(entity =>
+        {
+            entity.HasIndex(i => i.CodeHash).IsUnique();
+            entity.HasOne<Household>().WithMany()
+                .HasForeignKey(i => i.HouseholdId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<Product>(entity =>
             entity.HasKey(p => p.Barcode));
 
         modelBuilder.Entity<Store>(entity =>
         {
-            entity.HasKey(s => s.Id);
-            // Ladenname ist instanzweit eindeutig (kein doppelter "Lidl"):
-            entity.HasIndex(s => s.Name).IsUnique();
-
-            // Wird eine Kette gelöscht, werden ihre Filialen mitgelöscht:
+            // Not unique: two offline devices may both create "Lidl"; the app can merge them later.
+            entity.HasIndex(s => s.Name);
+            entity.HasIndex(s => s.Seq);
             entity.HasMany(s => s.Locations)
                 .WithOne()
                 .HasForeignKey(l => l.StoreId)
@@ -46,28 +66,49 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         modelBuilder.Entity<StoreLocation>(entity =>
         {
-            entity.HasKey(l => l.Id);
             entity.HasIndex(l => l.StoreId);
+            entity.HasIndex(l => l.Seq);
+        });
+
+        modelBuilder.Entity<ShoppingList>(entity =>
+        {
+            entity.HasOne<User>().WithMany()
+                .HasForeignKey(l => l.OwnerUserId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<Household>().WithMany()
+                .HasForeignKey(l => l.HouseholdId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(l => l.Seq);
         });
 
         modelBuilder.Entity<ShoppingListItem>(entity =>
         {
-            entity.HasOne(s => s.Store)
-                .WithMany()
-                .HasForeignKey(s => s.StoreId)
-                .OnDelete(DeleteBehavior.SetNull);
-            entity.HasIndex(s => s.StoreId);
-            entity.HasIndex(s => s.UserId);
+            entity.HasOne<ShoppingList>().WithMany()
+                .HasForeignKey(i => i.ListId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(i => i.Store).WithMany()
+                .HasForeignKey(i => i.StoreId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(i => i.ListId);
+            entity.HasIndex(i => i.Seq);
         });
 
         modelBuilder.Entity<PantryItem>(entity =>
         {
-            entity.HasOne(p => p.Store)
-                .WithMany()
-                .HasForeignKey(p => p.StoreId)
-                .OnDelete(DeleteBehavior.SetNull);
-            entity.HasIndex(p => p.StoreId);
-            entity.HasIndex(p => p.UserId);
+            entity.HasOne<Household>().WithMany()
+                .HasForeignKey(p => p.HouseholdId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(p => p.Store).WithMany()
+                .HasForeignKey(p => p.StoreId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(p => p.HouseholdId);
+            entity.HasIndex(p => p.Seq);
         });
+
+        modelBuilder.Entity<CheckoffEvent>(entity =>
+        {
+            entity.HasOne<StoreLocation>().WithMany()
+                .HasForeignKey(e => e.StoreLocationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => e.Seq);
+        });
+
+        modelBuilder.Entity<AppliedOp>(entity => entity.HasKey(o => o.OpId));
+
+        modelBuilder.Entity<SyncState>(entity =>
+            entity.HasData(new SyncState { Id = 1, LastSeq = 0 }));
     }
 }

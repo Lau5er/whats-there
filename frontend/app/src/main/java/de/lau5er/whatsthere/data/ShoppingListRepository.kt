@@ -1,7 +1,10 @@
 package de.lau5er.whatsthere.data
 
-import de.lau5er.whatsthere.data.local.ShoppingListItemDao
+import de.lau5er.whatsthere.data.local.AppDatabase
 import de.lau5er.whatsthere.data.local.ShoppingListItemEntity
+import de.lau5er.whatsthere.data.sync.Outbox
+import de.lau5er.whatsthere.network.model.PantryItemOp
+import de.lau5er.whatsthere.network.model.ShoppingItemOp
 import de.lau5er.whatsthere.ui.shopping.ShoppingItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -9,58 +12,74 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
-class ShoppingListRepository(private val dao: ShoppingListItemDao) {
+internal fun String.uuid(): UUID = UUID.fromString(this)
+internal fun newOpId(): UUID = UUID.randomUUID()
 
-    fun observeItems(): Flow<List<ShoppingItem>> =
-        dao.observeActive().map { entities -> entities.map { it.toShoppingItem() } }
+class ShoppingListRepository(private val db: AppDatabase, private val outbox: Outbox) {
+    private val dao = db.shoppingListItemDao()
 
-    suspend fun add(
-        name: String,
-        quantity: Int,
-        barcode: String?,
-        storeId: String? = null,
-        id: String = UUID.randomUUID().toString()
-    ) = withContext(Dispatchers.IO) {
+    fun observeItems(listId: String): Flow<List<ShoppingItem>> =
+        dao.observeActive(listId).map { entities -> entities.map { it.toShoppingItem() } }
+
+    // Adding an item that is already on the list (same name/barcode and store) raises its quantity instead.
+    suspend fun add(listId: String, name: String, quantity: Int, barcode: String?, storeId: String? = null) =
+        withContext(Dispatchers.IO) {
+            require(name.isNotBlank()) { "Item name must not be blank." }
+            require(quantity > 0) { "Item quantity must be greater than zero." }
+            val existing = dao.findMatchingActive(listId, name.trim(), barcode, storeId)
+            outbox.submit(
+                if (existing != null) ShoppingItemOp(opId = newOpId(), id = existing.id.uuid(), quantityDelta = quantity)
+                else ShoppingItemOp(
+                    opId = newOpId(), id = UUID.randomUUID(),
+                    fields = listOf("listId", "name", "barcode", "storeId"),
+                    listId = listId.uuid(), name = name.trim(), barcode = barcode, storeId = storeId?.uuid(),
+                    quantityDelta = quantity
+                )
+            )
+        }
+
+    suspend fun setBought(id: String, checked: Boolean) = withContext(Dispatchers.IO) {
+        outbox.submit(ShoppingItemOp(opId = newOpId(), id = id.uuid(), fields = listOf("isBought"), isBought = checked))
+    }
+
+    suspend fun update(id: String, name: String, quantity: Int, storeId: String?) = withContext(Dispatchers.IO) {
+        require(name.isNotBlank()) { "Item name must not be blank." }
         require(quantity > 0) { "Item quantity must be greater than zero." }
-        dao.addOrMerge(
-            ShoppingListItemEntity(
-                id = id,
-                name = name.trim(),
-                quantity = quantity,
-                store = null,
-                price = null,
-                isBought = false,
-                barcode = barcode,
-                updatedAt = System.currentTimeMillis(),
-                isSynced = false,
-                storeId = storeId,
-                isGeneric = storeId == null
+        val existing = dao.getById(id) ?: throw IllegalArgumentException("Shopping item not found: $id")
+        outbox.submit(
+            ShoppingItemOp(
+                opId = newOpId(), id = id.uuid(), fields = listOf("name", "storeId"),
+                name = name.trim(), storeId = storeId?.uuid(),
+                quantityDelta = (quantity - existing.quantity).takeIf { it != 0 }
             )
         )
     }
 
-    suspend fun setBought(id: String, checked: Boolean) = withContext(Dispatchers.IO) {
-        dao.updateBought(id, checked, System.currentTimeMillis())
+    suspend fun delete(id: String) = withContext(Dispatchers.IO) {
+        outbox.submit(ShoppingItemOp(opId = newOpId(), id = id.uuid(), delete = true))
     }
 
-    suspend fun update(
-        id: String,
-        name: String,
-        quantity: Int,
-        storeId: String?
-    ) = withContext(Dispatchers.IO) {
-        require(name.isNotBlank()) { "Item name must not be blank." }
-        require(quantity > 0) { "Item quantity must be greater than zero." }
-        val existing = dao.getById(id) ?: throw IllegalArgumentException("Shopping item not found: $id")
-        dao.upsert(
-            existing.copy(
-                name = name.trim(),
-                quantity = quantity,
-                storeId = storeId,
-                isGeneric = storeId == null,
-                updatedAt = System.currentTimeMillis(),
-                isSynced = false
-            )
+    suspend fun moveToPantry(itemId: String, householdId: String) = withContext(Dispatchers.IO) {
+        val item = dao.getById(itemId)?.takeIf { !it.isDeleted && it.isBought }
+            ?: throw IllegalArgumentException("Tick the item off before adding it to the pantry.")
+        outbox.submit(pantryOpFor(item, householdId), ShoppingItemOp(opId = newOpId(), id = itemId.uuid(), delete = true))
+    }
+
+    suspend fun moveBoughtToPantry(listId: String, householdId: String): Int = withContext(Dispatchers.IO) {
+        val bought = dao.getBoughtActive(listId)
+        bought.forEach { moveToPantry(it.id, householdId) }
+        bought.size
+    }
+
+    private suspend fun pantryOpFor(item: ShoppingListItemEntity, householdId: String): PantryItemOp {
+        val quantity = item.quantity.coerceAtLeast(1)
+        val match = db.pantryItemDao().findMatchingActive(householdId, item.name, item.barcode, item.storeId)
+        return if (match != null) PantryItemOp(opId = newOpId(), id = match.id.uuid(), quantityDelta = quantity)
+        else PantryItemOp(
+            opId = newOpId(), id = UUID.randomUUID(),
+            fields = listOf("householdId", "name", "barcode", "storeId"),
+            householdId = householdId.uuid(), name = item.name, barcode = item.barcode, storeId = item.storeId?.uuid(),
+            quantityDelta = quantity
         )
     }
 
@@ -68,11 +87,9 @@ class ShoppingListRepository(private val dao: ShoppingListItemDao) {
         id = id,
         name = name,
         quantity = quantity,
-        store = store,
-        price = price,
         isBought = isBought,
         barcode = barcode,
         storeId = storeId,
-        isGeneric = isGeneric
+        isGeneric = storeId == null
     )
 }

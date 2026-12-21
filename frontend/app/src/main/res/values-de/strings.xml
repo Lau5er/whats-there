@@ -1,0 +1,76 @@
+<resources>
+    <string name="app_name">What\'s There</string>
+
+    <!-- Allgemein -->
+    <string name="ok">OK</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="close">Schließen</string>
+    <string name="back">Zurück</string>
+    <string name="create">Anlegen</string>
+    <string name="delete">Löschen</string>
+    <string name="remove">Entfernen</string>
+    <string name="rename">Umbenennen</string>
+    <string name="share">Teilen</string>
+    <string name="name">Name</string>
+
+    <!-- Login & Registrierung -->
+    <string name="login_title">Anmelden</string>
+    <string name="login_subtitle">Melde dich mit deinem Konto an</string>
+    <string name="register_title">Registrieren</string>
+    <string name="register_subtitle">Du brauchst einen Einladungscode von jemandem aus deinem Haushalt</string>
+    <string name="username">Benutzername</string>
+    <string name="password">Passwort</string>
+    <string name="password_rules">Mindestens 8 Zeichen</string>
+    <string name="invite_code">Einladungscode</string>
+    <string name="have_invite">Einladungscode erhalten? Registrieren</string>
+    <string name="have_account">Schon ein Konto? Anmelden</string>
+    <string name="change_server">Server ändern</string>
+
+    <!-- Listen & Vorrat -->
+    <string name="shopping_list">Einkaufsliste</string>
+    <string name="shopping_lists">Einkaufslisten</string>
+    <string name="pantry">Vorrat</string>
+    <string name="switch_list">Liste wechseln</string>
+    <string name="switch_household">Haushalt wechseln</string>
+    <string name="manage_lists">Listen verwalten…</string>
+    <string name="no_list_hint">Du hast noch keine Einkaufsliste. Leg eine an oder tritt einem Haushalt bei.</string>
+    <string name="no_household_hint">Du bist noch in keinem Haushalt. Leg einen an oder tritt mit einem Einladungscode bei.</string>
+    <string name="smart_order_active">Sortiert in der Reihenfolge, in der du hier meist einkaufst</string>
+
+    <!-- Haushalte -->
+    <string name="households_and_lists">Haushalte &amp; Listen</string>
+    <string name="households">Haushalte</string>
+    <string name="household">Haushalt</string>
+    <string name="no_household">Kein Haushalt</string>
+    <string name="members">Mitglieder: %1$s</string>
+    <string name="invite">Einladen</string>
+    <string name="leave">Verlassen</string>
+    <string name="create_household">Haushalt anlegen</string>
+    <string name="join_with_code">Mit Code beitreten</string>
+    <string name="leave_household_title">%1$s verlassen?</string>
+    <string name="leave_household_text">Du verlierst den Zugriff auf den Vorrat und die geteilten Listen. Bist du das letzte Mitglied, werden der Haushalt und seine Daten gelöscht.</string>
+    <string name="invite_hint">Einmal nutzbar, gültig bis %1$s. Der Code wird nur jetzt angezeigt.</string>
+    <string name="invite_share_text">Tritt meinem Haushalt in What\'s There mit diesem Einladungscode bei: %1$s</string>
+    <string name="new_list">Neue Liste</string>
+    <string name="private_list">Privat (nur du)</string>
+    <string name="shared_with">Geteilt mit %1$s</string>
+    <string name="sharing">Teilen</string>
+    <string name="delete_list_title">%1$s löschen?</string>
+    <string name="delete_list_text">Die Liste und alle Einträge werden für alle gelöscht.</string>
+
+    <!-- Konto & Admin -->
+    <string name="account">Konto</string>
+    <string name="signed_in_as">Angemeldet als %1$s</string>
+    <string name="change_password">Passwort ändern</string>
+    <string name="current_password">Aktuelles Passwort</string>
+    <string name="new_password">Neues Passwort</string>
+    <string name="password_changed">Passwort geändert</string>
+    <string name="administration">Verwaltung</string>
+    <string name="users">Nutzer</string>
+    <string name="admin">Admin</string>
+    <string name="create_user">Nutzer anlegen</string>
+    <string name="set_password">Passwort setzen</string>
+    <string name="set_password_for">Neues Passwort für %1$s</string>
+    <string name="delete_user_title">%1$s löschen?</string>
+    <string name="delete_user_text">Private Listen werden gelöscht. Haushalte, in denen nur diese Person war, ebenfalls.</string>
+</resources>

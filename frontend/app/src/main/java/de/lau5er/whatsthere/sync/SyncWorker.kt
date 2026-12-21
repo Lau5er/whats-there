@@ -4,9 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import de.lau5er.whatsthere.data.SyncRepository
-import de.lau5er.whatsthere.data.local.AppDatabase
-import de.lau5er.whatsthere.network.ApiFactory
+import de.lau5er.whatsthere.data.AppContainer
 import de.lau5er.whatsthere.network.SessionStore
 
 class SyncWorker(
@@ -24,18 +22,8 @@ class SyncWorker(
         val hasToken = sessionStore.getAccessToken() != null
         if (!hasToken) return Result.success()
 
-        val database = AppDatabase.getInstance(applicationContext)
-        val repository = SyncRepository(
-            database = database,
-            shoppingDao = database.shoppingListItemDao(),
-            pantryDao = database.pantryItemDao(),
-            storeDao = database.storeDao(),
-            sessionStore = sessionStore,
-            apiFactory = ApiFactory(sessionStore)
-        )
-
         val fullSync = inputData.getBoolean(KEY_FULL_SYNC, false)
-        val result = if (fullSync) repository.fullSync() else repository.sync()
+        val result = AppContainer.get(applicationContext).sync.sync(fullSync)
 
         return result.fold(
             onSuccess = {

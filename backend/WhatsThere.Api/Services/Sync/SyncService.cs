@@ -1,0 +1,465 @@
+using Microsoft.EntityFrameworkCore;
+using WhatsThere.Api.Data;
+using WhatsThere.Api.Models;
+using WhatsThere.Generated;
+
+namespace WhatsThere.Api.Services.Sync;
+
+// Push: ops are applied in server arrival order, at most once (by opId). Only the fields an op names
+// are written, so concurrent edits of different fields both survive; quantities only change by delta.
+// Deletes win over later edits. Pull: every row in the user's scope with Seq > cursor. See docs/SYNC.md.
+public sealed class SyncService(AppDbContext db)
+{
+    private const int MaxNameLength = 200;
+    private const int MaxListNameLength = 100;
+
+    public async Task<SyncResponse> SyncAsync(Guid userId, SyncRequest request, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var rejected = new List<Guid>();
+
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            var seq = await SyncSequence.LockAsync(db, now, ct);
+            var ctx = new ApplyContext(userId, await db.HouseholdIdsAsync(userId, ct), seq);
+            var opIds = OpIds(request);
+            var applied = (await db.AppliedOps.Where(o => opIds.Contains(o.OpId)).Select(o => o.OpId).ToListAsync(ct))
+                .ToHashSet();
+
+            async Task Run<TOp>(IEnumerable<TOp>? ops, Func<TOp, Guid> opId, Func<TOp, Task<bool>> apply)
+            {
+                foreach (var op in ops ?? [])
+                {
+                    if (!applied.Add(opId(op)))
+                        continue;
+                    if (await apply(op))
+                        db.AppliedOps.Add(new AppliedOp { OpId = opId(op), AppliedAt = now });
+                    else
+                        rejected.Add(opId(op));
+                }
+            }
+
+            // Parents before children, so creates within one request can reference each other.
+            await Run(request.StoreChainOps, o => o.OpId, o => ApplyAsync(o, ctx, ct));
+            await Run(request.StoreLocationOps, o => o.OpId, o => ApplyAsync(o, ctx, ct));
+            await Run(request.ShoppingListOps, o => o.OpId, o => ApplyAsync(o, ctx, ct));
+            await Run(request.ShoppingItemOps, o => o.OpId, o => ApplyAsync(o, ctx, ct));
+            await Run(request.PantryItemOps, o => o.OpId, o => ApplyAsync(o, ctx, ct));
+            await AddCheckoffEventsAsync(request.CheckoffEvents ?? [], ctx, now, ct);
+
+            await db.AppliedOps.Where(o => o.AppliedAt < now.AddDays(-90)).ExecuteDeleteAsync(ct);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+
+        db.ChangeTracker.Clear();
+        return await PullAsync(userId, Math.Max(0, request.Cursor), rejected, ct);
+    }
+
+    private sealed record ApplyContext(Guid UserId, List<Guid> Households, SyncSequence Seq);
+
+    private static bool Has(List<string>? fields, string name) => fields?.Contains(name) == true;
+
+    private static string? CleanName(string? value, int maxLength) =>
+        string.IsNullOrWhiteSpace(value) || value.Trim().Length > maxLength ? null : value.Trim();
+
+    private static string? CleanOptional(string? value, int maxLength = 500) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim()[..Math.Min(value.Trim().Length, maxLength)];
+
+    private static bool IsHttpUrl(string? value) =>
+        value is null || (Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https");
+
+    // A bad reference would fail the whole SaveChanges on its foreign key, so check it up front.
+    private async Task<bool> StoreExistsAsync(Guid? storeId, CancellationToken ct) =>
+        storeId is null || await db.Stores.FindAsync([storeId.Value], ct) is not null;
+
+    private async Task<bool> ApplyAsync(StoreChainOp op, ApplyContext ctx, CancellationToken ct)
+    {
+        var store = await db.Stores.FindAsync([op.Id], ct);
+        if (store is null)
+        {
+            if (op.Delete)
+                return true;
+            store = new Store { Id = op.Id };
+            if (!Has(op.Fields, "name"))
+                return false;
+            db.Stores.Add(store);
+        }
+        else if (store.IsDeleted)
+            return true;
+
+        if (op.Delete)
+            store.IsDeleted = true;
+        else
+        {
+            if (Has(op.Fields, "name"))
+            {
+                if (CleanName(op.Name, MaxNameLength) is not { } name)
+                    return Reject(store);
+                store.Name = name;
+            }
+            if (Has(op.Fields, "brandColor"))
+                store.BrandColor = CleanOptional(op.BrandColor, 32);
+            if (Has(op.Fields, "logoUrl"))
+            {
+                if (!IsHttpUrl(CleanOptional(op.LogoUrl)))
+                    return Reject(store);
+                store.LogoUrl = CleanOptional(op.LogoUrl);
+            }
+        }
+
+        ctx.Seq.Touch(store);
+        return true;
+    }
+
+    private async Task<bool> ApplyAsync(StoreLocationOp op, ApplyContext ctx, CancellationToken ct)
+    {
+        var location = await db.StoreLocations.FindAsync([op.Id], ct);
+        if (location is null)
+        {
+            if (op.Delete)
+                return true;
+            if (!Has(op.Fields, "storeId") || !Has(op.Fields, "name")
+                || !Has(op.Fields, "latitude") || !Has(op.Fields, "longitude"))
+                return false;
+            location = new StoreLocation { Id = op.Id };
+            db.StoreLocations.Add(location);
+        }
+        else if (location.IsDeleted)
+            return true;
+
+        if (op.Delete)
+            location.IsDeleted = true;
+        else
+        {
+            if (Has(op.Fields, "storeId"))
+            {
+                if (op.StoreId is not { } storeId || !await StoreExistsAsync(storeId, ct))
+                    return Reject(location);
+                location.StoreId = storeId;
+            }
+            if (Has(op.Fields, "name"))
+            {
+                if (CleanName(op.Name, MaxNameLength) is not { } name)
+                    return Reject(location);
+                location.Name = name;
+            }
+            if (Has(op.Fields, "latitude"))
+            {
+                if (op.Latitude is not (>= -90 and <= 90))
+                    return Reject(location);
+                location.Latitude = op.Latitude.Value;
+            }
+            if (Has(op.Fields, "longitude"))
+            {
+                if (op.Longitude is not (>= -180 and <= 180))
+                    return Reject(location);
+                location.Longitude = op.Longitude.Value;
+            }
+            if (Has(op.Fields, "radiusMeters"))
+                location.RadiusMeters = Math.Clamp(op.RadiusMeters ?? 200, 10, 5000);
+        }
+
+        ctx.Seq.Touch(location);
+        return true;
+    }
+
+    private async Task<bool> ApplyAsync(ShoppingListOp op, ApplyContext ctx, CancellationToken ct)
+    {
+        var list = await db.ShoppingLists.FindAsync([op.Id], ct);
+        if (list is null)
+        {
+            if (op.Delete)
+                return true;
+            if (!Has(op.Fields, "name"))
+                return false;
+            list = new ShoppingList { Id = op.Id, OwnerUserId = ctx.UserId };
+            db.ShoppingLists.Add(list);
+        }
+        else
+        {
+            if (!Access.CanAccess(list, ctx.UserId, ctx.Households))
+                return false;
+            if (list.IsDeleted)
+                return true;
+            if ((op.Delete || Has(op.Fields, "householdId")) && !Access.CanManage(list, ctx.UserId, ctx.Households))
+                return false;
+        }
+
+        var items = db.ShoppingListItems.Where(i => i.ListId == list.Id && !i.IsDeleted);
+        if (op.Delete)
+        {
+            list.IsDeleted = true;
+            foreach (var item in await items.ToListAsync(ct))
+            {
+                item.IsDeleted = true;
+                ctx.Seq.Touch(item);
+            }
+        }
+        else
+        {
+            if (Has(op.Fields, "name"))
+            {
+                if (CleanName(op.Name, MaxListNameLength) is not { } name)
+                    return Reject(list);
+                list.Name = name;
+            }
+            if (Has(op.Fields, "householdId") && op.HouseholdId != list.HouseholdId)
+            {
+                if (op.HouseholdId is { } h && !ctx.Households.Contains(h))
+                    return Reject(list);
+                list.HouseholdId = op.HouseholdId;
+                // Re-stamp the items so members of the new household receive them on their next pull.
+                foreach (var item in await items.ToListAsync(ct))
+                    ctx.Seq.Touch(item);
+            }
+        }
+
+        ctx.Seq.Touch(list);
+        return true;
+    }
+
+    private async Task<bool> ApplyAsync(ShoppingItemOp op, ApplyContext ctx, CancellationToken ct)
+    {
+        var item = await db.ShoppingListItems.FindAsync([op.Id], ct);
+        if (item is null)
+        {
+            if (op.Delete)
+                return true;
+            if (!Has(op.Fields, "listId") || !Has(op.Fields, "name"))
+                return false;
+            item = new ShoppingListItem { Id = op.Id };
+            db.ShoppingListItems.Add(item);
+        }
+        else
+        {
+            var currentList = await db.ShoppingLists.FindAsync([item.ListId], ct);
+            if (currentList is null || !Access.CanAccess(currentList, ctx.UserId, ctx.Households))
+                return false;
+            if (item.IsDeleted)
+                return true;
+        }
+
+        if (op.Delete)
+            item.IsDeleted = true;
+        else
+        {
+            if (Has(op.Fields, "listId"))
+            {
+                var target = op.ListId is { } listId ? await db.ShoppingLists.FindAsync([listId], ct) : null;
+                if (target is null || target.IsDeleted || !Access.CanAccess(target, ctx.UserId, ctx.Households))
+                    return Reject(item);
+                item.ListId = target.Id;
+            }
+            if (Has(op.Fields, "name"))
+            {
+                if (CleanName(op.Name, MaxNameLength) is not { } name)
+                    return Reject(item);
+                item.Name = name;
+            }
+            if (Has(op.Fields, "barcode"))
+                item.Barcode = CleanOptional(op.Barcode, 64);
+            if (Has(op.Fields, "isBought"))
+                item.IsBought = op.IsBought ?? false;
+            if (Has(op.Fields, "storeId"))
+            {
+                if (!await StoreExistsAsync(op.StoreId, ct))
+                    return Reject(item);
+                item.StoreId = op.StoreId;
+            }
+            item.Quantity = Math.Max(0, item.Quantity + (op.QuantityDelta ?? 0));
+        }
+
+        ctx.Seq.Touch(item);
+        return true;
+    }
+
+    private async Task<bool> ApplyAsync(PantryItemOp op, ApplyContext ctx, CancellationToken ct)
+    {
+        var item = await db.PantryItems.FindAsync([op.Id], ct);
+        if (item is null)
+        {
+            if (op.Delete)
+                return true;
+            if (!Has(op.Fields, "householdId") || !Has(op.Fields, "name"))
+                return false;
+            item = new PantryItem { Id = op.Id };
+            db.PantryItems.Add(item);
+        }
+        else
+        {
+            if (!ctx.Households.Contains(item.HouseholdId))
+                return false;
+            if (item.IsDeleted)
+                return true;
+        }
+
+        if (op.Delete)
+            item.IsDeleted = true;
+        else
+        {
+            if (Has(op.Fields, "householdId"))
+            {
+                if (op.HouseholdId is not { } h || !ctx.Households.Contains(h))
+                    return Reject(item);
+                item.HouseholdId = h;
+            }
+            if (Has(op.Fields, "name"))
+            {
+                if (CleanName(op.Name, MaxNameLength) is not { } name)
+                    return Reject(item);
+                item.CustomName = name;
+            }
+            if (Has(op.Fields, "barcode"))
+                item.Barcode = CleanOptional(op.Barcode, 64) ?? string.Empty;
+            if (Has(op.Fields, "imageUrl"))
+            {
+                if (!IsHttpUrl(CleanOptional(op.ImageUrl)))
+                    return Reject(item);
+                item.ImageUrl = CleanOptional(op.ImageUrl);
+            }
+            if (Has(op.Fields, "expiryDate"))
+                item.ExpiryDate = op.ExpiryDate?.UtcDateTime;
+            if (Has(op.Fields, "storeId"))
+            {
+                if (!await StoreExistsAsync(op.StoreId, ct))
+                    return Reject(item);
+                item.StoreId = op.StoreId;
+            }
+            item.Quantity = Math.Max(0, item.Quantity + (op.QuantityDelta ?? 0));
+        }
+
+        ctx.Seq.Touch(item);
+        return true;
+    }
+
+    // Undo a half-applied op: detach a new entity, reload an existing one.
+    private bool Reject(object entity)
+    {
+        var entry = db.Entry(entity);
+        if (entry.State == EntityState.Added)
+            entry.State = EntityState.Detached;
+        else
+            entry.Reload();
+        return false;
+    }
+
+    private async Task AddCheckoffEventsAsync(ICollection<CheckoffEventDto> events, ApplyContext ctx, DateTime now, CancellationToken ct)
+    {
+        foreach (var e in events)
+        {
+            var key = CleanName(e.ItemKey, MaxNameLength)?.ToLowerInvariant();
+            if (key is null || e.Position < 0
+                || await db.CheckoffEvents.FindAsync([e.Id], ct) is not null
+                || await db.StoreLocations.FindAsync([e.StoreLocationId], ct) is null)
+                continue;
+
+            db.CheckoffEvents.Add(new CheckoffEvent
+            {
+                Id = e.Id,
+                StoreLocationId = e.StoreLocationId,
+                ItemKey = key,
+                TripId = e.TripId,
+                Position = e.Position,
+                CreatedAt = now,
+                Seq = ctx.Seq.Next()
+            });
+        }
+    }
+
+    private async Task<SyncResponse> PullAsync(Guid userId, long cursor, List<Guid> rejected, CancellationToken ct)
+    {
+        // One read transaction = one consistent snapshot, so the returned cursor matches the rows.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var lastSeq = await db.SyncState.Where(s => s.Id == 1).Select(s => s.LastSeq).SingleAsync(ct);
+        var full = cursor == 0;
+
+        var households = await db.HouseholdDtosAsync(userId, ct);
+        var householdIds = households.Select(h => h.Id).ToList();
+        // Households joined after the cursor: their older rows were never sent to this user.
+        var joined = await db.HouseholdMembers
+            .Where(m => m.UserId == userId && m.Seq > cursor)
+            .Select(m => m.HouseholdId)
+            .ToListAsync(ct);
+
+        var accessibleLists = db.AccessibleLists(userId, householdIds).AsNoTracking();
+        var listIds = await accessibleLists.Where(l => !l.IsDeleted).Select(l => l.Id).ToListAsync(ct);
+        var joinedListIds = await accessibleLists
+            .Where(l => l.HouseholdId != null && joined.Contains(l.HouseholdId.Value))
+            .Select(l => l.Id)
+            .ToListAsync(ct);
+
+        var chains = await db.Stores.AsNoTracking()
+            .Where(s => s.Seq > cursor && !(full && s.IsDeleted)).ToListAsync(ct);
+        var locations = await db.StoreLocations.AsNoTracking()
+            .Where(l => l.Seq > cursor && !(full && l.IsDeleted)).ToListAsync(ct);
+        var lists = await accessibleLists
+            .Where(l => (l.Seq > cursor && !(full && l.IsDeleted)) || (joinedListIds.Contains(l.Id) && !l.IsDeleted))
+            .ToListAsync(ct);
+        var items = await db.ShoppingListItems.AsNoTracking()
+            .Where(i => listIds.Contains(i.ListId))
+            .Where(i => (i.Seq > cursor && !(full && i.IsDeleted)) || (joinedListIds.Contains(i.ListId) && !i.IsDeleted))
+            .ToListAsync(ct);
+        var pantry = await db.PantryItems.AsNoTracking()
+            .Where(p => householdIds.Contains(p.HouseholdId))
+            .Where(p => (p.Seq > cursor && !(full && p.IsDeleted)) || (joined.Contains(p.HouseholdId) && !p.IsDeleted))
+            .ToListAsync(ct);
+        // shortcut: check-off events are never pruned; cap per store location if they ever get large.
+        var checkoffs = await db.CheckoffEvents.AsNoTracking().Where(e => e.Seq > cursor).ToListAsync(ct);
+
+        var missingImages = pantry
+            .Where(p => p.ImageUrl is null && !string.IsNullOrEmpty(p.Barcode))
+            .Select(p => p.Barcode).Distinct().ToList();
+        var productImages = await db.Products.AsNoTracking()
+            .Where(p => missingImages.Contains(p.Barcode) && p.ImageUrl != null)
+            .ToDictionaryAsync(p => p.Barcode, p => p.ImageUrl, ct);
+
+        return new SyncResponse
+        {
+            Cursor = lastSeq,
+            Households = households,
+            ShoppingListIds = listIds,
+            RejectedOpIds = rejected,
+            StoreChains = chains.Select(s => new StoreChainDto
+            {
+                Id = s.Id, Name = s.Name, BrandColor = s.BrandColor, LogoUrl = s.LogoUrl, IsDeleted = s.IsDeleted
+            }).ToList(),
+            StoreLocations = locations.Select(l => new StoreLocationDto
+            {
+                Id = l.Id, StoreId = l.StoreId, Name = l.Name, Latitude = l.Latitude, Longitude = l.Longitude,
+                RadiusMeters = l.RadiusMeters, IsDeleted = l.IsDeleted
+            }).ToList(),
+            ShoppingLists = lists.Select(l => new ShoppingListDto
+            {
+                Id = l.Id, Name = l.Name, OwnerUserId = l.OwnerUserId, HouseholdId = l.HouseholdId, IsDeleted = l.IsDeleted
+            }).ToList(),
+            ShoppingItems = items.Select(i => new ShoppingItemDto
+            {
+                Id = i.Id, ListId = i.ListId, Name = i.Name, Barcode = i.Barcode, Quantity = i.Quantity,
+                IsBought = i.IsBought, StoreId = i.StoreId, IsDeleted = i.IsDeleted, UpdatedAt = Utc(i.UpdatedAt)
+            }).ToList(),
+            PantryItems = pantry.Select(p => new PantryItemDto
+            {
+                Id = p.Id, HouseholdId = p.HouseholdId, Name = p.CustomName ?? p.Barcode,
+                Barcode = string.IsNullOrEmpty(p.Barcode) ? null : p.Barcode,
+                ImageUrl = p.ImageUrl ?? productImages.GetValueOrDefault(p.Barcode),
+                Quantity = p.Quantity, ExpiryDate = p.ExpiryDate is { } d ? Utc(d) : null, StoreId = p.StoreId,
+                IsDeleted = p.IsDeleted, UpdatedAt = Utc(p.UpdatedAt)
+            }).ToList(),
+            CheckoffEvents = checkoffs.Select(e => new CheckoffEventDto
+            {
+                Id = e.Id, StoreLocationId = e.StoreLocationId, ItemKey = e.ItemKey, TripId = e.TripId, Position = e.Position
+            }).ToList()
+        };
+    }
+
+    private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
+
+    private static List<Guid> OpIds(SyncRequest r) =>
+        (r.StoreChainOps ?? []).Select(o => o.OpId)
+            .Concat((r.StoreLocationOps ?? []).Select(o => o.OpId))
+            .Concat((r.ShoppingListOps ?? []).Select(o => o.OpId))
+            .Concat((r.ShoppingItemOps ?? []).Select(o => o.OpId))
+            .Concat((r.PantryItemOps ?? []).Select(o => o.OpId))
+            .ToList();
+}

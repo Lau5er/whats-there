@@ -2,13 +2,16 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using WhatsThere.Api;
 using WhatsThere.Api.Data;
 using WhatsThere.Api.Models;
 using WhatsThere.Api.Options;
 using WhatsThere.Api.Services;
 using WhatsThere.Api.Services.Products;
+using WhatsThere.Api.Services.Sync;
 
-var builder = WebApplication.CreateBuilder(args);
+var isCli = args is ["create-user", ..];
+var builder = WebApplication.CreateBuilder(isCli ? [] : args);
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -34,6 +37,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddScoped<TokenService>();
+builder.Services.AddScoped<SyncService>();
 builder.Services.AddScoped<IProductLookupStrategy, CachedProductLookupStrategy>();
 builder.Services.AddScoped<IProductLookupStrategy, OpenFoodFactsProductLookupStrategy>();
 
@@ -71,6 +75,9 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
 }
 
+if (isCli)
+    return await Cli.CreateUserAsync(app.Services, args[1..]);
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
@@ -86,17 +93,18 @@ if (app.Environment.IsDevelopment())
         var seedUser = db.Users.FirstOrDefault(u => u.Username == seedUsername);
         if (seedUser is null)
         {
-            db.Users.Add(new User
-            {
-                Id = Guid.NewGuid(),
-                Username = seedUsername,
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword(seedPassword),
-                CreatedAt = DateTime.UtcNow
-            });
+            using var tx = db.Database.BeginTransaction();
+            seedUser = Users.Add(db, seedUsername, seedPassword, isAdmin: true);
+            var household = new Household { Id = Guid.NewGuid(), Name = "Demo", CreatedAt = seedUser.CreatedAt };
+            db.Households.Add(household);
+            await Invites.AddMemberAsync(db, household.Id, seedUser.Id, seedUser.CreatedAt, default);
+            db.SaveChanges();
+            tx.Commit();
         }
         else
         {
             seedUser.PasswordHash = BCrypt.Net.BCrypt.HashPassword(seedPassword);
+            seedUser.IsAdmin = true;
         }
         db.SaveChanges();
     }
@@ -111,3 +119,4 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+return 0;
