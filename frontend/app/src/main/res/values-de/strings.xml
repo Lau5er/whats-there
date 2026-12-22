@@ -98,10 +98,8 @@
     <string name="decrease">Weniger</string>
     <string name="search_match">%1$d von %2$d Einträgen passen zu „%3$s“</string>
     <string name="search_pantry">Vorrat durchsuchen…</string>
-    <string name="showing_fresh">%1$d von %2$d frischen Einträgen</string>
     <string name="delete_item_title">Eintrag löschen?</string>
     <string name="delete_pantry_item_text">%1$s aus dem Vorrat löschen?</string>
-    <string name="fresh_items">Frische Einträge</string>
     <string name="pantry_items">Vorrat</string>
     <string name="image_unavailable">Kein\nBild</string>
     <string name="decrease_quantity">Menge verringern</string>

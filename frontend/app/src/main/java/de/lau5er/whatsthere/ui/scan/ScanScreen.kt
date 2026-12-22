@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.scan
 
+import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import de.lau5er.whatsthere.R
 import androidx.compose.ui.res.stringResource
 import android.Manifest
@@ -93,7 +94,7 @@ fun ScanScreen(
                 title = {
                     Text(
                         text = stringResource(R.string.scan_barcode),
-                        color = Color.White,
+                        color = OnTurquoise,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -103,14 +104,14 @@ fun ScanScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.back),
-                            tint = Color.White
+                            tint = OnTurquoise
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Turquoise,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
+                    titleContentColor = OnTurquoise,
+                    navigationIconContentColor = OnTurquoise
                 )
             )
         }
@@ -183,7 +184,7 @@ fun ScanScreen(
                         shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Turquoise,
-                            contentColor = Color.White
+                            contentColor = OnTurquoise
                         )
                     ) {
                         Text(stringResource(R.string.grant_permission))

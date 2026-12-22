@@ -98,10 +98,8 @@
     <string name="decrease">Decrease</string>
     <string name="search_match">%1$d of %2$d items match \"%3$s\"</string>
     <string name="search_pantry">Search pantry items…</string>
-    <string name="showing_fresh">Showing %1$d of %2$d fresh items</string>
     <string name="delete_item_title">Delete item?</string>
     <string name="delete_pantry_item_text">Delete %1$s from your pantry?</string>
-    <string name="fresh_items">Fresh items</string>
     <string name="pantry_items">Pantry items</string>
     <string name="image_unavailable">Image\nunavailable</string>
     <string name="decrease_quantity">Decrease quantity</string>

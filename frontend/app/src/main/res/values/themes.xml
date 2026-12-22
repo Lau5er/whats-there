@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.WhatsThere" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.WhatsThere" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- The app is designed light-only; stop the system from force-darkening it. -->
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
 </resources>

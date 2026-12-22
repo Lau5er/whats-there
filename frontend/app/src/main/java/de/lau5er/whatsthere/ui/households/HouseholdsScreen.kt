@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.households
 
+import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -90,7 +91,7 @@ fun HouseholdsScreen(viewModel: HouseholdsViewModel, onBack: () -> Unit, onAdmin
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Turquoise, titleContentColor = Color.White, navigationIconContentColor = Color.White
+                    containerColor = Turquoise, titleContentColor = OnTurquoise, navigationIconContentColor = OnTurquoise
                 )
             )
         }

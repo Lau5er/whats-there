@@ -1,5 +1,14 @@
 package de.lau5er.whatsthere
 
+import androidx.navigation.NavBackStackEntry
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
 import kotlinx.coroutines.flow.StateFlow
 import de.lau5er.whatsthere.ui.households.HouseholdsScreen
 import de.lau5er.whatsthere.ui.admin.AdminScreen
@@ -52,10 +61,18 @@ fun AppNavigation(
 ) {
     val context = LocalContext.current
 
+    // Shopping list and pantry are peers (bottom bar): crossfade. Sub-pages use a short shared-axis
+    // slide + fade. A back swipe drags the current page to the right (also during the gesture).
     NavHost(
         navController = navController,
         startDestination = "session",
-        modifier = modifier
+        modifier = modifier,
+        enterTransition = { if (isPeerSwitch()) fadeIn(tween(200)) else sharedAxisIn(forward = true) },
+        exitTransition = { if (isPeerSwitch()) fadeOut(tween(200)) else sharedAxisOut(forward = true) },
+        popEnterTransition = { if (isPeerSwitch()) fadeIn(tween(200)) else sharedAxisIn(forward = false) },
+        popExitTransition = { if (isPeerSwitch()) fadeOut(tween(200)) else slideOutHorizontally { it } },
+        predictivePopEnterTransition = { slideInHorizontally { -it / 4 } },
+        predictivePopExitTransition = { slideOutHorizontally { it } }
     ) {
         composable("session") {
             if (!isSessionLoaded) {
@@ -221,3 +238,15 @@ fun AppNavigation(
         }
     }
 }
+
+private val peerRoutes = setOf("shopping", "pantry")
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isPeerSwitch() =
+    initialState.destination.route in peerRoutes && targetState.destination.route in peerRoutes
+
+// Material "shared axis X": a short horizontal offset combined with a fade.
+private fun sharedAxisIn(forward: Boolean): EnterTransition =
+    slideInHorizontally(tween(250)) { if (forward) it / 8 else -it / 8 } + fadeIn(tween(250))
+
+private fun sharedAxisOut(forward: Boolean): ExitTransition =
+    slideOutHorizontally(tween(250)) { if (forward) -it / 8 else it / 8 } + fadeOut(tween(150))

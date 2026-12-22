@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.shopping
 
+import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import de.lau5er.whatsthere.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
@@ -79,7 +80,7 @@ fun AddItemDialog(
                 enabled = isValid,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Turquoise,
-                    contentColor = Color.White
+                    contentColor = OnTurquoise
                 )
             ) {
                 Text(stringResource(R.string.confirm))
@@ -138,7 +139,7 @@ fun EditShoppingItemDialog(
                 enabled = name.isNotBlank() && quantity != null,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Turquoise,
-                    contentColor = Color.White
+                    contentColor = OnTurquoise
                 )
             ) {
                 Text(stringResource(R.string.save))
