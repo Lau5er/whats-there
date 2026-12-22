@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui
 
+import de.lau5er.whatsthere.BuildConfig
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
@@ -81,5 +82,35 @@ fun UpdateBanner() {
             }) { Text(stringResource(R.string.update_permission_open)) }
         },
         dismissButton = { TextButton(onClick = { askPermission = false }) { Text(stringResource(R.string.cancel)) } }
+    )
+}
+
+// One-time question after the first sign-in: let the app check for updates, or use Obtainium & co.
+@Composable
+fun UpdatePrompt() {
+    val context = LocalContext.current
+    val updater = remember { AppContainer.get(context).updates }
+    var show by remember { mutableStateOf(updater.shouldAskOnce) }
+    val scope = rememberCoroutineScope()
+    if (!show) return
+    fun answer(enable: Boolean) {
+        updater.answerPrompt(enable)
+        show = false
+        if (enable) scope.launch { updater.checkIfDue(force = true) }
+    }
+    AlertDialog(
+        onDismissRequest = { answer(false) },
+        title = { Text(stringResource(R.string.update_prompt_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.update_prompt_text))
+                Text(stringResource(R.string.update_prompt_privacy), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, "https://github.com/${BuildConfig.UPDATE_REPO}#installing-the-app".toUri()))
+                }) { Text(stringResource(R.string.update_prompt_obtainium)) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { answer(true) }) { Text(stringResource(R.string.update_prompt_enable)) } },
+        dismissButton = { TextButton(onClick = { answer(false) }) { Text(stringResource(R.string.update_prompt_later)) } }
     )
 }

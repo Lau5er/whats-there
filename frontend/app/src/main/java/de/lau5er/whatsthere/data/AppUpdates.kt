@@ -95,6 +95,26 @@ class AppUpdater(private val context: Context, private val session: SessionStore
 
     fun canInstall() = context.packageManager.canRequestPackageInstalls()
 
+    // Installed by an app that keeps it up to date anyway (Obtainium, F-Droid clients): no need to ask.
+    val installedByUpdaterApp: Boolean
+        get() = runCatching { context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName }
+            .getOrNull() in UPDATER_APPS
+
+    // Ask once, after the first sign-in, whether the app should check for updates itself.
+    val shouldAskOnce: Boolean get() = isSupported && !session.updatePromptShown && !installedByUpdaterApp
+
+    fun answerPrompt(enable: Boolean) {
+        session.updatePromptShown = true
+        session.updateChecksEnabled = enable
+    }
+
+    private companion object {
+        val UPDATER_APPS = setOf(
+            "dev.imranr.obtainium", "dev.imranr.obtainium.fdroid", // Obtainium
+            "org.fdroid.fdroid", "org.fdroid.basic", "com.looker.droidify", "com.machiav3lli.fdroid" // F-Droid clients
+        )
+    }
+
     // Downloads the APK and hands it to Android's installer, which asks the user to confirm.
     suspend fun install(update: AppUpdate): Result<Unit> = withContext(Dispatchers.IO) {
         val file = File(context.cacheDir, "update.apk")

@@ -344,4 +344,10 @@
     <string name="update_check">Nach Updates suchen</string>
     <string name="update_check_hint">Fragt einmal am Tag bei GitHub, ob es eine neue Version gibt, und bietet an, sie zu installieren. GitHub sieht dabei deine IP-Adresse. Nicht nötig, wenn du Obtainium nutzt.</string>
     <string name="update_check_debug">In Entwicklungsversionen nicht verfügbar.</string>
+    <string name="update_prompt_title">Updates</string>
+    <string name="update_prompt_text">Wie möchtest du neue Versionen bekommen? Die App kann selbst danach suchen und sie nach deiner Bestätigung installieren. Nutzt du dafür Obtainium oder eine ähnliche App, lass es aus.</string>
+    <string name="update_prompt_enable">In der App prüfen</string>
+    <string name="update_prompt_later">Nicht jetzt</string>
+    <string name="update_prompt_obtainium">Mehr zu Obtainium</string>
+    <string name="update_prompt_privacy">Einmal am Tag; GitHub sieht dabei deine IP-Adresse. Du kannst das jederzeit unter „Über die App“ ändern.</string>
 </resources>

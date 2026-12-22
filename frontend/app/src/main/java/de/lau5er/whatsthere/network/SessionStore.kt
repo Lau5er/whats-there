@@ -50,6 +50,7 @@ class SessionStore(private val context: Context) {
         const val KEY_UPDATE_LAST_CHECK = "update_last_check"
         const val KEY_UPDATE_LATEST = "update_latest"
         const val KEY_UPDATE_DISMISSED = "update_dismissed"
+        const val KEY_UPDATE_PROMPT_SHOWN = "update_prompt_shown"
         const val KEY_LAST_SYNC_ERROR = "last_sync_error"
         const val DEFAULT_SERVER_URL = ""
         const val GCM_IV_LENGTH = 12
@@ -125,6 +126,10 @@ class SessionStore(private val context: Context) {
     var updateLatest: String? // "<version> <apk url>" of the newest release seen
         get() = getEncryptedString(KEY_UPDATE_LATEST)
         set(value) = putEncryptedString(KEY_UPDATE_LATEST, value)
+
+    var updatePromptShown: Boolean // the one-time "how do you want updates?" question
+        get() = getEncryptedString(KEY_UPDATE_PROMPT_SHOWN) == "true"
+        set(value) = putEncryptedString(KEY_UPDATE_PROMPT_SHOWN, value.toString())
 
     var updateDismissed: String? // version the user said "later" to
         get() = getEncryptedString(KEY_UPDATE_DISMISSED)

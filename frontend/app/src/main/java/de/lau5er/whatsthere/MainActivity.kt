@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere
 
+import androidx.navigation.compose.currentBackStackEntryAsState
+import de.lau5er.whatsthere.ui.UpdatePrompt
 import kotlinx.coroutines.delay
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
@@ -327,6 +329,9 @@ class MainActivity : ComponentActivity() {
                 )
                 ConnectionStatusBanner(status = connectionStatus, syncError = syncError)
                 UpdateBanner()
+                // Asked once, on the main screens, not in the middle of setting up.
+                val route = navController.currentBackStackEntryAsState().value?.destination?.route
+                if (isLoggedIn && route in setOf("shopping", "pantry")) UpdatePrompt()
                 }
             }
         }
