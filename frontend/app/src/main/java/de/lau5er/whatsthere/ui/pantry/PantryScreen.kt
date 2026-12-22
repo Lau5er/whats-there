@@ -158,7 +158,8 @@ fun PantryScreen(
     householdName: String? = null,
     households: List<Pair<String, String>> = emptyList(),
     onSelectHousehold: (String) -> Unit = {},
-    onHouseholdsClick: () -> Unit = {}
+    onHouseholdsClick: () -> Unit = {},
+    onScanBarcode: (PantryItem) -> Unit = {}
 ) {
     var pantryItems by remember(items) { mutableStateOf(items) }
     var householdMenuExpanded by remember { mutableStateOf(false) }
@@ -399,6 +400,10 @@ fun PantryScreen(
             onConfirm = { name, quantity, storeId ->
                 onItemEdit(item, name, quantity, storeId)
                 editingItem = null
+            },
+            onScanBarcode = {
+                editingItem = null
+                onScanBarcode(item)
             }
         )
     }

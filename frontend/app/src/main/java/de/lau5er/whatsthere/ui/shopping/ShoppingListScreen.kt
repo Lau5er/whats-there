@@ -190,7 +190,8 @@ fun ShoppingListScreen(
     isSmartOrdered: Boolean = false,
     showInviteHint: Boolean = false,
     onInviteFamily: () -> Unit = {},
-    onDismissInviteHint: () -> Unit = {}
+    onDismissInviteHint: () -> Unit = {},
+    onScanBarcode: (ShoppingItem) -> Unit = {}
 ) {
     var shoppingItems by remember(items) { mutableStateOf(items) }
     var listMenuExpanded by remember { mutableStateOf(false) }
@@ -504,6 +505,10 @@ fun ShoppingListScreen(
             onConfirm = { name, quantity, storeId ->
                 onItemEdit(item, name, quantity, storeId)
                 editingItem = null
+            },
+            onScanBarcode = {
+                editingItem = null
+                onScanBarcode(item)
             }
         )
     }

@@ -241,4 +241,9 @@
     <string name="invite_hint_text">Teilt Vorrat und Listen: schick ihnen einen Einladungslink.</string>
     <string name="later">Später</string>
     <string name="err_invite">Einladung konnte nicht erstellt werden</string>
+    <string name="enter_without_barcode">Ohne Barcode eintragen</string>
+    <string name="scan_to_link">Barcode scannen und Produkt verknüpfen</string>
+    <string name="scan_to_replace">Anderen Barcode scannen</string>
+    <string name="linked_to">Mit %1$s verknüpft</string>
+    <string name="barcode_saved">Barcode gespeichert (Produkt nicht gefunden)</string>
 </resources>

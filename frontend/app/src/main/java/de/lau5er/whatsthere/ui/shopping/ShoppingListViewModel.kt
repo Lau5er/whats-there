@@ -101,6 +101,11 @@ class ShoppingListViewModel(application: Application) : AndroidViewModel(applica
         app.shopping.update(id, name, quantity, storeId)
     }
 
+    fun linkBarcode(id: String, barcode: String, product: de.lau5er.whatsthere.data.ProductInfo?) = run(R.string.err_update_item) {
+        app.shopping.linkBarcode(id, barcode, product?.name)
+        _messages.send(product?.name?.let { str(R.string.linked_to, it) } ?: str(R.string.barcode_saved))
+    }
+
     fun deleteItem(id: String) = run(R.string.err_delete_item) {
         app.shopping.delete(id)
     }

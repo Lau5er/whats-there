@@ -55,6 +55,12 @@ class ShoppingListRepository(private val db: AppDatabase, private val outbox: Ou
         )
     }
 
+    // Turns an item added by name into the scanned product (its picture follows from the server's product cache).
+    suspend fun linkBarcode(id: String, barcode: String, productName: String?) = withContext(Dispatchers.IO) {
+        val fields = listOfNotNull("barcode", "name".takeIf { !productName.isNullOrBlank() })
+        outbox.submit(ShoppingItemOp(opId = newOpId(), id = id.uuid(), fields = fields, barcode = barcode, name = productName?.trim()))
+    }
+
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
         outbox.submit(ShoppingItemOp(opId = newOpId(), id = id.uuid(), delete = true))
     }
