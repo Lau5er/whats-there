@@ -1,16 +1,18 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using WhatsThere.Api.Data;
 using WhatsThere.Generated;
 
 namespace WhatsThere.Api.Controllers;
 
 [ApiController]
-public class HealthController : HealthControllerBase
+public class HealthController(AppDbContext db) : HealthControllerBase
 {
-    public override Task<ActionResult<HealthResponse>> GetHealth() =>
-        Task.FromResult<ActionResult<HealthResponse>>(new HealthResponse
+    public override async Task<ActionResult<HealthResponse>> GetHealth() =>
+        new HealthResponse
         {
             Status = HealthResponseStatus.Ok,
-            Time = DateTimeOffset.UtcNow
-        });
+            Time = DateTimeOffset.UtcNow,
+            SetupRequired = !await db.Users.AnyAsync(HttpContext.RequestAborted)
+        };
 }

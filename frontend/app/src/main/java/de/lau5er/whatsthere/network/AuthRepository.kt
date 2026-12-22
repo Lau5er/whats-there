@@ -39,6 +39,11 @@ class AuthRepository(
         Result.failure(error)
     }
 
+    // True on a fresh server: the first registration needs no invite code and becomes admin.
+    suspend fun isSetupRequired(): Boolean = withContext(Dispatchers.IO) {
+        runCatching { apiFactory.healthApi().getHealth().body()?.setupRequired == true }.getOrDefault(false)
+    }
+
     suspend fun login(username: String, password: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -56,7 +61,7 @@ class AuthRepository(
     suspend fun register(username: String, password: String, inviteCode: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val response = apiFactory.authApi().register(RegisterRequest(username, password, inviteCode.trim()))
+                val response = apiFactory.authApi().register(RegisterRequest(username, password, inviteCode.trim().ifEmpty { null }))
                 val tokens = response.body()
                 check(response.isSuccessful && tokens != null) {
                     when (response.code()) {
