@@ -1,7 +1,10 @@
 name: Release
 
-# Push a tag like v1.2.0 to build a signed APK and attach it to a GitHub release.
-# Needs repository secrets: KEYSTORE_BASE64 (base64 of the .jks), KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD.
+# Push a tag like v1.2.0 to
+# - build signed APKs and attach them to a GitHub release (job "apk"), and
+# - publish the server image to ghcr.io/<owner>/<repo> as 1.2.0, 1.2 and latest (job "image").
+# APK signing needs repository secrets: KEYSTORE_BASE64 (base64 of the .jks), KEYSTORE_PASSWORD,
+# KEY_ALIAS, KEY_PASSWORD. The image job only needs the built-in GITHUB_TOKEN.
 on:
   push:
     tags: ["v*"]
@@ -42,3 +45,33 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/apks/*.apk --generate-notes \
             --notes "Most phones need the arm64-v8a APK; universal runs everywhere but is larger."
+
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend/WhatsThere.Api
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

@@ -3,8 +3,9 @@
 The app needs HTTPS (release builds refuse plain HTTP), so put the API behind a reverse proxy, a
 Cloudflare Tunnel, or both. The API itself listens on plain HTTP, port 8080 on the NAS.
 
-1. **Image:** import `whatsthere-api-1.0.1-amd64.tar` in your NAS Docker app, or
-   `docker load -i whatsthere-api-1.0.1-amd64.tar`.
+1. **Image:** nothing to do if the NAS can reach GitHub: compose pulls `IMAGE` from `.env`
+   (`ghcr.io/lau5er/whats-there`, amd64 and arm64). Offline alternative: import an image `.tar`
+   in the NAS Docker app (or `docker load -i <file>.tar`) and set `IMAGE` to its name.
 2. **Config:** put `compose.yaml` and `.env` (from `.env.example`) in one folder and fill in `.env`.
    **Create a folder `data` next to them yourself** (in the NAS file manager or `mkdir data`), so it
    belongs to your user, and set `PUID`/`PGID` to your user's IDs (`id` via SSH; often 1000).
@@ -27,5 +28,5 @@ Cloudflare Tunnel, or both. The API itself listens on plain HTTP, port 8080 on t
 
 Backups: `docker compose exec api dotnet WhatsThere.Api.dll backup` writes a consistent copy to
 `data/backups/`; copy it somewhere else as well (another device or cloud). If the server refuses to
-start with "data folder is not writable", fix the owner of `data/` or `PUID`/`PGID`. Updates: load the new image, change the tag in
-`compose.yaml`, `docker compose up -d`.
+start with "data folder is not writable", fix the owner of `data/` or `PUID`/`PGID`. Updates: with `:latest`, `docker compose pull && docker compose up -d`; with a pinned version,
+change the tag in `.env` first. Take a backup before updating.
