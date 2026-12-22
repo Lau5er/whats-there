@@ -50,7 +50,7 @@
     <string name="leave_household_title">%1$s verlassen?</string>
     <string name="leave_household_text">Du verlierst den Zugriff auf den Vorrat und die geteilten Listen. Bist du das letzte Mitglied, werden der Haushalt und seine Daten gelöscht.</string>
     <string name="invite_hint">Einmal nutzbar, gültig bis %1$s. Der Code wird nur jetzt angezeigt.</string>
-    <string name="invite_share_text">Tritt meinem Haushalt in What\'s There mit diesem Einladungscode bei: %1$s</string>
+    <string name="invite_share_text">Tritt meinem Haushalt in What\'s There bei: %1$s (Einladungscode %2$s)</string>
     <string name="new_list">Neue Liste</string>
     <string name="private_list">Privat (nur du)</string>
     <string name="shared_with">Geteilt mit %1$s</string>
@@ -230,4 +230,15 @@
     <string name="err_invite_invalid">Der Einladungscode ist ungültig, schon benutzt oder abgelaufen.</string>
     <string name="err_too_many_attempts">Zu viele Versuche. Bitte warte eine Minute.</string>
     <string name="err_server_unreachable">Der Server hat nicht wie erwartet geantwortet. Prüfe die Adresse und versuch es erneut.</string>
+    <string name="invite_title">In deinen Haushalt einladen</string>
+    <string name="invite_scan_hint">Mit der Handykamera scannen oder den Link teilen.</string>
+    <string name="share_link">Link teilen</string>
+    <string name="invite_other_server_title">Einladung für einen anderen Server</string>
+    <string name="invite_other_server_text">Diese Einladung gilt für %1$s, du bist aber bei einem anderen Server angemeldet. Melde dich erst ab, um beizutreten.</string>
+    <string name="household_name_optional">Name des Haushalts (optional)</string>
+    <string name="household_name_example">z. B. Familie Müller</string>
+    <string name="invite_hint_title">Lade deine Familie ein</string>
+    <string name="invite_hint_text">Teilt Vorrat und Listen: schick ihnen einen Einladungslink.</string>
+    <string name="later">Später</string>
+    <string name="err_invite">Einladung konnte nicht erstellt werden</string>
 </resources>

@@ -50,6 +50,8 @@ import de.lau5er.whatsthere.R
 import de.lau5er.whatsthere.network.model.AdminHouseholdDto
 import de.lau5er.whatsthere.network.model.AdminUserDto
 import de.lau5er.whatsthere.ui.ConfirmDialog
+import de.lau5er.whatsthere.ui.InviteDialog
+import de.lau5er.whatsthere.ui.inviteLink
 import de.lau5er.whatsthere.ui.TextInputDialog
 import de.lau5er.whatsthere.ui.theme.SurfaceWhite
 import de.lau5er.whatsthere.ui.theme.TextMedium
@@ -66,7 +68,7 @@ private sealed interface AdminDialog {
 fun AdminScreen(viewModel: AdminViewModel, onBack: () -> Unit) {
     val users by viewModel.users.collectAsStateWithLifecycle()
     val households by viewModel.households.collectAsStateWithLifecycle()
-    val inviteCode by viewModel.inviteCode.collectAsStateWithLifecycle()
+    val invite by viewModel.invite.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<AdminDialog?>(null) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
@@ -131,14 +133,7 @@ fun AdminScreen(viewModel: AdminViewModel, onBack: () -> Unit) {
         }
     }
 
-    inviteCode?.let { code ->
-        AlertDialog(
-            onDismissRequest = { viewModel.inviteCode.value = null },
-            title = { Text(stringResource(R.string.invite_code)) },
-            text = { Text(code, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) },
-            confirmButton = { TextButton(onClick = { viewModel.inviteCode.value = null }) { Text(stringResource(R.string.close)) } }
-        )
-    }
+    invite?.let { InviteDialog(it.code, inviteLink(viewModel.serverUrl, it.code), it.expiresAt) { viewModel.invite.value = null } }
 
     val close = { dialog = null }
     when (val d = dialog) {

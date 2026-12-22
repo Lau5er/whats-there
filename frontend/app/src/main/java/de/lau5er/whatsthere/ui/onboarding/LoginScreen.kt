@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui.onboarding
 
+import androidx.compose.runtime.collectAsState
+import de.lau5er.whatsthere.data.AppContainer
 import de.lau5er.whatsthere.network.AuthException
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
@@ -43,13 +45,28 @@ fun LoginScreen(
     onChangeServer: () -> Unit
 ) {
     var isRegistering by rememberSaveable { mutableStateOf(false) }
+    var inviteCode by rememberSaveable { mutableStateOf("") }
+    var householdName by rememberSaveable { mutableStateOf("") }
     var isSetup by remember { mutableStateOf(false) }
+    val app = AppContainer.get(LocalContext.current)
+    var setupChecked by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         isSetup = authRepository.isSetupRequired()
         if (isSetup) isRegistering = true
+        setupChecked = true
+    }
+    // Opened from an invite link (also while this screen is already showing): register with that code.
+    val pendingInvite by app.pendingInvite.collectAsState()
+    LaunchedEffect(pendingInvite, setupChecked) {
+        val invite = pendingInvite ?: return@LaunchedEffect
+        if (!setupChecked) return@LaunchedEffect
+        if (!isSetup) {
+            isRegistering = true
+            inviteCode = invite.code
+        }
+        app.pendingInvite.value = null
     }
     var username by rememberSaveable { mutableStateOf("") }
-    var inviteCode by rememberSaveable { mutableStateOf("") }
     // Passwords are intentionally kept out of rememberSaveable.
     var password by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
@@ -111,6 +128,19 @@ fun LoginScreen(
             colors = onboardingFieldColors()
         )
 
+        if (isSetup) {
+            OutlinedTextField(
+                value = householdName,
+                onValueChange = { householdName = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.household_name_optional)) },
+                placeholder = { Text(stringResource(R.string.household_name_example)) },
+                singleLine = true,
+                enabled = !isLoading,
+                colors = onboardingFieldColors()
+            )
+        }
+
         if (isRegistering && !isSetup) {
             OutlinedTextField(
                 value = inviteCode,
@@ -130,7 +160,12 @@ fun LoginScreen(
                 scope.launch {
                     isLoading = true
                     errorMessage = null
-                    val result = if (isRegistering) authRepository.register(username.trim(), password, inviteCode)
+                    val result = if (isRegistering) authRepository.register(
+                        username.trim(), password, inviteCode,
+                        householdName = householdName.takeIf { isSetup },
+                        // The first list gets its name in the phone's language.
+                        listName = context.getString(R.string.shopping_list).takeIf { isSetup }
+                    )
                     else authRepository.login(username.trim(), password)
                     isLoading = false
                     result

@@ -65,10 +65,13 @@ class AuthRepository(
         }
 
     // Registration needs an invite code, except for the very first user of a fresh server.
-    suspend fun register(username: String, password: String, inviteCode: String): Result<Unit> =
+    // householdName/listName only matter for the first user of a fresh server (household + first list).
+    suspend fun register(
+        username: String, password: String, inviteCode: String, householdName: String? = null, listName: String? = null
+    ): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val response = apiFactory.authApi().register(RegisterRequest(username, password, inviteCode.trim().ifEmpty { null }))
+                val response = apiFactory.authApi().register(RegisterRequest(username, password, inviteCode.trim().ifEmpty { null }, householdName?.trim()?.ifEmpty { null }, listName))
                 val tokens = response.body()
                 if (!response.isSuccessful || tokens == null) throw AuthException(
                     when (response.code()) {

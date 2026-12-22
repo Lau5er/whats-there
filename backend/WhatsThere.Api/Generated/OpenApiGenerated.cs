@@ -275,6 +275,20 @@ namespace WhatsThere.Generated
         [Newtonsoft.Json.JsonProperty("inviteCode", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string InviteCode { get; set; }
 
+        /// <summary>
+        /// First run only. Name of the admin's household; defaults to the username.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("householdName", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [System.ComponentModel.DataAnnotations.StringLength(100)]
+        public string HouseholdName { get; set; }
+
+        /// <summary>
+        /// First run only. Creates a first shopping list shared with that household.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("listName", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [System.ComponentModel.DataAnnotations.StringLength(100)]
+        public string ListName { get; set; }
+
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 
         [Newtonsoft.Json.JsonExtensionData]

@@ -64,4 +64,21 @@ public sealed class AuthControllerTest : IAsyncLifetime
     [InlineData("ab", false)]
     public void UsernamesAllowLettersOfAnyLanguageButNoSpaces(string username, bool valid) =>
         Assert.Equal(valid, Users.Validate(username, "password123") is null);
+
+    [Fact]
+    public async Task FirstRunCreatesNamedHouseholdAndSharedList()
+    {
+        var result = await Controller().Register(new RegisterRequest
+        {
+            Username = "anna", Password = "password123", HouseholdName = " Familie Müller ", ListName = "Einkaufsliste"
+        });
+
+        Assert.IsType<OkObjectResult>(result.Result);
+        var household = await _db.Households.SingleAsync(Ct);
+        Assert.Equal("Familie Müller", household.Name);
+        var list = await _db.ShoppingLists.SingleAsync(Ct);
+        Assert.Equal("Einkaufsliste", list.Name);
+        Assert.Equal(household.Id, list.HouseholdId);
+        Assert.True(list.Seq > 0);
+    }
 }

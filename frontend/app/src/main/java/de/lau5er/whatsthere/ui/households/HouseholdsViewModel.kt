@@ -43,6 +43,11 @@ class HouseholdsViewModel(application: Application) : AndroidViewModel(applicati
         .map { Profile(app.session.userId, app.session.username, app.session.isAdmin) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Profile(null, null, false))
 
+    val serverUrl: String get() = app.session.serverUrl
+
+    // Code from an invite link the app was opened with; the screen opens "join" with it.
+    val inviteCodeFromLink: String? = app.pendingInvite.value?.code.also { app.pendingInvite.value = null }
+
     // Shown once in a dialog; the server only keeps a hash.
     val invite = MutableStateFlow<InviteResponse?>(null)
 

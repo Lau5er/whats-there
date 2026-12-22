@@ -44,6 +44,7 @@ class SessionStore(private val context: Context) {
         const val KEY_CURRENT_HOUSEHOLD = "current_household"
         const val KEY_CURRENT_LIST = "current_list"
         const val KEY_LOCAL_DATA_OWNER = "local_data_owner"
+        const val KEY_INVITE_HINT_DISMISSED = "invite_hint_dismissed"
         const val KEY_LAST_SYNC_ERROR = "last_sync_error"
         const val DEFAULT_SERVER_URL = ""
         const val GCM_IV_LENGTH = 12
@@ -106,6 +107,12 @@ class SessionStore(private val context: Context) {
 
     // False as soon as the tokens are gone, e.g. when the refresh token expired.
     fun observeLoggedIn(): Flow<Boolean> = observe(KEY_ACCESS_TOKEN).map { accessToken != null }
+
+    var inviteHintDismissed: Boolean
+        get() = getEncryptedString(KEY_INVITE_HINT_DISMISSED) == "true"
+        set(value) = putEncryptedString(KEY_INVITE_HINT_DISMISSED, value.toString())
+
+    fun observeInviteHintDismissed(): Flow<Boolean> = observe(KEY_INVITE_HINT_DISMISSED).map { inviteHintDismissed }
 
     fun observeSelection(): Flow<Unit> = observe(KEY_CURRENT_HOUSEHOLD, KEY_CURRENT_LIST, KEY_IS_ADMIN, KEY_USER_ID)
 

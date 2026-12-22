@@ -49,6 +49,8 @@ import de.lau5er.whatsthere.R
 import de.lau5er.whatsthere.data.local.ShoppingListEntity
 import de.lau5er.whatsthere.ui.ChangePasswordDialog
 import de.lau5er.whatsthere.ui.ConfirmDialog
+import de.lau5er.whatsthere.ui.InviteDialog
+import de.lau5er.whatsthere.ui.inviteLink
 import de.lau5er.whatsthere.ui.TextInputDialog
 import de.lau5er.whatsthere.ui.theme.SurfaceWhite
 import de.lau5er.whatsthere.ui.theme.TextMedium
@@ -59,7 +61,7 @@ import java.time.format.FormatStyle
 
 private sealed interface HouseholdDialog {
     data object Create : HouseholdDialog
-    data object Join : HouseholdDialog
+    data class Join(val code: String = "") : HouseholdDialog
     data object ChangePassword : HouseholdDialog
     data class Rename(val id: String, val name: String) : HouseholdDialog
     data class Leave(val id: String, val name: String) : HouseholdDialog
@@ -76,7 +78,7 @@ fun HouseholdsScreen(viewModel: HouseholdsViewModel, onBack: () -> Unit, onAdmin
     val lists by viewModel.lists.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val invite by viewModel.invite.collectAsStateWithLifecycle()
-    var dialog by remember { mutableStateOf<HouseholdDialog?>(null) }
+    var dialog by remember { mutableStateOf<HouseholdDialog?>(viewModel.inviteCodeFromLink?.let { HouseholdDialog.Join(it) }) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
 
@@ -126,7 +128,7 @@ fun HouseholdsScreen(viewModel: HouseholdsViewModel, onBack: () -> Unit, onAdmin
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { dialog = HouseholdDialog.Create }) { Text(stringResource(R.string.create_household)) }
-                    OutlinedButton(onClick = { dialog = HouseholdDialog.Join }) { Text(stringResource(R.string.join_with_code)) }
+                    OutlinedButton(onClick = { dialog = HouseholdDialog.Join() }) { Text(stringResource(R.string.join_with_code)) }
                 }
             }
 
@@ -170,14 +172,14 @@ fun HouseholdsScreen(viewModel: HouseholdsViewModel, onBack: () -> Unit, onAdmin
         }
     }
 
-    invite?.let { InviteDialog(code = it.code, expiresAt = it.expiresAt) { viewModel.invite.value = null } }
+    invite?.let { InviteDialog(it.code, inviteLink(viewModel.serverUrl, it.code), it.expiresAt) { viewModel.invite.value = null } }
 
     val close = { dialog = null }
     when (val d = dialog) {
         HouseholdDialog.Create -> TextInputDialog(stringResource(R.string.create_household), stringResource(R.string.name), onDismiss = close) {
             viewModel.createHousehold(it); close()
         }
-        HouseholdDialog.Join -> TextInputDialog(stringResource(R.string.join_with_code), stringResource(R.string.invite_code), onDismiss = close) {
+        is HouseholdDialog.Join -> TextInputDialog(stringResource(R.string.join_with_code), stringResource(R.string.invite_code), d.code, onDismiss = close) {
             viewModel.join(it); close()
         }
         HouseholdDialog.ChangePassword -> ChangePasswordDialog(onDismiss = close) { current, new ->
@@ -219,31 +221,6 @@ private fun SectionCard(content: @Composable () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = SurfaceWhite), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
     }
-}
-
-@Composable
-private fun InviteDialog(code: String, expiresAt: java.time.OffsetDateTime, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val expires = expiresAt.atZoneSameInstant(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))
-    val shareText = stringResource(R.string.invite_share_text, code)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.invite_code)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(code, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.invite_hint, expires), color = TextMedium)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText)
-                context.startActivity(Intent.createChooser(send, null))
-            }) { Text(stringResource(R.string.share)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } }
-    )
 }
 
 @Composable

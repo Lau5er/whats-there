@@ -1,4 +1,5 @@
 [versions]
+zxing = "3.6.0"
 agp = "9.5.0"
 converterKotlinxSerialization = "3.0.0"
 coreKtx = "1.19.1"
@@ -26,6 +27,7 @@ coil = "3.6.3"
 maplibre = "13.7.1"
 
 [libraries]
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 converter-kotlinx-serialization = { module = "com.squareup.retrofit2:converter-kotlinx-serialization", version.ref = "converterKotlinxSerialization" }
 converter-scalars = { module = "com.squareup.retrofit2:converter-scalars", version.ref = "converterKotlinxSerialization" }

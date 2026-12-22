@@ -62,8 +62,10 @@ before opening it to the internet). Alternatively create the admin on the comman
 docker compose exec api dotnet WhatsThere.Api.dll create-user anna --admin --household "Family"
 ```
 
-Everyone else joins with an invite code from *Households & lists → Invite*, or the admin creates
-them under *Administration*.
+Everyone else joins by invite: *Invite* shows a QR code and a link (`https://<server>/invite/<code>`)
+to share. Opening it on a phone with the app installed fills in server and code; without the app,
+the page links to the download (`App__DownloadUrl`, default: this repository's releases). The admin
+can also create accounts under *Administration*.
 
 ### Backups
 

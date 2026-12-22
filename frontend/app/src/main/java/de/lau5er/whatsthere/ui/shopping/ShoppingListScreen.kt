@@ -1,5 +1,12 @@
 package de.lau5er.whatsthere.ui.shopping
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import de.lau5er.whatsthere.ui.theme.TextMedium
+import de.lau5er.whatsthere.ui.theme.TextDark
+import de.lau5er.whatsthere.ui.theme.TurquoiseLight
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
@@ -180,7 +187,10 @@ fun ShoppingListScreen(
     lists: List<Pair<String, String>> = emptyList(),
     onSelectList: (String) -> Unit = {},
     onHouseholdsClick: () -> Unit = {},
-    isSmartOrdered: Boolean = false
+    isSmartOrdered: Boolean = false,
+    showInviteHint: Boolean = false,
+    onInviteFamily: () -> Unit = {},
+    onDismissInviteHint: () -> Unit = {}
 ) {
     var shoppingItems by remember(items) { mutableStateOf(items) }
     var listMenuExpanded by remember { mutableStateOf(false) }
@@ -410,6 +420,24 @@ fun ShoppingListScreen(
                         }
                     } else {
                         FilterBadge(storeSpecificCount = filteredItems.count { it.storeId != null })
+                    }
+                }
+            }
+
+            if (showInviteHint) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = TurquoiseLight),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(R.string.invite_hint_title), fontWeight = FontWeight.Bold, color = TextDark)
+                            Text(stringResource(R.string.invite_hint_text), color = TextMedium, fontSize = 14.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = onInviteFamily) { Text(stringResource(R.string.invite)) }
+                                TextButton(onClick = onDismissInviteHint) { Text(stringResource(R.string.later)) }
+                            }
+                        }
                     }
                 }
             }
