@@ -1,5 +1,8 @@
 package de.lau5er.whatsthere.ui.shopping
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -69,13 +72,17 @@ data class ShoppingItem(
     val id: String = java.util.UUID.randomUUID().toString(),
     val barcode: String? = null,
     val storeId: String? = null,
-    val isGeneric: Boolean = true
+    val isGeneric: Boolean = true,
+    val imageUrl: String? = null
 )
 
-// After ticking item [id]: its index if everything above it is ticked too (no gaps), else null.
+// After ticking item [id] (items = state before the tick): if everything above it is ticked, the
+// index of the last item of the ticked block from the top (ticking 3, 2, then 1 scrolls to 3); else null.
 internal fun autoScrollTarget(items: List<ShoppingItem>, id: String): Int? {
     val index = items.indexOfFirst { it.id == id }
-    return index.takeIf { it >= 0 && items.take(it).all(ShoppingItem::isBought) }
+    if (index < 0 || !items.take(index).all(ShoppingItem::isBought)) return null
+    val nextOpen = (index + 1 until items.size).firstOrNull { !items[it].isBought } ?: items.size
+    return nextOpen - 1
 }
 
 internal fun filterShoppingItems(
@@ -589,6 +596,16 @@ fun ShoppingItemCard(
                 )
             )
             Spacer(modifier = Modifier.width(8.dp))
+            // Scanned products show a small picture; recognising the pack beats reading a long name.
+            item.imageUrl?.let { url ->
+                AsyncImage(
+                    model = url,
+                    contentDescription = stringResource(R.string.product_image),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(6.dp))
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

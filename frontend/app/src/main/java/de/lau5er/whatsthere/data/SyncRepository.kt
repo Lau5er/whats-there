@@ -140,6 +140,7 @@ class SyncRepository(
                 ShoppingListItemEntity(
                     id = id, listId = it.listId.toString(), name = it.name, quantity = it.quantity,
                     isBought = it.isBought, barcode = it.barcode, storeId = it.storeId?.toString(),
+                    imageUrl = it.imageUrl, createdAt = it.createdAt.toInstant().toEpochMilli(),
                     updatedAt = it.updatedAt.toInstant().toEpochMilli()
                 )
             )

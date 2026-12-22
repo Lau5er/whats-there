@@ -14,7 +14,7 @@ object SmartOrder {
     fun tripId(locationId: String, day: LocalDate = LocalDate.now()): String =
         UUID.nameUUIDFromBytes("$locationId|$day".toByteArray()).toString()
 
-    // Open items in learned order (unknown items last, in their current order), ticked-off items at the end.
+    // Items in learned order; unknown items last, in their current order. Ticked items keep their place.
     fun sort(items: List<ShoppingItem>, events: List<CheckoffEventEntity>): List<ShoppingItem> {
         if (events.isEmpty()) return items
         val rank = events.groupBy { it.tripId }
@@ -24,6 +24,6 @@ object SmartOrder {
             }
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, positions) -> positions.average() }
-        return items.sortedWith(compareBy({ it.isBought }, { rank[itemKey(it.name, it.barcode)] ?: Double.MAX_VALUE }))
+        return items.sortedBy { rank[itemKey(it.name, it.barcode)] ?: Double.MAX_VALUE }
     }
 }

@@ -51,7 +51,7 @@ interface ShoppingListDao {
 
 @Dao
 interface ShoppingListItemDao {
-    @Query("SELECT * FROM shopping_list_items WHERE isDeleted = 0 AND listId = :listId ORDER BY updatedAt ASC")
+    @Query("SELECT * FROM shopping_list_items WHERE isDeleted = 0 AND listId = :listId ORDER BY createdAt ASC, id")
     fun observeActive(listId: String): Flow<List<ShoppingListItemEntity>>
 
     @Query("SELECT * FROM shopping_list_items WHERE id = :id")

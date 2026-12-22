@@ -13,7 +13,7 @@ class SmartOrderTest {
     private fun names(items: List<ShoppingItem>) = items.map { it.name }
 
     @Test
-    fun followsTheLearnedOrderAndPutsUnknownAndBoughtItemsLast() {
+    fun followsTheLearnedOrderAndPutsUnknownItemsLast() {
         // Two trips: bread is always first, milk always last.
         val events = listOf(
             event("t1", "bread", 0), event("t1", "apples", 1), event("t1", "milk", 2),
@@ -26,7 +26,7 @@ class SmartOrderTest {
             ShoppingItem(name = "Apples", quantity = 1)
         )
 
-        assertEquals(listOf("Apples", "Milk", "Chocolate", "Bread"), names(SmartOrder.sort(items, events)))
+        assertEquals(listOf("Bread", "Apples", "Milk", "Chocolate"), names(SmartOrder.sort(items, events)))
     }
 
     @Test

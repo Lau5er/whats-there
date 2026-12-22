@@ -43,8 +43,17 @@ class AutoScrollTargetTest {
     fun scrollsOnlyWhenEverythingAboveIsTicked() {
         val items = listOf(item("a", true), item("b", true), item("c", false), item("d", false))
         org.junit.Assert.assertEquals(1, de.lau5er.whatsthere.ui.shopping.autoScrollTarget(items, "b"))
+        // Ticking "c" with "a" and "b" done scrolls to "c" ("d" is still open).
+        org.junit.Assert.assertEquals(2, de.lau5er.whatsthere.ui.shopping.autoScrollTarget(items, "c"))
         // "c" is still open above "d": a gap, so no scrolling.
         org.junit.Assert.assertNull(de.lau5er.whatsthere.ui.shopping.autoScrollTarget(items, "d"))
         org.junit.Assert.assertNull(de.lau5er.whatsthere.ui.shopping.autoScrollTarget(items, "missing"))
+    }
+
+    @org.junit.Test
+    fun closingTheGapScrollsToTheEndOfTheTickedBlock() {
+        // 3 and 2 were ticked first; ticking 1 now scrolls to 3, the last ticked item before 4.
+        val items = listOf(item("1", false), item("2", true), item("3", true), item("4", false))
+        org.junit.Assert.assertEquals(2, de.lau5er.whatsthere.ui.shopping.autoScrollTarget(items, "1"))
     }
 }

@@ -228,7 +228,7 @@ public sealed class SyncService(AppDbContext db)
                 return true;
             if (!Has(op.Fields, "listId") || !Has(op.Fields, "name"))
                 return false;
-            item = new ShoppingListItem { Id = op.Id };
+            item = new ShoppingListItem { Id = op.Id, CreatedAt = DateTime.UtcNow };
             db.ShoppingListItems.Add(item);
         }
         else
@@ -407,7 +407,9 @@ public sealed class SyncService(AppDbContext db)
 
         var missingImages = pantry
             .Where(p => p.ImageUrl is null && !string.IsNullOrEmpty(p.Barcode))
-            .Select(p => p.Barcode).Distinct().ToList();
+            .Select(p => p.Barcode)
+            .Concat(items.Where(i => !string.IsNullOrEmpty(i.Barcode)).Select(i => i.Barcode!))
+            .Distinct().ToList();
         var productImages = await db.Products.AsNoTracking()
             .Where(p => missingImages.Contains(p.Barcode) && p.ImageUrl != null)
             .ToDictionaryAsync(p => p.Barcode, p => p.ImageUrl, ct);
@@ -434,7 +436,8 @@ public sealed class SyncService(AppDbContext db)
             ShoppingItems = items.Select(i => new ShoppingItemDto
             {
                 Id = i.Id, ListId = i.ListId, Name = i.Name, Barcode = i.Barcode, Quantity = i.Quantity,
-                IsBought = i.IsBought, StoreId = i.StoreId, IsDeleted = i.IsDeleted, UpdatedAt = Utc(i.UpdatedAt)
+                IsBought = i.IsBought, StoreId = i.StoreId, IsDeleted = i.IsDeleted, UpdatedAt = Utc(i.UpdatedAt),
+                CreatedAt = Utc(i.CreatedAt), ImageUrl = i.Barcode is { } b ? productImages.GetValueOrDefault(b) : null
             }).ToList(),
             PantryItems = pantry.Select(p => new PantryItemDto
             {
