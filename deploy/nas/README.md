@@ -3,9 +3,12 @@
 The app needs HTTPS (release builds refuse plain HTTP), so put the API behind a reverse proxy, a
 Cloudflare Tunnel, or both. The API itself listens on plain HTTP, port 8080 on the NAS.
 
-1. **Image:** import `whatsthere-api-1.0.0-amd64.tar` in your NAS Docker app, or
-   `docker load -i whatsthere-api-1.0.0-amd64.tar`.
+1. **Image:** import `whatsthere-api-1.0.1-amd64.tar` in your NAS Docker app, or
+   `docker load -i whatsthere-api-1.0.1-amd64.tar`.
 2. **Config:** put `compose.yaml` and `.env` (from `.env.example`) in one folder and fill in `.env`.
+   **Create a folder `data` next to them yourself** (in the NAS file manager or `mkdir data`), so it
+   belongs to your user, and set `PUID`/`PGID` to your user's IDs (`id` via SSH; often 1000).
+   Database, backups and map cache end up in `data/`, so your NAS backup covers them.
 3. **Start:** create a project from that folder in the NAS Docker app, or `docker compose up -d`.
 4. **HTTPS in front**, any of these:
    - **Reverse proxy + port forwarding** (Nginx Proxy Manager, Caddy, Traefik, ...): forward ports
@@ -22,6 +25,7 @@ Cloudflare Tunnel, or both. The API itself listens on plain HTTP, port 8080 on t
    the admin account. Until then anyone reaching the URL could claim it. Alternatively:
    `docker compose exec api dotnet WhatsThere.Api.dll create-user <name> --admin --household "Family"`.
 
-Backups: `docker compose exec api dotnet WhatsThere.Api.dll backup`, then copy the file out of
-`/data/backups` (see the main README). Updates: load the new image, change the tag in
+Backups: `docker compose exec api dotnet WhatsThere.Api.dll backup` writes a consistent copy to
+`data/backups/`; copy it somewhere else as well (another device or cloud). If the server refuses to
+start with "data folder is not writable", fix the owner of `data/` or `PUID`/`PGID`. Updates: load the new image, change the tag in
 `compose.yaml`, `docker compose up -d`.

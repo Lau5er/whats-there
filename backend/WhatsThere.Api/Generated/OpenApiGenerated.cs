@@ -259,7 +259,7 @@ namespace WhatsThere.Generated
         [Newtonsoft.Json.JsonProperty("username", Required = Newtonsoft.Json.Required.Always)]
         [System.ComponentModel.DataAnnotations.Required]
         [System.ComponentModel.DataAnnotations.StringLength(32, MinimumLength = 3)]
-        [System.ComponentModel.DataAnnotations.RegularExpression(@"^[A-Za-z0-9_.-]+$")]
+        [System.ComponentModel.DataAnnotations.RegularExpression(@"^[\p{L}\p{N}_.-]+$")]
         public string Username { get; set; }
 
         [Newtonsoft.Json.JsonProperty("password", Required = Newtonsoft.Json.Required.Always)]
@@ -621,7 +621,7 @@ namespace WhatsThere.Generated
         [Newtonsoft.Json.JsonProperty("username", Required = Newtonsoft.Json.Required.Always)]
         [System.ComponentModel.DataAnnotations.Required]
         [System.ComponentModel.DataAnnotations.StringLength(32, MinimumLength = 3)]
-        [System.ComponentModel.DataAnnotations.RegularExpression(@"^[A-Za-z0-9_.-]+$")]
+        [System.ComponentModel.DataAnnotations.RegularExpression(@"^[\p{L}\p{N}_.-]+$")]
         public string Username { get; set; }
 
         [Newtonsoft.Json.JsonProperty("password", Required = Newtonsoft.Json.Required.Always)]

@@ -49,31 +49,43 @@ class AuthRepository(
             runCatching {
                 val response = apiFactory.authApi().login(LoginRequest(username, password))
                 val tokens = response.body()
-                check(response.isSuccessful && tokens != null) {
-                    if (response.code() == 401) "Wrong username or password" else "Login failed: HTTP ${response.code()}"
-                }
+                if (!response.isSuccessful || tokens == null) throw AuthException(
+                    when (response.code()) {
+                        401 -> AuthException.Reason.WRONG_CREDENTIALS
+                        429 -> AuthException.Reason.TOO_MANY_ATTEMPTS
+                        else -> AuthException.Reason.SERVER
+                    }
+                )
                 sessionStore.saveTokens(tokens.accessToken, tokens.refreshToken)
                 refreshProfile()
             }
         }
 
-    // Registration needs an invite code from a household member or admin; there is no open sign-up.
+    // Registration needs an invite code, except for the very first user of a fresh server.
     suspend fun register(username: String, password: String, inviteCode: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val response = apiFactory.authApi().register(RegisterRequest(username, password, inviteCode.trim().ifEmpty { null }))
                 val tokens = response.body()
-                check(response.isSuccessful && tokens != null) {
+                if (!response.isSuccessful || tokens == null) throw AuthException(
                     when (response.code()) {
-                        409 -> "Username is already taken"
-                        400 -> "Invalid input or invite code"
-                        else -> "Registration failed: HTTP ${response.code()}"
+                        409 -> AuthException.Reason.USERNAME_TAKEN
+                        429 -> AuthException.Reason.TOO_MANY_ATTEMPTS
+                        400 -> registrationProblem(response.errorBody()?.string().orEmpty())
+                        else -> AuthException.Reason.SERVER
                     }
-                }
+                )
                 sessionStore.saveTokens(tokens.accessToken, tokens.refreshToken)
                 refreshProfile()
             }
         }
+
+    // The server answers 400 with field errors (validation) or a title (business rule).
+    private fun registrationProblem(body: String): AuthException.Reason = when {
+        "\"Username\"" in body || "Username must" in body -> AuthException.Reason.USERNAME_INVALID
+        "\"Password\"" in body || "Password must" in body -> AuthException.Reason.PASSWORD_INVALID
+        else -> AuthException.Reason.INVITE_INVALID
+    }
 
     // Caches who we are (id, admin flag) for offline use.
     suspend fun refreshProfile() = withContext(Dispatchers.IO) {
@@ -95,4 +107,8 @@ class AuthRepository(
         }
         sessionStore.clearTokens()
     }
+}
+
+class AuthException(val reason: Reason) : Exception(reason.name) {
+    enum class Reason { WRONG_CREDENTIALS, USERNAME_INVALID, PASSWORD_INVALID, USERNAME_TAKEN, INVITE_INVALID, TOO_MANY_ATTEMPTS, SERVER }
 }

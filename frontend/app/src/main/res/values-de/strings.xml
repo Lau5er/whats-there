@@ -224,4 +224,10 @@
     </plurals>
     <string name="setup_title">Admin-Konto anlegen</string>
     <string name="setup_subtitle">Dieser Server ist neu. Das erste Konto wird sein Administrator.</string>
+    <string name="username_rules">3–32 Zeichen: Buchstaben, Ziffern, _ . - (keine Leerzeichen)</string>
+    <string name="err_wrong_credentials">Benutzername oder Passwort falsch.</string>
+    <string name="err_username_taken">Dieser Benutzername ist schon vergeben.</string>
+    <string name="err_invite_invalid">Der Einladungscode ist ungültig, schon benutzt oder abgelaufen.</string>
+    <string name="err_too_many_attempts">Zu viele Versuche. Bitte warte eine Minute.</string>
+    <string name="err_server_unreachable">Der Server hat nicht wie erwartet geantwortet. Prüfe die Adresse und versuch es erneut.</string>
 </resources>

@@ -56,4 +56,12 @@ public sealed class AuthControllerTest : IAsyncLifetime
         Assert.IsType<BadRequestObjectResult>(second.Result);
         Assert.Equal(1, await _db.Users.CountAsync(Ct));
     }
+
+    [Theory]
+    [InlineData("Jürgen", true)]
+    [InlineData("zoë.k", true)]
+    [InlineData("Linus C", false)]
+    [InlineData("ab", false)]
+    public void UsernamesAllowLettersOfAnyLanguageButNoSpaces(string username, bool valid) =>
+        Assert.Equal(valid, Users.Validate(username, "password123") is null);
 }

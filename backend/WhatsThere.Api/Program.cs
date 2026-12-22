@@ -92,6 +92,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    EnsureDataFolderWritable(db.Database.GetConnectionString()!);
     db.Database.Migrate();
 }
 
@@ -140,3 +141,24 @@ app.MapControllers();
 
 app.Run();
 return 0;
+
+// A bind-mounted data folder owned by another user would otherwise fail with "unable to open database file".
+static void EnsureDataFolderWritable(string connectionString)
+{
+    var dataSource = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(connectionString).DataSource;
+    var folder = Path.GetDirectoryName(Path.GetFullPath(dataSource))!;
+    try
+    {
+        Directory.CreateDirectory(folder);
+        var probe = Path.Combine(folder, $".write-test-{Guid.NewGuid():N}");
+        File.WriteAllText(probe, "");
+        File.Delete(probe);
+    }
+    catch (UnauthorizedAccessException)
+    {
+        throw new InvalidOperationException(
+            $"The data folder '{folder}' is not writable. Give the container's user write access " +
+            "(in Docker: set PUID/PGID in .env to the owner of the folder, or chown the folder).");
+    }
+}
+
