@@ -147,6 +147,6 @@ Locally, set `WHATSTHERE_KEYSTORE`, `WHATSTHERE_KEYSTORE_PASSWORD`, `WHATSTHERE_
 
 ## Background
 
-The original course specification and project report are in `frontend/project-specification.md`
-and `frontend/project-report/`. [`docs/ROADMAP.md`](docs/ROADMAP.md) records the decisions made
+The original course specification, wireframes and both course reports are in
+[`docs/uni/`](docs/uni/). [`docs/ROADMAP.md`](docs/ROADMAP.md) records the decisions made
 while turning the course project into a self-hosted app.
