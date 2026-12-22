@@ -1,9 +1,9 @@
 # What's There with the prebuilt image (e.g. on a NAS). Works behind any HTTPS front:
 # a reverse proxy with port forwarding, a Cloudflare Tunnel, or both. See README.md next to this file.
-# Load the image first (docker load -i whatsthere-api-<version>-amd64.tar), then: docker compose up -d
+# docker compose up -d pulls the image from GitHub (IMAGE in .env); an imported .tar works as well.
 services:
   api:
-    image: whatsthere-api:1.0.1
+    image: ${IMAGE:-ghcr.io/lau5er/whats-there:latest}
     container_name: whatsthere-api
     restart: unless-stopped
     env_file: .env

@@ -36,7 +36,9 @@ Two people changing the same pantry offline end up with the right count. Details
 ## Self-hosting
 
 You need a machine with Docker and a domain with HTTPS in front of it (release builds of the app
-only talk HTTPS).
+only talk HTTPS). Every release publishes a server image for amd64 and arm64 as
+`ghcr.io/lau5er/whats-there` (tags `latest`, `1.2` and `1.2.0`); [`deploy/nas/`](deploy/nas/) uses
+it without needing the source. To build from source instead:
 
 ```bash
 git clone <this repository> whats-there && cd whats-there
@@ -127,7 +129,7 @@ cd backend && dotnet test                          # server, incl. sync and perm
 cd frontend && ./gradlew testDebugUnitTest         # app logic (op rules, smart ordering, ...)
 ```
 
-## Releasing the Android app
+## Releasing
 
 Release builds are minified with R8 and only talk to servers over HTTPS.
 
@@ -141,9 +143,12 @@ Release builds are minified with R8 and only talk to servers over HTTPS.
 
 2. Add these repository secrets on GitHub: `KEYSTORE_BASE64` (`base64 -w0 release.jks`),
    `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
-3. Push a tag such as `v1.0.0`. The `Release` workflow builds signed APKs and attaches them to a
-   GitHub release: one per CPU type (most phones need `arm64-v8a`, about 29 MB) and a universal
-   one that runs everywhere (about 73 MB).
+3. Push a tag such as `v1.0.0` (`git tag v1.0.0 && git push origin v1.0.0`). The `Release` workflow
+   - builds signed APKs and attaches them to a GitHub release: one per CPU type (most phones need
+     `arm64-v8a`, about 29 MB) and a universal one that runs everywhere (about 73 MB), and
+   - publishes the server image to `ghcr.io/<owner>/<repo>` as `1.0.0`, `1.0` and `latest`.
+4. After the first release, make the image public once: GitHub → your profile → *Packages* →
+   the package → *Package settings* → *Change visibility* → Public. New packages start private.
 
 Locally, set `WHATSTHERE_KEYSTORE`, `WHATSTHERE_KEYSTORE_PASSWORD`, `WHATSTHERE_KEY_ALIAS` and
 `WHATSTHERE_KEY_PASSWORD`, then run `./gradlew assembleRelease` in `frontend/`.

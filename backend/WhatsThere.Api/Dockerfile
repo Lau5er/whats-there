@@ -1,4 +1,6 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# Build on the runner's own architecture (fast, no emulation); the output is portable .NET plus
+# SQLite native libraries for all platforms, so it runs on amd64 and arm64 alike.
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY WhatsThere.Api.csproj ./
 RUN dotnet restore
