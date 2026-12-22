@@ -17,8 +17,9 @@ android {
         applicationId = "de.lau5er.whatsthere"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        // Set by the release workflow from the git tag (v1.2.0 -> 1.2.0) and its run number.
+        versionCode = providers.gradleProperty("appVersionCode").orNull?.toInt() ?: 1
+        versionName = providers.gradleProperty("appVersionName").orNull ?: "0.0.0-dev"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
