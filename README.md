@@ -143,7 +143,8 @@ Release builds are minified with R8 and only talk to servers over HTTPS.
 
 2. Add these repository secrets on GitHub: `KEYSTORE_BASE64` (`base64 -w0 release.jks`),
    `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
-3. Push a tag such as `v1.0.0` (`git tag v1.0.0 && git push origin v1.0.0`). The `Release` workflow
+3. Push a tag such as `v1.0.0` (`git tag v1.0.0 && git push origin v1.0.0`). The tag is the version
+   of everything: the app shows it, the image and the GitHub release are named after it. The `Release` workflow
    - builds signed APKs and attaches them to a GitHub release: one per CPU type (most phones need
      `arm64-v8a`, about 29 MB) and a universal one that runs everywhere (about 73 MB), and
    - publishes the server image to `ghcr.io/<owner>/<repo>` as `1.0.0`, `1.0` and `latest`.
