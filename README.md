@@ -47,6 +47,7 @@ docker compose up -d --build
 The API now listens on `127.0.0.1:8080`. Put a reverse proxy with HTTPS in front of it; examples
 for [Caddy](deploy/Caddyfile), [nginx](deploy/nginx.conf) and
 [Traefik](deploy/traefik.compose.yaml) are in `deploy/`.
+On a NAS without open ports, [`deploy/nas/`](deploy/nas/) runs it behind a Cloudflare Tunnel.
 
 **First account:** open the app, enter your server address and create an account. The very first
 account on a fresh server needs no invite code and becomes the admin. Until that account exists,

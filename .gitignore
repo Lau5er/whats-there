@@ -31,3 +31,6 @@ tile-cache/
 
 # Self-hosting secrets
 .env
+
+# Built deployment bundles
+dist/
