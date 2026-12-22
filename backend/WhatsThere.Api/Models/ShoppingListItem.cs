@@ -21,6 +21,7 @@ public class ShoppingListItem : ISyncEntity
     public int Quantity { get; set; }
     public bool IsBought { get; set; }
     public Guid? StoreId { get; set; } // null = available in every store
+    public Guid? RestockForPantryItemId { get; set; } // set on items the server added because stock ran low
     public DateTime CreatedAt { get; set; } // fixes the list order; edits do not move an item
     public DateTime UpdatedAt { get; set; }
     public bool IsDeleted { get; set; }

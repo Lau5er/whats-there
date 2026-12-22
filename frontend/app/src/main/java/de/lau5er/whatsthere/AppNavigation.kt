@@ -195,8 +195,9 @@ fun AppNavigation(
                     pantryViewModel.updateQuantity(item.id, newQuantity)
                 },
                 onScanBarcode = { item -> navController.navigate("scan/link/pantry/${item.id}") },
-                onItemEdit = { item, name, quantity, storeId ->
-                    pantryViewModel.updateItem(item.id, name, quantity, storeId)
+                onConsumeClick = { navController.navigate("scan/consume") },
+                onItemEdit = { item, name, quantity, target, storeId ->
+                    pantryViewModel.updateItem(item.id, name, quantity, storeId, target)
                 },
                 onItemDelete = { item -> pantryViewModel.deleteItem(item.id) },
                 onAddToShoppingList = pantryViewModel::addToShoppingList
@@ -226,6 +227,13 @@ fun AppNavigation(
                 operationMessages = storeViewModel.messages
             )
         }
+        composable("scan/consume") {
+            ScanScreen(
+                productRepository = productRepository,
+                onBack = { navController.popBackStack() },
+                onBarcodeConsumed = { barcode -> pantryViewModel.consume(barcode) }
+            )
+        }
         composable("scan/link/{target}/{itemId}") { entry ->
             val itemId = entry.arguments?.getString("itemId").orEmpty()
             val target = entry.arguments?.getString("target")
@@ -245,7 +253,7 @@ fun AppNavigation(
                 productRepository = productRepository,
                 stores = stores,
                 target = "shopping",
-                onItemConfirmed = { name, quantity, barcode, _, _, storeId ->
+                onItemConfirmed = { name, quantity, barcode, _, storeId, _ ->
                     shoppingListViewModel.addItem(name, quantity, barcode, storeId)
                     navController.popBackStack()
                 },
@@ -257,8 +265,8 @@ fun AppNavigation(
                 productRepository = productRepository,
                 stores = stores,
                 target = "pantry",
-                onItemConfirmed = { name, quantity, barcode, _, imageUrl, storeId ->
-                    pantryViewModel.addItem(name, quantity, barcode, imageUrl, storeId)
+                onItemConfirmed = { name, quantity, barcode, imageUrl, storeId, target ->
+                    pantryViewModel.addItem(name, quantity, barcode, imageUrl, storeId, target)
                     navController.popBackStack()
                 },
                 onBack = { navController.popBackStack() }

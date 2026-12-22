@@ -37,10 +37,12 @@ fun ScanScreen(
     productRepository: ProductRepository,
     stores: List<StoreWithLocations> = emptyList(),
     target: String = "shopping",
-    onItemConfirmed: (name: String, quantity: Int, barcode: String?, brand: String?, imageUrl: String?, storeId: String?) -> Unit = { _, _, _, _, _, _ -> },
+    onItemConfirmed: (name: String, quantity: Int, barcode: String?, imageUrl: String?, storeId: String?, targetQuantity: Int?) -> Unit = { _, _, _, _, _, _ -> },
     onBack: () -> Unit,
     // Set when linking an existing item: the first scanned code is handed back instead of adding an item.
-    onBarcodeLinked: ((barcode: String, product: ProductInfo?) -> Unit)? = null
+    onBarcodeLinked: ((barcode: String, product: ProductInfo?) -> Unit)? = null,
+    // Consume mode: called for every scanned code; the result is shown and scanning continues.
+    onBarcodeConsumed: (suspend (barcode: String) -> String)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -64,12 +66,20 @@ fun ScanScreen(
     var productLookupMessage by remember { mutableStateOf<String?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     var manualEntry by remember { mutableStateOf(false) }
+    var consumeMessage by remember { mutableStateOf<String?>(null) }
     var cameraErrorMessage by remember { mutableStateOf<String?>(null) }
     var cameraRetryKey by remember { mutableIntStateOf(0) }
 
-    val analyzer = remember {
+    lateinit var analyzer: BarcodeAnalyzer
+    analyzer = remember {
         BarcodeAnalyzer { barcode ->
             scope.launch {
+                if (onBarcodeConsumed != null) {
+                    consumeMessage = onBarcodeConsumed(barcode)
+                    kotlinx.coroutines.delay(1500)
+                    analyzer.reset()
+                    return@launch
+                }
                 val lookup = productRepository.lookupByBarcode(barcode)
                 if (onBarcodeLinked != null) {
                     onBarcodeLinked(barcode, lookup.getOrNull())
@@ -137,7 +147,7 @@ fun ScanScreen(
                         onError = { cameraErrorMessage = it },
                         modifier = Modifier.fillMaxSize()
                     )
-                    if (onBarcodeLinked == null) {
+                    if (onBarcodeLinked == null && onBarcodeConsumed == null) {
                         Button(
                             onClick = { manualEntry = true },
                             modifier = Modifier.align(Alignment.TopCenter).padding(16.dp),
@@ -153,7 +163,7 @@ fun ScanScreen(
                         color = SurfaceWhite
                     ) {
                         Text(
-                            text = stringResource(R.string.point_camera),
+                            text = consumeMessage ?: stringResource(R.string.point_camera),
                             color = TextDark,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
@@ -219,9 +229,9 @@ fun ScanScreen(
             "pantry" -> AddPantryItemDialog(
                 barcode = null, suggestedName = null, lookupMessage = null, suggestedBrand = null,
                 suggestedImageUrl = null, stores = stores,
-                onConfirm = { name, quantity, storeId ->
+                onConfirm = { name, quantity, target, storeId ->
                     manualEntry = false
-                    onItemConfirmed(name, quantity, null, null, null, storeId)
+                    onItemConfirmed(name, quantity, null, null, storeId, target)
                 },
                 onDismiss = { manualEntry = false }
             )
@@ -229,7 +239,7 @@ fun ScanScreen(
                 barcode = null, suggestedName = null, lookupMessage = null, stores = stores,
                 onConfirm = { name, quantity, storeId ->
                     manualEntry = false
-                    onItemConfirmed(name, quantity, null, null, null, storeId)
+                    onItemConfirmed(name, quantity, null, null, storeId, null)
                 },
                 onDismiss = { manualEntry = false }
             )
@@ -247,14 +257,14 @@ fun ScanScreen(
                     suggestedBrand = suggestedProduct?.brand,
                     suggestedImageUrl = suggestedProduct?.imageUrl,
                     stores = stores,
-                    onConfirm = { name, quantity, storeId ->
+                    onConfirm = { name, quantity, target, storeId ->
                         val product = suggestedProduct
                         showAddDialog = false
                         pendingBarcode = null
                         suggestedProduct = null
                         productLookupMessage = null
                         analyzer.reset()
-                        onItemConfirmed(name, quantity, barcode, product?.brand, product?.imageUrl, storeId)
+                        onItemConfirmed(name, quantity, barcode, product?.imageUrl, storeId, target)
                     },
                     onDismiss = {
                         showAddDialog = false
@@ -275,7 +285,7 @@ fun ScanScreen(
                         suggestedProduct = null
                         productLookupMessage = null
                         analyzer.reset()
-                        onItemConfirmed(name, quantity, barcode, null, null, storeId)
+                        onItemConfirmed(name, quantity, barcode, null, storeId, null)
                     },
                     onDismiss = {
                         showAddDialog = false

@@ -14,6 +14,7 @@ import de.lau5er.whatsthere.network.model.HouseholdNameRequest
 import de.lau5er.whatsthere.network.model.InviteResponse
 import de.lau5er.whatsthere.network.model.JoinHouseholdRequest
 import de.lau5er.whatsthere.network.model.ResetPasswordRequest
+import de.lau5er.whatsthere.network.model.RestockListRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -26,6 +27,8 @@ class HouseholdRepository(private val api: ApiFactory, private val session: Sess
     suspend fun join(code: String): Result<HouseholdDto> = call { api.householdsApi().joinHousehold(JoinHouseholdRequest(code.trim())) }
     suspend fun rename(id: String, name: String): Result<HouseholdDto> =
         call { api.householdsApi().renameHousehold(id.uuid(), HouseholdNameRequest(name.trim())) }
+    suspend fun setRestockList(householdId: String, listId: String?): Result<HouseholdDto> =
+        call { api.householdsApi().setRestockList(householdId.uuid(), RestockListRequest(listId?.uuid())) }
     suspend fun invite(id: String): Result<InviteResponse> = call { api.householdsApi().createInvite(id.uuid(), CreateInviteRequest()) }
     suspend fun leave(id: String): Result<Unit> =
         call { api.householdsApi().removeMember(id.uuid(), (session.userId ?: error("Not logged in")).uuid()) }

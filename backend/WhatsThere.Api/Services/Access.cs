@@ -41,6 +41,7 @@ public static class Access
             {
                 Id = h.Id,
                 Name = h.Name,
+                RestockListId = h.RestockListId,
                 Members = h.Members
                     .OrderBy(m => m.User.Username)
                     .Select(m => new HouseholdMemberDto { UserId = m.UserId, Username = m.User.Username })

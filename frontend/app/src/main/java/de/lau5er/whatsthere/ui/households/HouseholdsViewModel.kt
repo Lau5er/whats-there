@@ -59,6 +59,7 @@ class HouseholdsViewModel(application: Application) : AndroidViewModel(applicati
     fun join(code: String) = online { app.households.join(code).getOrThrow() }
     fun rename(id: String, name: String) = online { app.households.rename(id, name).getOrThrow() }
     fun leave(id: String) = online { app.households.leave(id).getOrThrow() }
+    fun setRestockList(householdId: String, listId: String?) = online { app.households.setRestockList(householdId, listId).getOrThrow() }
     fun createInvite(id: String) = online(syncAfter = false) { invite.value = app.households.invite(id).getOrThrow() }
     fun changePassword(current: String, new: String) = online(syncAfter = false) {
         app.households.changePassword(current, new).getOrThrow()

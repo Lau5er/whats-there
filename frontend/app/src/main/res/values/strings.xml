@@ -250,4 +250,14 @@
     <string name="passwords_differ">The passwords don\'t match</string>
     <string name="show_password">Show password</string>
     <string name="hide_password">Hide password</string>
+    <string name="target_quantity">Always keep (optional)</string>
+    <string name="target_quantity_hint">Below this, the rest goes on the shopping list automatically</string>
+    <string name="restock_list">Restock list</string>
+    <string name="restock_list_current">Restock list: %1$s</string>
+    <string name="restock_list_none">none yet (share a list with this household)</string>
+    <string name="restock_list_default">Default (first shared list)</string>
+    <string name="consume_by_scan">Use up by scanning</string>
+    <string name="consumed">%1$s: %2$d left</string>
+    <string name="consume_empty">%1$s is already used up</string>
+    <string name="consume_not_found">Not in the pantry</string>
 </resources>

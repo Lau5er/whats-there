@@ -5,6 +5,7 @@ data class PantryItem(
     val barcode: String? = null,
     val name: String,
     val quantity: Int,
+    val targetQuantity: Int? = null,
     val brand: String? = null,
     val imageUrl: String? = null,
     val storeId: String? = null

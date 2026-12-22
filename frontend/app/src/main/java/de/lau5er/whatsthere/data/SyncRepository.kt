@@ -102,7 +102,7 @@ class SyncRepository(
         db.householdDao().run {
             deleteAllMembers()
             deleteAll()
-            upsert(r.households.map { HouseholdEntity(it.id.toString(), it.name) })
+            upsert(r.households.map { HouseholdEntity(it.id.toString(), it.name, it.restockListId?.toString()) })
             upsertMembers(r.households.flatMap { h ->
                 h.members.map { HouseholdMemberEntity(h.id.toString(), it.userId.toString(), it.username) }
             })
@@ -140,7 +140,8 @@ class SyncRepository(
                 ShoppingListItemEntity(
                     id = id, listId = it.listId.toString(), name = it.name, quantity = it.quantity,
                     isBought = it.isBought, barcode = it.barcode, storeId = it.storeId?.toString(),
-                    imageUrl = it.imageUrl, createdAt = it.createdAt.toInstant().toEpochMilli(),
+                    imageUrl = it.imageUrl, restockForPantryItemId = it.restockForPantryItemId?.toString(),
+                    createdAt = it.createdAt.toInstant().toEpochMilli(),
                     updatedAt = it.updatedAt.toInstant().toEpochMilli()
                 )
             )
@@ -154,6 +155,7 @@ class SyncRepository(
             else pantryDao.upsert(
                 PantryItemEntity(
                     id = id, householdId = it.householdId.toString(), customName = it.name, quantity = it.quantity,
+                    targetQuantity = it.targetQuantity,
                     barcode = it.barcode,
                     imageUrl = it.imageUrl, storeId = it.storeId?.toString(),
                     updatedAt = it.updatedAt.toInstant().toEpochMilli()

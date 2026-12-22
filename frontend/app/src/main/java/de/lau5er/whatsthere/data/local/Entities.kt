@@ -9,7 +9,8 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "households")
 data class HouseholdEntity(
     @PrimaryKey val id: String,
-    val name: String
+    val name: String,
+    val restockListId: String? = null
 )
 
 @Entity(tableName = "household_members", primaryKeys = ["householdId", "userId"])
@@ -38,6 +39,7 @@ data class ShoppingListItemEntity(
     val barcode: String? = null,
     val storeId: String? = null, // null = available in every store
     val imageUrl: String? = null, // from the server's product cache, read-only
+    val restockForPantryItemId: String? = null, // added by the server because that pantry item ran low
     val isDeleted: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(), // list order; edits don't move an item
     val updatedAt: Long = System.currentTimeMillis()
@@ -49,6 +51,7 @@ data class PantryItemEntity(
     val householdId: String,
     val customName: String,
     val quantity: Int,
+    val targetQuantity: Int? = null,
     val barcode: String? = null,
     val imageUrl: String? = null,
     val storeId: String? = null,

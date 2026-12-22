@@ -78,6 +78,9 @@ namespace WhatsThere.Api.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("RestockListId")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.ToTable("Households");
@@ -172,6 +175,9 @@ namespace WhatsThere.Api.Migrations
 
                     b.Property<Guid?>("StoreId")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("TargetQuantity")
+                        .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT");
@@ -302,6 +308,9 @@ namespace WhatsThere.Api.Migrations
 
                     b.Property<int>("Quantity")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("RestockForPantryItemId")
+                        .HasColumnType("TEXT");
 
                     b.Property<long>("Seq")
                         .HasColumnType("INTEGER");

@@ -47,13 +47,14 @@ fun AddPantryItemDialog(
     suggestedBrand: String? = null,
     suggestedImageUrl: String? = null,
     stores: List<StoreWithLocations> = emptyList(),
-    onConfirm: (name: String, quantity: Int, storeId: String?) -> Unit,
+    onConfirm: (name: String, quantity: Int, targetQuantity: Int?, storeId: String?) -> Unit,
     onDismiss: () -> Unit
 ) {
     var nameValue by remember(barcode) {
         mutableStateOf(TextFieldValue(suggestedName?.takeIf { it.isNotBlank() }.orEmpty()))
     }
     var quantityValue by remember(barcode) { mutableStateOf(TextFieldValue("0")) }
+    var targetText by remember(barcode) { mutableStateOf("") }
     var selectedStoreId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(barcode, suggestedName) {
         suggestedName?.takeIf { it.isNotBlank() }?.let { nameValue = nameValue.copy(text = it) }
@@ -141,13 +142,14 @@ fun AddPantryItemDialog(
                             }
                         }
                 )
+                TargetQuantityField(targetText) { targetText = it }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
                     quantity?.let {
-                        onConfirm(nameValue.text.trim(), it, selectedStoreId)
+                        onConfirm(nameValue.text.trim(), it, targetText.toIntOrNull()?.takeIf { t -> t > 0 }, selectedStoreId)
                     }
                 },
                 enabled = isValid,
@@ -171,12 +173,13 @@ fun AddPantryItemDialog(
 fun EditPantryItemDialog(
     item: PantryItem,
     stores: List<StoreWithLocations>,
-    onConfirm: (String, Int, String?) -> Unit,
+    onConfirm: (String, Int, Int?, String?) -> Unit,
     onDismiss: () -> Unit,
     onScanBarcode: () -> Unit = {}
 ) {
     var nameValue by remember(item.id) { mutableStateOf(TextFieldValue(item.name)) }
     var quantityValue by remember(item.id) { mutableStateOf(TextFieldValue(item.quantity.toString())) }
+    var targetText by remember(item.id) { mutableStateOf(item.targetQuantity?.toString().orEmpty()) }
     var selectedStoreId by remember(item.id) { mutableStateOf(item.storeId) }
     val quantity = quantityValue.text.toIntOrNull()?.takeIf { it >= 0 }
 
@@ -221,6 +224,7 @@ fun EditPantryItemDialog(
                             }
                         }
                 )
+                TargetQuantityField(targetText) { targetText = it }
                 TextButton(onClick = onScanBarcode) {
                     Text(stringResource(if (item.barcode == null) R.string.scan_to_link else R.string.scan_to_replace))
                 }
@@ -230,7 +234,7 @@ fun EditPantryItemDialog(
             Button(
                 onClick = {
                     quantity?.let {
-                        onConfirm(nameValue.text.trim(), it, selectedStoreId)
+                        onConfirm(nameValue.text.trim(), it, targetText.toIntOrNull()?.takeIf { t -> t > 0 }, selectedStoreId)
                     }
                 },
                 enabled = nameValue.text.isNotBlank() && quantity != null,
@@ -243,5 +247,19 @@ fun EditPantryItemDialog(
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+    )
+}
+
+// Optional target quantity: below it, the server puts the shortfall on the shopping list.
+@Composable
+private fun TargetQuantityField(value: String, onValueChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { text -> onValueChange(text.filter(Char::isDigit).take(4)) },
+        label = { Text(stringResource(R.string.target_quantity)) },
+        supportingText = { Text(stringResource(R.string.target_quantity_hint)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth()
     )
 }

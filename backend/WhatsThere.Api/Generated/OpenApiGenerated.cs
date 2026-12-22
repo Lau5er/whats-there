@@ -174,6 +174,13 @@ namespace WhatsThere.Generated
         public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<HouseholdDto>> RenameHousehold(System.Guid householdId, [Microsoft.AspNetCore.Mvc.FromBody] HouseholdNameRequest body);
 
         /// <summary>
+        /// Choose the list for automatic restock items (members only)
+        /// </summary>
+        /// <returns>Updated</returns>
+        [Microsoft.AspNetCore.Mvc.HttpPut, Microsoft.AspNetCore.Mvc.Route("api/v1/households/{householdId}/restock-list")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<HouseholdDto>> SetRestockList(System.Guid householdId, [Microsoft.AspNetCore.Mvc.FromBody] RestockListRequest body);
+
+        /// <summary>
         /// Create an invite code (members and admins)
         /// </summary>
         /// <returns>Invite created</returns>
@@ -414,6 +421,12 @@ namespace WhatsThere.Generated
         [System.ComponentModel.DataAnnotations.Required]
         public System.Collections.Generic.List<HouseholdMemberDto> Members { get; set; } = new System.Collections.Generic.List<HouseholdMemberDto>();
 
+        /// <summary>
+        /// List that receives automatic restock items; null = the household's first shared list.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("restockListId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Guid? RestockListId { get; set; }
+
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 
         [Newtonsoft.Json.JsonExtensionData]
@@ -487,6 +500,27 @@ namespace WhatsThere.Generated
         [System.ComponentModel.DataAnnotations.Required]
         [System.ComponentModel.DataAnnotations.StringLength(100, MinimumLength = 1)]
         public string Name { get; set; }
+
+        private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
+
+        [Newtonsoft.Json.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class RestockListRequest
+    {
+
+        /// <summary>
+        /// A list shared with this household, or null for the default (first shared list).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("listId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Guid? ListId { get; set; }
 
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 
@@ -847,6 +881,12 @@ namespace WhatsThere.Generated
         [Newtonsoft.Json.JsonProperty("imageUrl", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string ImageUrl { get; set; }
 
+        /// <summary>
+        /// Set when the server added this item because the pantry item ran below its target.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("restockForPantryItemId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Guid? RestockForPantryItemId { get; set; }
+
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 
         [Newtonsoft.Json.JsonExtensionData]
@@ -883,6 +923,13 @@ namespace WhatsThere.Generated
 
         [Newtonsoft.Json.JsonProperty("quantity", Required = Newtonsoft.Json.Required.Always)]
         public int Quantity { get; set; }
+
+        /// <summary>
+        /// Keep at least this many; below it the server adds the rest to the restock list.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("targetQuantity", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
+        public int? TargetQuantity { get; set; }
 
         [Newtonsoft.Json.JsonProperty("storeId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public System.Guid? StoreId { get; set; }
@@ -1148,6 +1195,10 @@ namespace WhatsThere.Generated
 
         [Newtonsoft.Json.JsonProperty("quantityDelta", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public int? QuantityDelta { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("targetQuantity", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
+        public int? TargetQuantity { get; set; }
 
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 
