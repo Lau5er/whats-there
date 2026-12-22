@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using WhatsThere.Api.Data;
 using WhatsThere.Api.Models;
+using WhatsThere.Api.Services.Products;
 using WhatsThere.Generated;
 
 namespace WhatsThere.Api.Services.Sync;
@@ -228,7 +229,7 @@ public sealed class SyncService(AppDbContext db)
                 return true;
             if (!Has(op.Fields, "listId") || !Has(op.Fields, "name"))
                 return false;
-            item = new ShoppingListItem { Id = op.Id, CreatedAt = DateTime.UtcNow };
+            item = new ShoppingListItem { Id = op.Id, CreatedAt = DateTime.UtcNow, CreatedByUserId = ctx.UserId };
             db.ShoppingListItems.Add(item);
         }
         else
@@ -259,6 +260,10 @@ public sealed class SyncService(AppDbContext db)
             }
             if (Has(op.Fields, "barcode"))
                 item.Barcode = CleanOptional(op.Barcode, 64);
+            if (Has(op.Fields, "note"))
+                item.Note = CleanOptional(op.Note, 200);
+            if (Has(op.Fields, "category"))
+                item.Category = op.Category is { } c && ProductCategories.All.Contains(c) ? c : null;
             if (Has(op.Fields, "isBought"))
                 item.IsBought = op.IsBought ?? false;
             if (Has(op.Fields, "storeId"))
@@ -389,6 +394,9 @@ public sealed class SyncService(AppDbContext db)
             StoreId = pantry.StoreId,
             Quantity = shortfall,
             RestockForPantryItemId = pantry.Id,
+            Category = string.IsNullOrEmpty(pantry.Barcode)
+                ? null
+                : (await db.Products.AsNoTracking().FirstOrDefaultAsync(pr => pr.Barcode == pantry.Barcode, ct))?.Category,
             CreatedAt = DateTime.UtcNow
         };
         db.ShoppingListItems.Add(item);
@@ -502,7 +510,8 @@ public sealed class SyncService(AppDbContext db)
                 Id = i.Id, ListId = i.ListId, Name = i.Name, Barcode = i.Barcode, Quantity = i.Quantity,
                 IsBought = i.IsBought, StoreId = i.StoreId, IsDeleted = i.IsDeleted, UpdatedAt = Utc(i.UpdatedAt),
                 CreatedAt = Utc(i.CreatedAt), ImageUrl = i.Barcode is { } b ? productImages.GetValueOrDefault(b) : null,
-                RestockForPantryItemId = i.RestockForPantryItemId
+                RestockForPantryItemId = i.RestockForPantryItemId, Note = i.Note, Category = i.Category,
+                CreatedByUserId = i.CreatedByUserId
             }).ToList(),
             PantryItems = pantry.Select(p => new PantryItemDto
             {

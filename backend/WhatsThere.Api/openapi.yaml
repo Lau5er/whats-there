@@ -420,6 +420,18 @@ components:
           format: uuid
           nullable: true
           description: Set when the server added this item because the pantry item ran below its target.
+        note:
+          type: string
+          nullable: true
+          maxLength: 200
+        category:
+          type: string
+          nullable: true
+        createdByUserId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Who added it; null for automatic restock items.
 
     PantryItemDto:
       type: object
@@ -607,6 +619,13 @@ components:
         quantityDelta:
           type: integer
           nullable: true
+        note:
+          type: string
+          nullable: true
+          maxLength: 200
+        category:
+          type: string
+          nullable: true
 
     PantryItemOp:
       type: object
@@ -758,6 +777,49 @@ components:
           format: uri
           nullable: true
           example: "https://images.openfoodfacts.org/..."
+        quantity:
+          type: string
+          nullable: true
+          description: Package size, e.g. "400 g".
+        nutriScore:
+          type: string
+          nullable: true
+          description: Nutri-Score grade a-e.
+        novaGroup:
+          type: integer
+          nullable: true
+          description: NOVA processing group 1-4.
+        environmentalScore:
+          type: string
+          nullable: true
+          description: Environmental score grade a-f.
+        ingredients:
+          type: string
+          nullable: true
+        allergens:
+          type: array
+          items:
+            type: string
+        category:
+          type: string
+          nullable: true
+          description: Store aisle (produce, dairy, meat_fish, bakery, frozen, drinks, snacks, staples, household, other).
+        nutrition:
+          $ref: '#/components/schemas/NutritionDto'
+
+    NutritionDto:
+      type: object
+      nullable: true
+      description: Per 100 g. Data from Open Food Facts (ODbL).
+      properties:
+        energyKcal: { type: number, format: double, nullable: true }
+        fat: { type: number, format: double, nullable: true }
+        saturatedFat: { type: number, format: double, nullable: true }
+        carbohydrates: { type: number, format: double, nullable: true }
+        sugars: { type: number, format: double, nullable: true }
+        fiber: { type: number, format: double, nullable: true }
+        proteins: { type: number, format: double, nullable: true }
+        salt: { type: number, format: double, nullable: true }
 
     AddressSuggestion:
       type: object
