@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.pantry
 
+import androidx.compose.material.icons.filled.QrCodeScanner
 import de.lau5er.whatsthere.ui.theme.TurquoiseDark
 import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import androidx.compose.ui.res.pluralStringResource
@@ -147,7 +148,7 @@ fun PantryScreen(
     onShoppingClick: () -> Unit = {},
     onStoresClick: () -> Unit = {},
     onItemQuantityChange: (PantryItem, Int) -> Unit = { _, _ -> },
-    onItemEdit: (PantryItem, String, Int, String?) -> Unit = { _, _, _, _ -> },
+    onItemEdit: (PantryItem, String, Int, Int?, String?) -> Unit = { _, _, _, _, _ -> },
     onItemDelete: (PantryItem) -> Unit = {},
     onAddToShoppingList: (PantryItem, Int) -> Unit = { _, _ -> },
     isSyncing: Boolean = false,
@@ -159,7 +160,8 @@ fun PantryScreen(
     households: List<Pair<String, String>> = emptyList(),
     onSelectHousehold: (String) -> Unit = {},
     onHouseholdsClick: () -> Unit = {},
-    onScanBarcode: (PantryItem) -> Unit = {}
+    onScanBarcode: (PantryItem) -> Unit = {},
+    onConsumeClick: () -> Unit = {}
 ) {
     var pantryItems by remember(items) { mutableStateOf(items) }
     var householdMenuExpanded by remember { mutableStateOf(false) }
@@ -254,6 +256,14 @@ fun PantryScreen(
                                     }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    IconButton(onClick = onConsumeClick) {
+                                        Icon(
+                                            imageVector = Icons.Default.QrCodeScanner,
+                                            contentDescription = stringResource(R.string.consume_by_scan),
+                                            tint = OnTurquoise,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
                                     IconButton(onClick = { isSearching = true }) {
                                         Icon(
                                             imageVector = Icons.Default.Search,
@@ -397,8 +407,8 @@ fun PantryScreen(
             item = item,
             stores = stores,
             onDismiss = { editingItem = null },
-            onConfirm = { name, quantity, storeId ->
-                onItemEdit(item, name, quantity, storeId)
+            onConfirm = { name, quantity, target, storeId ->
+                onItemEdit(item, name, quantity, target, storeId)
                 editingItem = null
             },
             onScanBarcode = {
@@ -590,7 +600,8 @@ fun PantryItemCard(
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "${item.quantity}",
+                            // "3 / 4": stock and the target the server restocks to.
+                            text = item.targetQuantity?.let { "${item.quantity} / $it" } ?: "${item.quantity}",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
                             color = TextDark,

@@ -8,6 +8,7 @@ public class PantryItem : ISyncEntity
     public string? CustomName { get; set; }
     public string? ImageUrl { get; set; }
     public int Quantity { get; set; }
+    public int? TargetQuantity { get; set; } // keep at least this many; below it the server puts the rest on the list
     public Guid? StoreId { get; set; }
     public DateTime UpdatedAt { get; set; }
     public bool IsDeleted { get; set; }

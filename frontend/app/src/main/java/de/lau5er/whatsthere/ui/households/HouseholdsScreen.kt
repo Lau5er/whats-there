@@ -65,6 +65,7 @@ private sealed interface HouseholdDialog {
     data object ChangePassword : HouseholdDialog
     data class Rename(val id: String, val name: String) : HouseholdDialog
     data class Leave(val id: String, val name: String) : HouseholdDialog
+    data class RestockList(val householdId: String, val current: String?) : HouseholdDialog
     data class NewList(val householdId: String?) : HouseholdDialog
     data class RenameList(val list: ShoppingListEntity) : HouseholdDialog
     data class ShareList(val list: ShoppingListEntity) : HouseholdDialog
@@ -114,8 +115,18 @@ fun HouseholdsScreen(viewModel: HouseholdsViewModel, onBack: () -> Unit, onAdmin
                         stringResource(R.string.members, members.joinToString { it.username }),
                         color = TextMedium, style = MaterialTheme.typography.bodyMedium
                     )
+                    val householdLists = lists.filter { it.householdId == household.id }
+                    val restockName = householdLists.firstOrNull { it.id == household.restockListId }?.name
+                        ?: householdLists.minByOrNull { it.name }?.name
+                    Text(
+                        stringResource(R.string.restock_list_current, restockName ?: stringResource(R.string.restock_list_none)),
+                        color = TextMedium, style = MaterialTheme.typography.bodyMedium
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = { viewModel.createInvite(household.id) }) { Text(stringResource(R.string.invite)) }
+                        TextButton(onClick = { dialog = HouseholdDialog.RestockList(household.id, household.restockListId) }) {
+                            Text(stringResource(R.string.restock_list))
+                        }
                         TextButton(onClick = { dialog = HouseholdDialog.Rename(household.id, household.name) }) {
                             Text(stringResource(R.string.rename))
                         }
@@ -188,6 +199,13 @@ fun HouseholdsScreen(viewModel: HouseholdsViewModel, onBack: () -> Unit, onAdmin
         is HouseholdDialog.Rename -> TextInputDialog(stringResource(R.string.rename), stringResource(R.string.name), d.name, onDismiss = close) {
             viewModel.rename(d.id, it); close()
         }
+        is HouseholdDialog.RestockList -> ShareListDialog(
+            current = d.current,
+            households = lists.filter { it.householdId == d.householdId }.map { it.id to it.name },
+            title = stringResource(R.string.restock_list),
+            noneLabel = stringResource(R.string.restock_list_default),
+            onDismiss = close
+        ) { viewModel.setRestockList(d.householdId, it); close() }
         is HouseholdDialog.Leave -> ConfirmDialog(
             stringResource(R.string.leave_household_title, d.name), stringResource(R.string.leave_household_text),
             stringResource(R.string.leave), onDismiss = close
@@ -228,15 +246,17 @@ private fun ShareListDialog(
     current: String?,
     households: List<Pair<String, String>>,
     onDismiss: () -> Unit,
+    title: String = stringResource(R.string.sharing),
+    noneLabel: String = stringResource(R.string.private_list),
     onConfirm: (String?) -> Unit
 ) {
     var selected by remember { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.sharing)) },
+        title = { Text(title) },
         text = {
             Column {
-                (listOf<Pair<String?, String>>(null to stringResource(R.string.private_list)) + households).forEach { (id, name) ->
+                (listOf<Pair<String?, String>>(null to noneLabel) + households).forEach { (id, name) ->
                     Row(
                         Modifier.fillMaxWidth().selectable(selected = selected == id, role = Role.RadioButton) { selected = id },
                         verticalAlignment = Alignment.CenterVertically

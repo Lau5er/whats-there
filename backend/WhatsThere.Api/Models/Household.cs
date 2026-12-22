@@ -6,6 +6,7 @@ public class Household
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
+    public Guid? RestockListId { get; set; } // list for automatic restock items; null = first shared list
     public ICollection<HouseholdMember> Members { get; set; } = [];
 }
 

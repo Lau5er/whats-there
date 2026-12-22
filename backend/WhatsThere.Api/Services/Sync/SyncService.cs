@@ -294,10 +294,14 @@ public sealed class SyncService(AppDbContext db)
                 return true;
         }
 
+        var oldQuantity = item.Quantity;
+        var oldTarget = item.TargetQuantity;
         if (op.Delete)
             item.IsDeleted = true;
         else
         {
+            if (Has(op.Fields, "targetQuantity"))
+                item.TargetQuantity = op.TargetQuantity is >= 0 ? op.TargetQuantity : null;
             if (Has(op.Fields, "householdId"))
             {
                 if (op.HouseholdId is not { } h || !ctx.Households.Contains(h))
@@ -328,7 +332,67 @@ public sealed class SyncService(AppDbContext db)
         }
 
         ctx.Seq.Touch(item);
+        await RestockAsync(item, wasBelowTarget: oldTarget is { } t && oldQuantity < t, ctx, ct);
         return true;
+    }
+
+    // Keeps the automatic shopping item of a pantry item in line with its target quantity:
+    // created when stock falls below target, follows the shortfall while open, removed once stock is back.
+    // Deleting it by hand wins: it only comes back after stock was full and falls below target again.
+    private async Task RestockAsync(PantryItem pantry, bool wasBelowTarget, ApplyContext ctx, CancellationToken ct)
+    {
+        // Also look at items added earlier in this request, which are not in the database yet.
+        var linked = await db.ShoppingListItems.Where(i => i.RestockForPantryItemId == pantry.Id).ToListAsync(ct);
+        var open = linked.Concat(db.ShoppingListItems.Local.Where(i => i.RestockForPantryItemId == pantry.Id))
+            .FirstOrDefault(i => !i.IsDeleted && !i.IsBought);
+
+        if (pantry.IsDeleted || pantry.TargetQuantity is not { } target || pantry.Quantity >= target)
+        {
+            if (open is not null)
+            {
+                open.IsDeleted = true;
+                ctx.Seq.Touch(open);
+            }
+            return;
+        }
+
+        var shortfall = target - pantry.Quantity;
+        if (open is not null)
+        {
+            if (open.Quantity != shortfall)
+            {
+                open.Quantity = shortfall;
+                ctx.Seq.Touch(open);
+            }
+            return;
+        }
+        if (wasBelowTarget)
+            return;
+
+        var household = await db.Households.FindAsync([pantry.HouseholdId], ct);
+        // Lists created earlier in this request are only in the change tracker so far.
+        var shared = (await db.ShoppingLists.Where(l => l.HouseholdId == pantry.HouseholdId).ToListAsync(ct))
+            .Concat(db.ShoppingLists.Local.Where(l => l.HouseholdId == pantry.HouseholdId))
+            .Where(l => !l.IsDeleted)
+            .DistinctBy(l => l.Id)
+            .ToList();
+        var list = shared.FirstOrDefault(l => l.Id == household!.RestockListId) ?? shared.OrderBy(l => l.Name).FirstOrDefault();
+        if (list is null)
+            return;
+
+        var item = new ShoppingListItem
+        {
+            Id = Guid.NewGuid(),
+            ListId = list.Id,
+            Name = pantry.CustomName ?? pantry.Barcode,
+            Barcode = string.IsNullOrEmpty(pantry.Barcode) ? null : pantry.Barcode,
+            StoreId = pantry.StoreId,
+            Quantity = shortfall,
+            RestockForPantryItemId = pantry.Id,
+            CreatedAt = DateTime.UtcNow
+        };
+        db.ShoppingListItems.Add(item);
+        ctx.Seq.Touch(item);
     }
 
     // Undo a half-applied op: detach a new entity, reload an existing one.
@@ -437,14 +501,15 @@ public sealed class SyncService(AppDbContext db)
             {
                 Id = i.Id, ListId = i.ListId, Name = i.Name, Barcode = i.Barcode, Quantity = i.Quantity,
                 IsBought = i.IsBought, StoreId = i.StoreId, IsDeleted = i.IsDeleted, UpdatedAt = Utc(i.UpdatedAt),
-                CreatedAt = Utc(i.CreatedAt), ImageUrl = i.Barcode is { } b ? productImages.GetValueOrDefault(b) : null
+                CreatedAt = Utc(i.CreatedAt), ImageUrl = i.Barcode is { } b ? productImages.GetValueOrDefault(b) : null,
+                RestockForPantryItemId = i.RestockForPantryItemId
             }).ToList(),
             PantryItems = pantry.Select(p => new PantryItemDto
             {
                 Id = p.Id, HouseholdId = p.HouseholdId, Name = p.CustomName ?? p.Barcode,
                 Barcode = string.IsNullOrEmpty(p.Barcode) ? null : p.Barcode,
                 ImageUrl = p.ImageUrl ?? productImages.GetValueOrDefault(p.Barcode),
-                Quantity = p.Quantity, StoreId = p.StoreId,
+                Quantity = p.Quantity, TargetQuantity = p.TargetQuantity, StoreId = p.StoreId,
                 IsDeleted = p.IsDeleted, UpdatedAt = Utc(p.UpdatedAt)
             }).ToList(),
             CheckoffEvents = checkoffs.Select(e => new CheckoffEventDto

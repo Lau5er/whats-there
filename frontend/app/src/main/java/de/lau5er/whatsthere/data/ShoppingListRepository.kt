@@ -79,7 +79,9 @@ class ShoppingListRepository(private val db: AppDatabase, private val outbox: Ou
 
     private suspend fun pantryOpFor(item: ShoppingListItemEntity, householdId: String): PantryItemOp {
         val quantity = item.quantity.coerceAtLeast(1)
-        val match = db.pantryItemDao().findMatchingActive(householdId, item.name, item.barcode, item.storeId)
+        // A restock item goes back to the pantry item it was created for, whatever its name became.
+        val match = item.restockForPantryItemId?.let { db.pantryItemDao().getById(it) }?.takeIf { !it.isDeleted }
+            ?: db.pantryItemDao().findMatchingActive(householdId, item.name, item.barcode, item.storeId)
         return if (match != null) PantryItemOp(opId = newOpId(), id = match.id.uuid(), quantityDelta = quantity)
         else PantryItemOp(
             opId = newOpId(), id = UUID.randomUUID(),

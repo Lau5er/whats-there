@@ -334,4 +334,68 @@ public sealed class SyncServiceTest : IAsyncLifetime
         Assert.Null(await Invites.RedeemAsync(_db, code, _stranger, Ct));
         Assert.True(await _db.HouseholdMembers.AnyAsync(m => m.UserId == _stranger && m.HouseholdId == _family, Ct));
     }
+
+    private async Task<ShoppingListItem?> OpenRestockItem(Guid pantryId) =>
+        await _db.ShoppingListItems.AsNoTracking()
+            .SingleOrDefaultAsync(i => i.RestockForPantryItemId == pantryId && !i.IsDeleted && !i.IsBought, Ct);
+
+    private Task<SyncResponse> Consume(Guid user, Guid pantryId, int delta) =>
+        SyncAsync(user, new SyncRequest { PantryItemOps = [new() { OpId = Guid.NewGuid(), Id = pantryId, QuantityDelta = delta }] });
+
+    [Fact]
+    public async Task FallingBelowTargetPutsTheShortfallOnTheSharedList()
+    {
+        var listId = Guid.NewGuid();
+        var pantryId = Guid.NewGuid();
+        var create = NewPantry(pantryId, _family, "Milk", 5);
+        create.Fields.Add("targetQuantity");
+        create.TargetQuantity = 4;
+        await SyncAsync(_anna, new SyncRequest { ShoppingListOps = [NewList(listId, "Weekly", _family)], PantryItemOps = [create] });
+        Assert.Null(await OpenRestockItem(pantryId));
+
+        await Consume(_ben, pantryId, -2);   // 3 left: one short
+        var item = await OpenRestockItem(pantryId);
+        Assert.Equal(1, item!.Quantity);
+        Assert.Equal(listId, item.ListId);
+        Assert.Equal("Milk", item.Name);
+
+        await Consume(_ben, pantryId, -2);   // 1 left: follows the shortfall
+        Assert.Equal(3, (await OpenRestockItem(pantryId))!.Quantity);
+
+        await Consume(_anna, pantryId, 3);   // full again: open item goes away
+        Assert.Null(await OpenRestockItem(pantryId));
+    }
+
+    [Fact]
+    public async Task DeletingTheRestockItemByHandWinsUntilStockWasFullAgain()
+    {
+        var pantryId = Guid.NewGuid();
+        var create = NewPantry(pantryId, _family, "Eggs", 2);
+        create.Fields.Add("targetQuantity");
+        create.TargetQuantity = 2;
+        await SyncAsync(_anna, new SyncRequest { ShoppingListOps = [NewList(Guid.NewGuid(), "Weekly", _family)], PantryItemOps = [create] });
+
+        await Consume(_anna, pantryId, -1);
+        var item = await OpenRestockItem(pantryId);
+        await SyncAsync(_anna, new SyncRequest { ShoppingItemOps = [new() { OpId = Guid.NewGuid(), Id = item!.Id, Delete = true }] });
+
+        await Consume(_anna, pantryId, -1);  // still below target: stays gone
+        Assert.Null(await OpenRestockItem(pantryId));
+
+        await Consume(_anna, pantryId, 2);   // full again ...
+        await Consume(_anna, pantryId, -1);  // ... and below: comes back
+        Assert.Equal(1, (await OpenRestockItem(pantryId))!.Quantity);
+    }
+
+    [Fact]
+    public async Task NewItemWithTargetAndNoStockIsAddedRightAway()
+    {
+        var pantryId = Guid.NewGuid();
+        var create = NewPantry(pantryId, _family, "Rice", 0);
+        create.Fields.Add("targetQuantity");
+        create.TargetQuantity = 1;
+        await SyncAsync(_anna, new SyncRequest { ShoppingListOps = [NewList(Guid.NewGuid(), "Weekly", _family)], PantryItemOps = [create] });
+
+        Assert.Equal(1, (await OpenRestockItem(pantryId))!.Quantity);
+    }
 }

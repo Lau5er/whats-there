@@ -250,4 +250,14 @@
     <string name="passwords_differ">Die Passwörter stimmen nicht überein</string>
     <string name="show_password">Passwort anzeigen</string>
     <string name="hide_password">Passwort verbergen</string>
+    <string name="target_quantity">Immer vorrätig (optional)</string>
+    <string name="target_quantity_hint">Darunter kommt der Rest automatisch auf die Einkaufsliste</string>
+    <string name="restock_list">Nachkauf-Liste</string>
+    <string name="restock_list_current">Nachkauf-Liste: %1$s</string>
+    <string name="restock_list_none">noch keine (teile eine Liste mit diesem Haushalt)</string>
+    <string name="restock_list_default">Standard (erste geteilte Liste)</string>
+    <string name="consume_by_scan">Verbrauchen per Scan</string>
+    <string name="consumed">%1$s: noch %2$d</string>
+    <string name="consume_empty">%1$s ist schon aufgebraucht</string>
+    <string name="consume_not_found">Nicht im Vorrat</string>
 </resources>

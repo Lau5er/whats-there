@@ -29,6 +29,7 @@ class PantryRepository(
                     barcode = it.barcode,
                     name = it.customName,
                     quantity = it.quantity,
+                    targetQuantity = it.targetQuantity,
                     imageUrl = it.imageUrl,
                     storeId = it.storeId
                 )
@@ -37,7 +38,8 @@ class PantryRepository(
 
     // Adding something already in the pantry (same name/barcode and store) raises its quantity instead.
     suspend fun add(
-        householdId: String, name: String, quantity: Int, barcode: String?, imageUrl: String?, storeId: String?
+        householdId: String, name: String, quantity: Int, barcode: String?, imageUrl: String?, storeId: String?,
+        targetQuantity: Int? = null
     ) = withContext(Dispatchers.IO) {
         require(name.isNotBlank()) { "Item name must not be blank." }
         require(quantity >= 0) { "Item quantity must not be negative." }
@@ -48,8 +50,8 @@ class PantryRepository(
             if (existing != null) PantryItemOp(opId = newOpId(), id = existing.id.uuid(), quantityDelta = quantity)
             else PantryItemOp(
                 opId = newOpId(), id = UUID.randomUUID(),
-                fields = listOf("householdId", "name", "barcode", "imageUrl", "storeId"),
-                householdId = householdId.uuid(), name = name.trim(), barcode = barcode,
+                fields = listOf("householdId", "name", "barcode", "imageUrl", "storeId", "targetQuantity"),
+                householdId = householdId.uuid(), name = name.trim(), barcode = barcode, targetQuantity = targetQuantity,
                 imageUrl = imageUrl, storeId = storeId?.uuid(), quantityDelta = quantity
             )
         )
@@ -61,15 +63,15 @@ class PantryRepository(
         if (delta != 0) outbox.submit(PantryItemOp(opId = newOpId(), id = id.uuid(), quantityDelta = delta))
     }
 
-    suspend fun updateItem(id: String, name: String, quantity: Int, storeId: String?) =
+    suspend fun updateItem(id: String, name: String, quantity: Int, storeId: String?, targetQuantity: Int?) =
         withContext(Dispatchers.IO) {
             require(name.isNotBlank()) { "Item name must not be blank." }
             require(quantity >= 0) { "Item quantity must not be negative." }
             val existing = dao.getById(id) ?: throw IllegalArgumentException("Pantry item not found: $id")
             outbox.submit(
                 PantryItemOp(
-                    opId = newOpId(), id = id.uuid(), fields = listOf("name", "storeId"),
-                    name = name.trim(), storeId = storeId?.uuid(),
+                    opId = newOpId(), id = id.uuid(), fields = listOf("name", "storeId", "targetQuantity"),
+                    name = name.trim(), storeId = storeId?.uuid(), targetQuantity = targetQuantity,
                     quantityDelta = (quantity - existing.quantity).takeIf { it != 0 }
                 )
             )

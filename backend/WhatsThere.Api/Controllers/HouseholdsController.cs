@@ -54,6 +54,19 @@ public class HouseholdsController(AppDbContext db) : HouseholdsControllerBase
         return Ok(await DtoAsync(householdId));
     }
 
+    public override async Task<ActionResult<HouseholdDto>> SetRestockList(Guid householdId, RestockListRequest body)
+    {
+        var household = await db.Households.FindAsync([householdId], Ct);
+        if (household is null || !await IsMemberAsync(householdId))
+            return NotFound();
+        if (body.ListId is { } listId
+            && !await db.ShoppingLists.AnyAsync(l => l.Id == listId && l.HouseholdId == householdId && !l.IsDeleted, Ct))
+            return BadRequest(new ErrorResponse { Title = "The list is not shared with this household", Status = 400 });
+        household.RestockListId = body.ListId;
+        await db.SaveChangesAsync(Ct);
+        return Ok(await DtoAsync(householdId));
+    }
+
     public override async Task<ActionResult<InviteResponse>> CreateInvite(Guid householdId, CreateInviteRequest? body)
     {
         if (!await db.Households.AnyAsync(h => h.Id == householdId, Ct)

@@ -156,6 +156,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HouseholdMemberDto'
+        restockListId:
+          type: string
+          format: uuid
+          nullable: true
+          description: List that receives automatic restock items; null = the household's first shared list.
 
     MeResponse:
       type: object
@@ -194,6 +199,15 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+
+    RestockListRequest:
+      type: object
+      properties:
+        listId:
+          type: string
+          format: uuid
+          nullable: true
+          description: A list shared with this household, or null for the default (first shared list).
 
     CreateInviteRequest:
       type: object
@@ -401,6 +415,11 @@ components:
           type: string
           nullable: true
           description: Product image from the barcode lookup cache, if known.
+        restockForPantryItemId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Set when the server added this item because the pantry item ran below its target.
 
     PantryItemDto:
       type: object
@@ -423,6 +442,11 @@ components:
           nullable: true
         quantity:
           type: integer
+        targetQuantity:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: Keep at least this many; below it the server adds the rest to the restock list.
         storeId:
           type: string
           format: uuid
@@ -622,6 +646,10 @@ components:
         quantityDelta:
           type: integer
           nullable: true
+        targetQuantity:
+          type: integer
+          nullable: true
+          minimum: 0
 
     SyncRequest:
       type: object
@@ -1180,6 +1208,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HouseholdDto'
+        '404':
+          description: Not found or not a member
+
+  /api/v1/households/{householdId}/restock-list:
+    put:
+      tags: [households]
+      summary: Choose the list for automatic restock items (members only)
+      operationId: setRestockList
+      parameters:
+        - name: householdId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestockListRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HouseholdDto'
+        '400':
+          description: The list is not shared with this household
         '404':
           description: Not found or not a member
 

@@ -102,6 +102,9 @@ interface PantryItemDao {
     )
     suspend fun findMatchingActive(householdId: String, name: String, barcode: String?, storeId: String?): PantryItemEntity?
 
+    @Query("SELECT * FROM pantry_items WHERE isDeleted = 0 AND householdId = :householdId AND barcode = :barcode ORDER BY quantity DESC LIMIT 1")
+    suspend fun findByBarcode(householdId: String, barcode: String): PantryItemEntity?
+
     @Upsert
     suspend fun upsert(item: PantryItemEntity)
 
