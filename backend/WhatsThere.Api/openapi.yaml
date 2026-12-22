@@ -178,6 +178,38 @@ components:
           items:
             $ref: '#/components/schemas/HouseholdDto'
 
+    HistoryEventDto:
+      type: object
+      required: [id, kind, name, quantity, at, userId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [bought, used]
+        name:
+          type: string
+        barcode:
+          type: string
+          nullable: true
+        quantity:
+          type: integer
+        at:
+          type: string
+          format: date-time
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+          nullable: true
+          description: Null when the user was deleted meanwhile
+        householdId:
+          type: string
+          format: uuid
+          nullable: true
+
     ChangePasswordRequest:
       type: object
       required: [currentPassword, newPassword]
@@ -1177,6 +1209,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MeResponse'
+        '401':
+          description: Unauthorized
+
+  /api/v1/history:
+    get:
+      tags: [account]
+      summary: What was bought and used up, newest first (own households and private lists)
+      operationId: getHistory
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+            default: 90
+      responses:
+        '200':
+          description: History events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HistoryEventDto'
         '401':
           description: Unauthorized
 

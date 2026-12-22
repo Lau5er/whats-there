@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere
 
+import de.lau5er.whatsthere.ui.history.HistoryScreen
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -151,6 +152,7 @@ fun AppNavigation(
                 lists = lists.map { it.id to it.name },
                 onSelectList = shoppingListViewModel::selectList,
                 onHouseholdsClick = { navController.navigate("households") },
+                onHistoryClick = { navController.navigate("history") },
                 isSmartOrdered = locationId != null,
                 items = items,
                 stores = stores,
@@ -192,6 +194,7 @@ fun AppNavigation(
                 households = households.map { it.id to it.name },
                 onSelectHousehold = pantryViewModel::selectHousehold,
                 onHouseholdsClick = { navController.navigate("households") },
+                onHistoryClick = { navController.navigate("history") },
                 items = items,
                 stores = stores,
                 isSyncing = syncing,
@@ -224,6 +227,9 @@ fun AppNavigation(
                 onBack = { navController.popBackStack() },
                 onAdminClick = { navController.navigate("admin") }
             )
+        }
+        composable("history") {
+            HistoryScreen(viewModel = viewModel(), onBack = { navController.popBackStack() })
         }
         composable("admin") {
             AdminScreen(viewModel = viewModel(), onBack = { navController.popBackStack() })

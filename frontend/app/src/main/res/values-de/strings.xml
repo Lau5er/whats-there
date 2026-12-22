@@ -297,4 +297,22 @@
     <string name="notification_one">%1$s hat %2$s hinzugefügt</string>
     <string name="notification_many_by">%1$s hat %2$d Einträge hinzugefügt: %3$s</string>
     <string name="notification_many">%1$d neue Einträge: %2$s</string>
+    <string name="history">Verlauf</string>
+    <string name="history_offline">Der Verlauf braucht eine Verbindung zum Server.</string>
+    <string name="history_empty">Noch nichts da. Ab jetzt erscheint hier, was gekauft und verbraucht wird.</string>
+    <string name="history_summary">Letzte %1$d Tage</string>
+    <string name="history_shopping_days">Einkaufstage pro Woche: %1$s</string>
+    <string name="history_top_bought">Am häufigsten gekauft</string>
+    <string name="history_top_used">Am meisten verbraucht</string>
+    <string name="history_times">%1$d×</string>
+    <string name="history_log">Was passiert ist</string>
+    <string name="history_bought">%1$s hat %2$d× %3$s gekauft</string>
+    <string name="history_used">%1$s hat %2$d× %3$s verbraucht</string>
+    <string name="history_someone">Jemand</string>
+    <plurals name="history_every_days">
+        <item quantity="one">jeden Tag</item>
+        <item quantity="other">etwa alle %d Tage</item>
+    </plurals>
+    <string name="today">Heute</string>
+    <string name="yesterday">Gestern</string>
 </resources>

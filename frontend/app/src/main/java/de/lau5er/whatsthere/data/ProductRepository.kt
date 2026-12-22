@@ -5,7 +5,13 @@ import kotlinx.coroutines.CancellationException
 
 class ProductRepository(private val apiFactory: ApiFactory) {
 
-    suspend fun lookupByBarcode(barcode: String): Result<ProductInfo?> = try {
+    // Product data hardly changes: ask the server once per barcode while the app runs.
+    // shortcut: memory only, not offline after a restart; persist in Room if that matters.
+    suspend fun lookupByBarcode(barcode: String): Result<ProductInfo?> =
+        cache[barcode]?.let { Result.success(it) }
+            ?: fetch(barcode).onSuccess { product -> product?.let { cache[barcode] = it } }
+
+    private suspend fun fetch(barcode: String): Result<ProductInfo?> = try {
         val response = apiFactory.productApi().getProduct(barcode)
         when {
             response.isSuccessful -> {
@@ -36,6 +42,10 @@ class ProductRepository(private val apiFactory: ApiFactory) {
         throw e
     } catch (e: Exception) {
         Result.failure(e)
+    }
+
+    private companion object {
+        val cache = java.util.concurrent.ConcurrentHashMap<String, ProductInfo>()
     }
 }
 

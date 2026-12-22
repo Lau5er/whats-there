@@ -200,6 +200,7 @@ fun ShoppingListScreen(
     lists: List<Pair<String, String>> = emptyList(),
     onSelectList: (String) -> Unit = {},
     onHouseholdsClick: () -> Unit = {},
+    onHistoryClick: () -> Unit = {},
     isSmartOrdered: Boolean = false,
     showInviteHint: Boolean = false,
     onInviteFamily: () -> Unit = {},
@@ -350,6 +351,13 @@ fun ShoppingListScreen(
                                                 onClick = {
                                                     menuExpanded = false
                                                     onHouseholdsClick()
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.history)) },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    onHistoryClick()
                                                 }
                                             )
                                             DropdownMenuItem(

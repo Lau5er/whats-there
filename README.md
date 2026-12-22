@@ -20,6 +20,8 @@ West), then finished into an app a family can actually run.
   and can carry a note such as "the organic one".
 - **Restock:** give a pantry item a target amount and it lands on the shopping list when it runs low.
 - **Notifications:** "Ben added bread" when someone adds to a shared list while the app is closed.
+- **History:** who bought and used up what, plus what you buy most often and roughly how often
+  (kept for a year on your server).
 - **Undo** after deleting, **suggestions** while typing, and a **CSV export** of all your data.
 - **Stores:** save store locations; near a store the app offers to filter the list to it.
 - **Smart ordering:** the list learns the order you usually pick items in at each store.

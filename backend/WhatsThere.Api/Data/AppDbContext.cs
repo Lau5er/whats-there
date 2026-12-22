@@ -18,6 +18,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<StoreLocation> StoreLocations => Set<StoreLocation>();
     public DbSet<CheckoffEvent> CheckoffEvents => Set<CheckoffEvent>();
     public DbSet<AppliedOp> AppliedOps => Set<AppliedOp>();
+    public DbSet<HistoryEvent> HistoryEvents => Set<HistoryEvent>();
     public DbSet<SyncState> SyncState => Set<SyncState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -110,6 +111,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         });
 
         modelBuilder.Entity<AppliedOp>(entity => entity.HasKey(o => o.OpId));
+        modelBuilder.Entity<HistoryEvent>(entity =>
+        {
+            entity.HasIndex(e => e.At);
+            entity.HasIndex(e => e.ItemId);
+        });
 
         modelBuilder.Entity<SyncState>(entity =>
             entity.HasData(new SyncState { Id = 1, LastSeq = 0 }));

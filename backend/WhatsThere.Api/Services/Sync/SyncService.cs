@@ -13,6 +13,7 @@ public sealed class SyncService(AppDbContext db)
 {
     private const int MaxNameLength = 200;
     private const int MaxListNameLength = 100;
+    public const int HistoryDays = 365;
 
     public async Task<SyncResponse> SyncAsync(Guid userId, SyncRequest request, CancellationToken ct)
     {
@@ -49,6 +50,7 @@ public sealed class SyncService(AppDbContext db)
             await AddCheckoffEventsAsync(request.CheckoffEvents ?? [], ctx, now, ct);
 
             await db.AppliedOps.Where(o => o.AppliedAt < now.AddDays(-90)).ExecuteDeleteAsync(ct);
+            await db.HistoryEvents.Where(e => e.At < now.AddDays(-HistoryDays)).ExecuteDeleteAsync(ct);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
@@ -241,6 +243,7 @@ public sealed class SyncService(AppDbContext db)
                 return true;
         }
 
+        var wasBought = item.IsBought;
         if (op.Delete)
             item.IsDeleted = true;
         else
@@ -276,7 +279,31 @@ public sealed class SyncService(AppDbContext db)
         }
 
         ctx.Seq.Touch(item);
+        await RecordBoughtAsync(item, wasBought, ctx, ct);
         return true;
+    }
+
+    // Ticking off records a purchase; unticking (a slip of the finger) takes it back.
+    private async Task RecordBoughtAsync(ShoppingListItem item, bool wasBought, ApplyContext ctx, CancellationToken ct)
+    {
+        if (!wasBought && item.IsBought && !item.IsDeleted)
+        {
+            var list = await db.ShoppingLists.FindAsync([item.ListId], ct);
+            db.HistoryEvents.Add(new HistoryEvent
+            {
+                Id = Guid.NewGuid(), HouseholdId = list?.HouseholdId, UserId = ctx.UserId, ItemId = item.Id,
+                Kind = HistoryEvent.Bought, Name = item.Name, Barcode = item.Barcode, Quantity = item.Quantity,
+                At = DateTime.UtcNow
+            });
+        }
+        else if (wasBought && !item.IsBought && !item.IsDeleted)
+        {
+            var last = await db.HistoryEvents
+                .Where(e => e.ItemId == item.Id && e.Kind == HistoryEvent.Bought)
+                .OrderByDescending(e => e.At).FirstOrDefaultAsync(ct);
+            if (last is not null)
+                db.HistoryEvents.Remove(last);
+        }
     }
 
     private async Task<bool> ApplyAsync(PantryItemOp op, ApplyContext ctx, CancellationToken ct)
@@ -337,6 +364,13 @@ public sealed class SyncService(AppDbContext db)
         }
 
         ctx.Seq.Touch(item);
+        if (!item.IsDeleted && item.Quantity < oldQuantity)
+            db.HistoryEvents.Add(new HistoryEvent
+            {
+                Id = Guid.NewGuid(), HouseholdId = item.HouseholdId, UserId = ctx.UserId, ItemId = item.Id,
+                Kind = HistoryEvent.Used, Name = item.CustomName, Barcode = string.IsNullOrEmpty(item.Barcode) ? null : item.Barcode,
+                Quantity = oldQuantity - item.Quantity, At = DateTime.UtcNow
+            });
         await RestockAsync(item, wasBelowTarget: oldTarget is { } t && oldQuantity < t, ctx, ct);
         return true;
     }

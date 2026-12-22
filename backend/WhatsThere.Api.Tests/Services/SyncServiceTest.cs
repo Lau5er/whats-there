@@ -1,4 +1,8 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
+using WhatsThere.Api.Controllers;
 using Microsoft.EntityFrameworkCore;
 using WhatsThere.Api.Data;
 using WhatsThere.Api.Models;
@@ -333,6 +337,80 @@ public sealed class SyncServiceTest : IAsyncLifetime
         }
         Assert.Null(await Invites.RedeemAsync(_db, code, _stranger, Ct));
         Assert.True(await _db.HouseholdMembers.AnyAsync(m => m.UserId == _stranger && m.HouseholdId == _family, Ct));
+    }
+
+    private async Task<List<HistoryEventDto>> HistoryAsync(Guid userId)
+    {
+        var controller = new AccountController(_db)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId.ToString())]))
+                }
+            }
+        };
+        var result = await controller.GetHistory(90);
+        return Assert.IsAssignableFrom<IEnumerable<HistoryEventDto>>(Assert.IsType<OkObjectResult>(result.Result).Value).ToList();
+    }
+
+    private static ShoppingItemOp Tick(Guid id, bool bought) => new()
+    {
+        OpId = Guid.NewGuid(), Id = id, Fields = ["isBought"], IsBought = bought
+    };
+
+    [Fact]
+    public async Task TickingOffRecordsAPurchaseAndUntickingTakesItBack()
+    {
+        Guid listId = Guid.NewGuid(), milk = Guid.NewGuid(), bread = Guid.NewGuid();
+        await SyncAsync(_anna, new SyncRequest
+        {
+            ShoppingListOps = [NewList(listId, "Family list", _family)],
+            ShoppingItemOps = [NewItem(milk, listId, "Milk", 2), NewItem(bread, listId, "Bread")]
+        });
+
+        await SyncAsync(_ben, new SyncRequest { ShoppingItemOps = [Tick(milk, true), Tick(bread, true)] });
+        await SyncAsync(_ben, new SyncRequest { ShoppingItemOps = [Tick(bread, false)] }); // slip of the finger
+        await SyncAsync(_ben, new SyncRequest { ShoppingItemOps = [Tick(milk, true)] });   // already bought: no second entry
+
+        var history = await HistoryAsync(_anna);
+        var e = Assert.Single(history);
+        Assert.Equal(("Milk", 2, HistoryEventDtoKind.Bought, "ben"), (e.Name, e.Quantity, e.Kind, e.Username));
+    }
+
+    [Fact]
+    public async Task LoweringPantryStockRecordsWhatWasUsed()
+    {
+        var eggs = Guid.NewGuid();
+        await SyncAsync(_anna, new SyncRequest { PantryItemOps = [NewPantry(eggs, _family, "Eggs", 6)] });
+        await SyncAsync(_anna, new SyncRequest { PantryItemOps = [new() { OpId = Guid.NewGuid(), Id = eggs, QuantityDelta = -2 }] });
+        await SyncAsync(_anna, new SyncRequest { PantryItemOps = [new() { OpId = Guid.NewGuid(), Id = eggs, QuantityDelta = 3 }] });
+        await SyncAsync(_anna, new SyncRequest { PantryItemOps = [new() { OpId = Guid.NewGuid(), Id = eggs, QuantityDelta = -20 }] }); // clamped at 0
+
+        var used = (await HistoryAsync(_ben)).Select(e => (e.Kind, e.Quantity)).ToList();
+        Assert.Equal([(HistoryEventDtoKind.Used, 7), (HistoryEventDtoKind.Used, 2)], used);
+    }
+
+    [Fact]
+    public async Task HistoryOfPrivateListsAndOtherHouseholdsStaysHidden()
+    {
+        Guid privateList = Guid.NewGuid(), item = Guid.NewGuid(), pantry = Guid.NewGuid();
+        await SyncAsync(_anna, new SyncRequest
+        {
+            ShoppingListOps = [NewList(privateList, "Anna's own")],
+            ShoppingItemOps = [NewItem(item, privateList, "Gift")],
+            PantryItemOps = [NewPantry(pantry, _family, "Rice", 2)]
+        });
+        await SyncAsync(_anna, new SyncRequest
+        {
+            ShoppingItemOps = [Tick(item, true)],
+            PantryItemOps = [new() { OpId = Guid.NewGuid(), Id = pantry, QuantityDelta = -1 }]
+        });
+
+        Assert.Equal(2, (await HistoryAsync(_anna)).Count);
+        Assert.Equal("Rice", Assert.Single(await HistoryAsync(_ben)).Name);
+        Assert.Empty(await HistoryAsync(_stranger));
     }
 
     private async Task<ShoppingListItem?> OpenRestockItem(Guid pantryId) =>

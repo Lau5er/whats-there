@@ -33,3 +33,20 @@ public class SyncState
     public int Id { get; set; }
     public long LastSeq { get; set; }
 }
+
+// What was bought (ticked off) and used up (pantry count lowered), for the history page.
+public class HistoryEvent
+{
+    public const string Bought = "bought";
+    public const string Used = "used";
+
+    public Guid Id { get; set; }
+    public Guid? HouseholdId { get; set; } // null: from a private list, only its owner sees it
+    public Guid UserId { get; set; }
+    public Guid ItemId { get; set; }
+    public string Kind { get; set; } = Bought;
+    public string Name { get; set; } = string.Empty;
+    public string? Barcode { get; set; }
+    public int Quantity { get; set; }
+    public DateTime At { get; set; }
+}

@@ -162,6 +162,7 @@ fun PantryScreen(
     households: List<Pair<String, String>> = emptyList(),
     onSelectHousehold: (String) -> Unit = {},
     onHouseholdsClick: () -> Unit = {},
+    onHistoryClick: () -> Unit = {},
     onScanBarcode: (PantryItem) -> Unit = {},
     onConsumeClick: () -> Unit = {},
     onShowProduct: (String) -> Unit = {},
@@ -312,6 +313,13 @@ fun PantryScreen(
                                                 onClick = {
                                                     menuExpanded = false
                                                     onFullSync()
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.history)) },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    onHistoryClick()
                                                 }
                                             )
                                             DropdownMenuItem(
