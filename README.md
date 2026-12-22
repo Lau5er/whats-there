@@ -158,3 +158,15 @@ Locally, set `WHATSTHERE_KEYSTORE`, `WHATSTHERE_KEYSTORE_PASSWORD`, `WHATSTHERE_
 The original course specification, wireframes and both course reports are in
 [`docs/uni/`](docs/uni/). [`docs/ROADMAP.md`](docs/ROADMAP.md) records the decisions made
 while turning the course project into a self-hosted app.
+
+Most of the work after the course was done with an AI coding assistant (Claude by Anthropic):
+I set the direction and made the decisions, tested on real devices and reviewed the changes;
+the assistant wrote much of the code and documentation.
+
+## License
+
+Copyright (C) 2026 Lau5er
+
+[GNU Affero General Public License v3.0](LICENSE). You may use, change and share this project.
+If you run a modified version as a service for others, you have to offer them its source code
+under the same license.
