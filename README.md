@@ -46,6 +46,24 @@ overwriting them, and hands out changes by a server-side cursor, so phone clocks
 Two people changing the same pantry offline end up with the right count. Details:
 [`docs/SYNC.md`](docs/SYNC.md).
 
+## Installing the app
+
+The app is not in the Play Store. Each [release](https://github.com/Lau5er/whats-there/releases/latest)
+has APKs per CPU type: almost every current phone needs `arm64-v8a`; if unsure, take `universal`.
+Android asks once to allow installing apps from your browser or file manager.
+
+**Staying up to date with [Obtainium](https://github.com/ImranR98/Obtainium)** (recommended):
+Obtainium installs apps straight from GitHub releases and notifies you about updates.
+
+1. Install Obtainium (from its GitHub releases, F-Droid or IzzyOnDroid).
+2. *Add App* → enter `https://github.com/Lau5er/whats-there` → *Add*.
+3. When it asks which file to install, pick the `arm64-v8a` APK. To make that stick, set
+   *Filter APKs by regular expression* to `arm64-v8a` in the app's settings in Obtainium.
+
+All releases are signed with the same key, so updates install over the existing app and keep its
+data. A debug build from Android Studio uses a different key: sync, uninstall it, then install a
+release.
+
 ## Self-hosting
 
 You need a machine with Docker and a domain with HTTPS in front of it (release builds of the app
