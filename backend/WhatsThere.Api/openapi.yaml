@@ -352,7 +352,7 @@ components:
 
     ShoppingItemDto:
       type: object
-      required: [id, listId, name, quantity, isBought, isDeleted, updatedAt]
+      required: [id, listId, name, quantity, isBought, isDeleted, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -381,6 +381,14 @@ components:
           type: string
           format: date-time
           description: Server time of the last change.
+        createdAt:
+          type: string
+          format: date-time
+          description: When the item was added; the list keeps this order.
+        imageUrl:
+          type: string
+          nullable: true
+          description: Product image from the barcode lookup cache, if known.
 
     PantryItemDto:
       type: object

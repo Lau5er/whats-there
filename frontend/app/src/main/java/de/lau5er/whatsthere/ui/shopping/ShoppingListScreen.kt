@@ -1,5 +1,8 @@
 package de.lau5er.whatsthere.ui.shopping
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -69,7 +72,8 @@ data class ShoppingItem(
     val id: String = java.util.UUID.randomUUID().toString(),
     val barcode: String? = null,
     val storeId: String? = null,
-    val isGeneric: Boolean = true
+    val isGeneric: Boolean = true,
+    val imageUrl: String? = null
 )
 
 // After ticking item [id]: its index if everything above it is ticked too (no gaps), else null.
@@ -589,6 +593,16 @@ fun ShoppingItemCard(
                 )
             )
             Spacer(modifier = Modifier.width(8.dp))
+            // Scanned products show a small picture; recognising the pack beats reading a long name.
+            item.imageUrl?.let { url ->
+                AsyncImage(
+                    model = url,
+                    contentDescription = stringResource(R.string.product_image),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(6.dp))
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

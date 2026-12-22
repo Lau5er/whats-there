@@ -284,6 +284,9 @@ namespace WhatsThere.Api.Migrations
                     b.Property<string>("Barcode")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsBought")
                         .HasColumnType("INTEGER");
 

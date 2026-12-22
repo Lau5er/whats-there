@@ -90,6 +90,7 @@ class ShoppingListRepository(private val db: AppDatabase, private val outbox: Ou
         isBought = isBought,
         barcode = barcode,
         storeId = storeId,
-        isGeneric = storeId == null
+        isGeneric = storeId == null,
+        imageUrl = imageUrl
     )
 }

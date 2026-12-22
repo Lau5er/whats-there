@@ -71,7 +71,7 @@ object OpRules {
         val f = op.fields
         val base = when {
             row == null && (op.delete == true || !f.has("listId") || !f.has("name")) -> return null
-            row == null -> ShoppingListItemEntity(id = op.id.toString(), listId = "", name = "", quantity = 0)
+            row == null -> ShoppingListItemEntity(id = op.id.toString(), listId = "", name = "", quantity = 0, createdAt = now)
             row.isDeleted -> return null
             else -> row
         }
