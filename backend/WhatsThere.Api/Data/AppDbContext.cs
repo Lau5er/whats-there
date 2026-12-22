@@ -24,6 +24,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     {
         modelBuilder.Entity<User>(entity =>
         {
+            // "Anna" and "anna" are the same login: comparisons and the unique index ignore case
+            // (SQLite NOCASE folds A-Z only), while the name keeps the spelling it was created with.
+            entity.Property(u => u.Username).UseCollation("NOCASE");
             entity.HasIndex(u => u.Username).IsUnique();
             entity.HasMany(u => u.RefreshTokens)
                 .WithOne(r => r.User)

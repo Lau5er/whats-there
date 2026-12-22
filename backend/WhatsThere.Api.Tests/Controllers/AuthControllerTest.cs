@@ -81,4 +81,18 @@ public sealed class AuthControllerTest : IAsyncLifetime
         Assert.Equal(household.Id, list.HouseholdId);
         Assert.True(list.Seq > 0);
     }
+
+    [Fact]
+    public async Task UsernamesIgnoreCase()
+    {
+        await Controller().Register(new RegisterRequest { Username = "Anna", Password = "password123" });
+        _db.ChangeTracker.Clear();
+
+        var duplicate = await Controller().Register(new RegisterRequest { Username = "anna", Password = "password123", InviteCode = "x" });
+        Assert.IsType<ConflictObjectResult>(duplicate.Result);
+
+        var login = await Controller().Login(new LoginRequest { Username = "ANNA", Password = "password123" });
+        Assert.IsType<OkObjectResult>(login.Result);
+        Assert.Equal("Anna", (await _db.Users.SingleAsync(Ct)).Username);
+    }
 }

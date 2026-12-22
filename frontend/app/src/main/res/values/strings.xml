@@ -246,4 +246,8 @@
     <string name="scan_to_replace">Scan a different barcode</string>
     <string name="linked_to">Linked to %1$s</string>
     <string name="barcode_saved">Barcode saved (product not found)</string>
+    <string name="password_repeat">Repeat password</string>
+    <string name="passwords_differ">The passwords don\'t match</string>
+    <string name="show_password">Show password</string>
+    <string name="hide_password">Hide password</string>
 </resources>
