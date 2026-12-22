@@ -15,6 +15,9 @@ Goal: portfolio/demo **and** self-hosted for a family. Decisions made 2026-12-21
 - **Sync (rewrite):** server-assigned change sequence as the cursor (no client clocks),
   quantities synced as deltas, other fields field-level last-write-wins.
 - **Smart ordering:** learn the check-off order per store location and sort the list by it.
+- **No expiry dates** (decided after phone testing): one pantry entry can't hold packs with different
+  dates, so a single date was misleading. Removed from app, API and database.
+- **Look:** light and dark mode follow the system; colors meet WCAG AA.
 - **Languages:** German and English; all UI text in `strings.xml`.
 - **Database:** stay on SQLite (single file, trivial backups, no extra container).
 - **Geoapify key never reaches the client:** map tiles are proxied (and cached) through the backend,

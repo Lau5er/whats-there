@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.stores
 
+import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import de.lau5er.whatsthere.R
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -89,15 +90,15 @@ fun StoresScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.stores), color = Color.White) },
+                title = { Text(stringResource(R.string.stores), color = OnTurquoise) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = OnTurquoise)
                     }
                 },
                 actions = {
                     IconButton(onClick = { showAddStore = true }) {
-                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_store), tint = Color.White)
+                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_store), tint = OnTurquoise)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Turquoise)

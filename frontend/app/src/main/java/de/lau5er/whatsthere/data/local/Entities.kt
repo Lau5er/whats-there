@@ -48,7 +48,6 @@ data class PantryItemEntity(
     val customName: String,
     val quantity: Int,
     val barcode: String? = null,
-    val expiryDate: Long? = null,
     val imageUrl: String? = null,
     val storeId: String? = null,
     val isDeleted: Boolean = false,

@@ -1,5 +1,9 @@
 package de.lau5er.whatsthere.ui.shopping
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.Column
@@ -68,6 +72,12 @@ data class ShoppingItem(
     val isGeneric: Boolean = true
 )
 
+// After ticking item [id]: its index if everything above it is ticked too (no gaps), else null.
+internal fun autoScrollTarget(items: List<ShoppingItem>, id: String): Int? {
+    val index = items.indexOfFirst { it.id == id }
+    return index.takeIf { it >= 0 && items.take(it).all(ShoppingItem::isBought) }
+}
+
 internal fun filterShoppingItems(
     items: List<ShoppingItem>,
     searchQuery: String,
@@ -94,16 +104,16 @@ fun SearchField(
             .height(40.dp)
             .border(
                 width = 1.dp,
-                color = Color.White.copy(alpha = 0.7f),
+                color = OnTurquoise.copy(alpha = 0.7f),
                 shape = RoundedCornerShape(8.dp)
             )
             .padding(horizontal = 12.dp),
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyMedium.copy(
-            color = Color.White,
+            color = OnTurquoise,
             fontSize = 15.sp
         ),
-        cursorBrush = SolidColor(Color.White),
+        cursorBrush = SolidColor(OnTurquoise),
         decorationBox = { innerTextField ->
             Row(
                 modifier = Modifier.fillMaxSize(),
@@ -116,7 +126,7 @@ fun SearchField(
                     if (searchQuery.isEmpty()) {
                         Text(
                             text = stringResource(R.string.search_items),
-                            color = Color.White.copy(alpha = 0.7f),
+                            color = OnTurquoise.copy(alpha = 0.7f),
                             fontSize = 15.sp
                         )
                     }
@@ -130,7 +140,7 @@ fun SearchField(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = stringResource(R.string.clear_search),
-                            tint = Color.White,
+                            tint = OnTurquoise,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -167,6 +177,8 @@ fun ShoppingListScreen(
 ) {
     var shoppingItems by remember(items) { mutableStateOf(items) }
     var listMenuExpanded by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
     var searchQuery by remember { mutableStateOf("") }
     var isSearching by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -223,7 +235,7 @@ fun ShoppingListScreen(
                                     Icon(
                                         imageVector = Icons.Default.ShoppingCart,
                                         contentDescription = null,
-                                        tint = Color.White,
+                                        tint = OnTurquoise,
                                         modifier = Modifier.size(24.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -234,12 +246,12 @@ fun ShoppingListScreen(
                                         ) {
                                             Text(
                                                 text = listName ?: stringResource(R.string.shopping_list),
-                                                color = Color.White,
+                                                color = OnTurquoise,
                                                 fontSize = 18.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 maxLines = 1
                                             )
-                                            Icon(Icons.Default.ArrowDropDown, contentDescription = stringResource(R.string.switch_list), tint = Color.White)
+                                            Icon(Icons.Default.ArrowDropDown, contentDescription = stringResource(R.string.switch_list), tint = OnTurquoise)
                                         }
                                         DropdownMenu(expanded = listMenuExpanded, onDismissRequest = { listMenuExpanded = false }) {
                                             lists.forEach { (id, name) ->
@@ -261,7 +273,7 @@ fun ShoppingListScreen(
                                         Icon(
                                             imageVector = Icons.Default.Search,
                                             contentDescription = stringResource(R.string.search),
-                                            tint = Color.White,
+                                            tint = OnTurquoise,
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
@@ -269,14 +281,14 @@ fun ShoppingListScreen(
                                         if (isSyncing) {
                                             CircularProgressIndicator(
                                                 modifier = Modifier.size(20.dp),
-                                                color = Color.White,
+                                                color = OnTurquoise,
                                                 strokeWidth = 2.dp
                                             )
                                         } else {
                                             Icon(
                                                 imageVector = Icons.Default.Refresh,
                                                 contentDescription = stringResource(R.string.refresh),
-                                                tint = Color.White,
+                                                tint = OnTurquoise,
                                                 modifier = Modifier.size(24.dp)
                                             )
                                         }
@@ -286,7 +298,7 @@ fun ShoppingListScreen(
                                             Icon(
                                                 imageVector = Icons.Default.MoreVert,
                                                 contentDescription = stringResource(R.string.more),
-                                                tint = Color.White,
+                                                tint = OnTurquoise,
                                                 modifier = Modifier.size(24.dp)
                                             )
                                         }
@@ -342,13 +354,13 @@ fun ShoppingListScreen(
                 navigationIcon = {
                     if (isSearching) {
                         IconButton(onClick = { isSearching = false; searchQuery = "" }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = Color.White)
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = OnTurquoise)
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Turquoise,
-                    titleContentColor = Color.White
+                    titleContentColor = OnTurquoise
                 )
             )
         },
@@ -360,6 +372,7 @@ fun ShoppingListScreen(
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -429,6 +442,11 @@ fun ShoppingListScreen(
                     item = item,
                     storeName = stores.firstOrNull { it.chain.id == item.storeId }?.chain?.name,
                     onBoughtChange = { checked ->
+                        // Ticking off top to bottom keeps the next open items in view.
+                        if (checked) autoScrollTarget(filteredItems, item.id)?.let { index ->
+                            val headerItems = 2 + listOf(listName == null, isSmartOrdered, isSearching && searchQuery.isNotEmpty()).count { it }
+                            scrollScope.launch { listState.animateScrollToItem(headerItems + index) }
+                        }
                         shoppingItems = shoppingItems.mapIndexed { i, current ->
                             if (current.id == item.id) current.copy(isBought = checked) else current
                         }
@@ -647,7 +665,7 @@ fun BottomBar(
             shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Turquoise,
-                contentColor = Color.White
+                contentColor = OnTurquoise
             ),
             contentPadding = PaddingValues(horizontal = 8.dp)
         ) {

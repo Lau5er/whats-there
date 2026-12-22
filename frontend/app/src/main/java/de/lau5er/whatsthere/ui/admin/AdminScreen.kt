@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.admin
 
+import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -82,7 +83,7 @@ fun AdminScreen(viewModel: AdminViewModel, onBack: () -> Unit) {
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Turquoise, titleContentColor = Color.White, navigationIconContentColor = Color.White
+                    containerColor = Turquoise, titleContentColor = OnTurquoise, navigationIconContentColor = OnTurquoise
                 )
             )
         }

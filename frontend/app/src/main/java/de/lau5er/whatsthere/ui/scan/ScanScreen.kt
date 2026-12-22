@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.scan
 
+import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import de.lau5er.whatsthere.R
 import androidx.compose.ui.res.stringResource
 import android.Manifest
@@ -35,7 +36,7 @@ fun ScanScreen(
     productRepository: ProductRepository,
     stores: List<StoreWithLocations> = emptyList(),
     target: String = "shopping",
-    onItemConfirmed: (name: String, quantity: Int, barcode: String, expiryDate: Long?, brand: String?, imageUrl: String?, storeId: String?) -> Unit,
+    onItemConfirmed: (name: String, quantity: Int, barcode: String, brand: String?, imageUrl: String?, storeId: String?) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -93,7 +94,7 @@ fun ScanScreen(
                 title = {
                     Text(
                         text = stringResource(R.string.scan_barcode),
-                        color = Color.White,
+                        color = OnTurquoise,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -103,14 +104,14 @@ fun ScanScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.back),
-                            tint = Color.White
+                            tint = OnTurquoise
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Turquoise,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
+                    titleContentColor = OnTurquoise,
+                    navigationIconContentColor = OnTurquoise
                 )
             )
         }
@@ -183,7 +184,7 @@ fun ScanScreen(
                         shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Turquoise,
-                            contentColor = Color.White
+                            contentColor = OnTurquoise
                         )
                     ) {
                         Text(stringResource(R.string.grant_permission))
@@ -204,14 +205,14 @@ fun ScanScreen(
                     suggestedBrand = suggestedProduct?.brand,
                     suggestedImageUrl = suggestedProduct?.imageUrl,
                     stores = stores,
-                    onConfirm = { name, quantity, expiryDate, storeId ->
+                    onConfirm = { name, quantity, storeId ->
                         val product = suggestedProduct
                         showAddDialog = false
                         pendingBarcode = null
                         suggestedProduct = null
                         productLookupMessage = null
                         analyzer.reset()
-                        onItemConfirmed(name, quantity, barcode, expiryDate, product?.brand, product?.imageUrl, storeId)
+                        onItemConfirmed(name, quantity, barcode, product?.brand, product?.imageUrl, storeId)
                     },
                     onDismiss = {
                         showAddDialog = false
@@ -232,7 +233,7 @@ fun ScanScreen(
                         suggestedProduct = null
                         productLookupMessage = null
                         analyzer.reset()
-                        onItemConfirmed(name, quantity, barcode, null, null, null, storeId)
+                        onItemConfirmed(name, quantity, barcode, null, null, storeId)
                     },
                     onDismiss = {
                         showAddDialog = false

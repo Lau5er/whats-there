@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui.pantry
 
+import de.lau5er.whatsthere.ui.theme.TurquoiseDark
+import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
@@ -90,16 +92,16 @@ fun SearchField(
             .height(40.dp)
             .border(
                 width = 1.dp,
-                color = Color.White.copy(alpha = 0.7f),
+                color = OnTurquoise.copy(alpha = 0.7f),
                 shape = RoundedCornerShape(8.dp)
             )
             .padding(horizontal = 12.dp),
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyMedium.copy(
-            color = Color.White,
+            color = OnTurquoise,
             fontSize = 15.sp
         ),
-        cursorBrush = SolidColor(Color.White),
+        cursorBrush = SolidColor(OnTurquoise),
         decorationBox = { innerTextField ->
             Row(
                 modifier = Modifier.fillMaxSize(),
@@ -112,7 +114,7 @@ fun SearchField(
                     if (searchQuery.isEmpty()) {
                         Text(
                             text = stringResource(R.string.search_pantry),
-                            color = Color.White.copy(alpha = 0.7f),
+                            color = OnTurquoise.copy(alpha = 0.7f),
                             fontSize = 15.sp
                         )
                     }
@@ -126,7 +128,7 @@ fun SearchField(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = stringResource(R.string.clear_search),
-                            tint = Color.White,
+                            tint = OnTurquoise,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -145,7 +147,7 @@ fun PantryScreen(
     onShoppingClick: () -> Unit = {},
     onStoresClick: () -> Unit = {},
     onItemQuantityChange: (PantryItem, Int) -> Unit = { _, _ -> },
-    onItemEdit: (PantryItem, String, Int, Long?, String?) -> Unit = { _, _, _, _, _ -> },
+    onItemEdit: (PantryItem, String, Int, String?) -> Unit = { _, _, _, _ -> },
     onItemDelete: (PantryItem) -> Unit = {},
     onAddToShoppingList: (PantryItem, Int) -> Unit = { _, _ -> },
     isSyncing: Boolean = false,
@@ -166,7 +168,6 @@ fun PantryScreen(
     var editingItem by remember { mutableStateOf<PantryItem?>(null) }
     var addingToShoppingList by remember { mutableStateOf<PantryItem?>(null) }
     var deletingItem by remember { mutableStateOf<PantryItem?>(null) }
-    var showFreshItemsOnly by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val searchFocusRequester = remember { FocusRequester() }
@@ -176,13 +177,8 @@ fun PantryScreen(
         }
     }
 
-    val filteredItems = remember(pantryItems, searchQuery, showFreshItemsOnly) {
-        val today = LocalDate.now()
-        pantryItems.filter { item ->
-            (searchQuery.isBlank() || item.name.contains(searchQuery, ignoreCase = true)) &&
-                (!showFreshItemsOnly || item.expiryDate == null ||
-                    Instant.ofEpochMilli(item.expiryDate).atZone(ZoneId.systemDefault()).toLocalDate() >= today)
-        }
+    val filteredItems = remember(pantryItems, searchQuery) {
+        pantryItems.filter { searchQuery.isBlank() || it.name.contains(searchQuery, ignoreCase = true) }
     }
 
     Scaffold(
@@ -223,7 +219,7 @@ fun PantryScreen(
                                     Icon(
                                         imageVector = Icons.Default.Home,
                                         contentDescription = null,
-                                        tint = Color.White,
+                                        tint = OnTurquoise,
                                         modifier = Modifier.size(24.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -234,12 +230,12 @@ fun PantryScreen(
                                         ) {
                                             Text(
                                                 text = householdName ?: stringResource(R.string.pantry),
-                                                color = Color.White,
+                                                color = OnTurquoise,
                                                 fontSize = 18.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 maxLines = 1
                                             )
-                                            Icon(Icons.Default.ArrowDropDown, contentDescription = stringResource(R.string.switch_household), tint = Color.White)
+                                            Icon(Icons.Default.ArrowDropDown, contentDescription = stringResource(R.string.switch_household), tint = OnTurquoise)
                                         }
                                         DropdownMenu(expanded = householdMenuExpanded, onDismissRequest = { householdMenuExpanded = false }) {
                                             households.forEach { (id, name) ->
@@ -261,7 +257,7 @@ fun PantryScreen(
                                         Icon(
                                             imageVector = Icons.Default.Search,
                                             contentDescription = stringResource(R.string.search),
-                                            tint = Color.White,
+                                            tint = OnTurquoise,
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
@@ -269,14 +265,14 @@ fun PantryScreen(
                                         if (isSyncing) {
                                             CircularProgressIndicator(
                                                 modifier = Modifier.size(20.dp),
-                                                color = Color.White,
+                                                color = OnTurquoise,
                                                 strokeWidth = 2.dp
                                             )
                                         } else {
                                             Icon(
                                                 imageVector = Icons.Default.Refresh,
                                                 contentDescription = stringResource(R.string.refresh),
-                                                tint = Color.White,
+                                                tint = OnTurquoise,
                                                 modifier = Modifier.size(24.dp)
                                             )
                                         }
@@ -286,7 +282,7 @@ fun PantryScreen(
                                             Icon(
                                                 imageVector = Icons.Default.MoreVert,
                                                 contentDescription = stringResource(R.string.more),
-                                                tint = Color.White,
+                                                tint = OnTurquoise,
                                                 modifier = Modifier.size(24.dp)
                                             )
                                         }
@@ -326,13 +322,13 @@ fun PantryScreen(
                 navigationIcon = {
                     if (isSearching) {
                         IconButton(onClick = { isSearching = false; searchQuery = "" }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = Color.White)
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = OnTurquoise)
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Turquoise,
-                    titleContentColor = Color.White
+                    titleContentColor = OnTurquoise
                 )
             )
         },
@@ -361,24 +357,13 @@ fun PantryScreen(
             }
 
             item {
-                FilterBadge(
-                    selected = showFreshItemsOnly,
-                    onClick = { showFreshItemsOnly = !showFreshItemsOnly }
-                )
-            }
-
-            item {
                 Header(itemCount = filteredItems.size)
             }
 
-            if ((isSearching && searchQuery.isNotEmpty()) || showFreshItemsOnly) {
+            if (isSearching && searchQuery.isNotEmpty()) {
                 item {
                     Text(
-                        text = if (searchQuery.isNotEmpty()) {
-                            stringResource(R.string.search_match, filteredItems.size, pantryItems.size, searchQuery)
-                        } else {
-                            stringResource(R.string.showing_fresh, filteredItems.size, pantryItems.size)
-                        },
+                        text = stringResource(R.string.search_match, filteredItems.size, pantryItems.size, searchQuery),
                         color = TextMedium,
                         fontSize = 14.sp,
                         modifier = Modifier.padding(bottom = 8.dp)
@@ -411,8 +396,8 @@ fun PantryScreen(
             item = item,
             stores = stores,
             onDismiss = { editingItem = null },
-            onConfirm = { name, quantity, expiryDate, storeId ->
-                onItemEdit(item, name, quantity, expiryDate, storeId)
+            onConfirm = { name, quantity, storeId ->
+                onItemEdit(item, name, quantity, storeId)
                 editingItem = null
             }
         )
@@ -448,15 +433,6 @@ fun PantryScreen(
             }
         )
     }
-}
-
-@Composable
-fun FilterBadge(selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(stringResource(R.string.fresh_items)) }
-    )
 }
 
 @Composable
@@ -627,29 +603,6 @@ fun PantryItemCard(
                             )
                         }
                     }
-                    if (item.expiryDate != null) {
-                        val expiryDays = ChronoUnit.DAYS.between(
-                            Instant.ofEpochMilli(item.expiryDate),
-                            Instant.now()
-                        ).toInt()
-                        val (expiryText, expiryColor) = when {
-                            expiryDays < 0 -> Pair(stringResource(R.string.expired), LidlRed)
-                            expiryDays <= 3 -> Pair(stringResource(R.string.expires_soon), LidlRed)
-                            else -> Pair(pluralStringResource(R.plurals.expires_in_days, expiryDays.toInt(), expiryDays.toInt()), LidlBadge)
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = expiryColor.copy(alpha = 0.2f)
-                        ) {
-                            Text(
-                                text = expiryText,
-                                color = expiryColor,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
                     // Add to shopping list button
                     IconButton(
                         onClick = onAddToShoppingList,
@@ -773,7 +726,7 @@ fun BottomBar(
             shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Turquoise,
-                contentColor = Color.White
+                contentColor = OnTurquoise
             ),
             contentPadding = PaddingValues(horizontal = 8.dp)
         ) {

@@ -155,9 +155,6 @@ namespace WhatsThere.Api.Migrations
                     b.Property<string>("CustomName")
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTime?>("ExpiryDate")
-                        .HasColumnType("TEXT");
-
                     b.Property<Guid>("HouseholdId")
                         .HasColumnType("TEXT");
 

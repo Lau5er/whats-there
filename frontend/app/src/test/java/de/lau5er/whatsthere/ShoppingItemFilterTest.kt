@@ -35,3 +35,16 @@ class ShoppingItemFilterTest {
         )
     }
 }
+
+class AutoScrollTargetTest {
+    private fun item(id: String, bought: Boolean) = de.lau5er.whatsthere.ui.shopping.ShoppingItem(name = id, quantity = 1, id = id, isBought = bought)
+
+    @org.junit.Test
+    fun scrollsOnlyWhenEverythingAboveIsTicked() {
+        val items = listOf(item("a", true), item("b", true), item("c", false), item("d", false))
+        org.junit.Assert.assertEquals(1, de.lau5er.whatsthere.ui.shopping.autoScrollTarget(items, "b"))
+        // "c" is still open above "d": a gap, so no scrolling.
+        org.junit.Assert.assertNull(de.lau5er.whatsthere.ui.shopping.autoScrollTarget(items, "d"))
+        org.junit.Assert.assertNull(de.lau5er.whatsthere.ui.shopping.autoScrollTarget(items, "missing"))
+    }
+}

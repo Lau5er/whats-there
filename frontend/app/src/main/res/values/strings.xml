@@ -94,20 +94,14 @@
     <string name="shopping">Shopping</string>
     <string name="product_image">Product image</string>
     <string name="barcode_value">Barcode: %1$s</string>
-    <string name="increase">Increase</string>
-    <string name="decrease">Decrease</string>
     <string name="search_match">%1$d of %2$d items match \"%3$s\"</string>
     <string name="search_pantry">Search pantry items…</string>
-    <string name="showing_fresh">Showing %1$d of %2$d fresh items</string>
     <string name="delete_item_title">Delete item?</string>
     <string name="delete_pantry_item_text">Delete %1$s from your pantry?</string>
-    <string name="fresh_items">Fresh items</string>
     <string name="pantry_items">Pantry items</string>
     <string name="image_unavailable">Image\nunavailable</string>
     <string name="decrease_quantity">Decrease quantity</string>
     <string name="increase_quantity">Increase quantity</string>
-    <string name="expired">Expired</string>
-    <string name="expires_soon">Expires soon</string>
     <string name="add_to_shopping_list">Add to shopping list</string>
     <string name="how_many_needed">How many %1$s do you need?</string>
     <string name="search_items">Search items…</string>
@@ -136,9 +130,6 @@
     <string name="add_to_pantry">Add to pantry</string>
     <string name="brand_value">Brand: %1$s</string>
     <string name="edit_pantry_item">Edit pantry item</string>
-    <string name="remove_expiry">Remove expiry date</string>
-    <string name="expiry_optional">Expiry date (optional)</string>
-    <string name="select_expiry">Select expiry date</string>
     <string name="store_alerts">Store alerts</string>
     <string name="store_alerts_text">Allow location access while the app is open to detect saved store locations and offer their shopping-list filter.</string>
     <string name="enable">Enable</string>
@@ -210,10 +201,6 @@
     <plurals name="items_count">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
-    </plurals>
-    <plurals name="expires_in_days">
-        <item quantity="one">Expires in %d day</item>
-        <item quantity="other">Expires in %d days</item>
     </plurals>
     <plurals name="move_checked">
         <item quantity="one">Move %d checked item to your pantry?</item>

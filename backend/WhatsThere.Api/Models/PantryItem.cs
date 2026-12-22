@@ -8,7 +8,6 @@ public class PantryItem : ISyncEntity
     public string? CustomName { get; set; }
     public string? ImageUrl { get; set; }
     public int Quantity { get; set; }
-    public DateTime? ExpiryDate { get; set; }
     public Guid? StoreId { get; set; }
     public DateTime UpdatedAt { get; set; }
     public bool IsDeleted { get; set; }

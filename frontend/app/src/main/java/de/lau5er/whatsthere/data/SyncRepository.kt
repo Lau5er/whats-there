@@ -153,7 +153,7 @@ class SyncRepository(
             else pantryDao.upsert(
                 PantryItemEntity(
                     id = id, householdId = it.householdId.toString(), customName = it.name, quantity = it.quantity,
-                    barcode = it.barcode, expiryDate = it.expiryDate?.toInstant()?.toEpochMilli(),
+                    barcode = it.barcode,
                     imageUrl = it.imageUrl, storeId = it.storeId?.toString(),
                     updatedAt = it.updatedAt.toInstant().toEpochMilli()
                 )
