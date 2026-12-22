@@ -37,15 +37,26 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Take the write lock before counting users, so two first-run registrations can't both become admin.
-        await SyncSequence.LockAsync(db, DateTime.UtcNow, ct);
+        var seq = await SyncSequence.LockAsync(db, DateTime.UtcNow, ct);
         var isFirstUser = !await db.Users.AnyAsync(ct);
         var user = Users.Add(db, body.Username, body.Password, isAdmin: isFirstUser);
         if (isFirstUser)
         {
-            // First run: no invite needed; the new admin gets a household of their own.
-            var household = new Household { Id = Guid.NewGuid(), Name = body.Username, CreatedAt = user.CreatedAt };
+            // First run: no invite needed; the new admin gets a household and, if asked, a first shared list.
+            var household = new Household
+            {
+                Id = Guid.NewGuid(),
+                Name = string.IsNullOrWhiteSpace(body.HouseholdName) ? body.Username : body.HouseholdName.Trim(),
+                CreatedAt = user.CreatedAt
+            };
             db.Households.Add(household);
             await Invites.AddMemberAsync(db, household.Id, user.Id, user.CreatedAt, ct);
+            if (!string.IsNullOrWhiteSpace(body.ListName))
+            {
+                var list = new ShoppingList { Id = Guid.NewGuid(), Name = body.ListName.Trim(), OwnerUserId = user.Id, HouseholdId = household.Id };
+                db.ShoppingLists.Add(list);
+                seq.Touch(list);
+            }
         }
         else if (string.IsNullOrWhiteSpace(body.InviteCode) || await Invites.RedeemAsync(db, body.InviteCode, user.Id, ct) is null)
             return BadRequest(new ErrorResponse { Title = "Invalid, used or expired invite code", Status = 400 });

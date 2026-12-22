@@ -81,6 +81,16 @@ components:
           description: |
             Invite code from a household member or admin. Only the very first user of a fresh server
             registers without one and becomes admin (see HealthResponse.setupRequired).
+        householdName:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: First run only. Name of the admin's household; defaults to the username.
+        listName:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: First run only. Creates a first shopping list shared with that household.
 
     RefreshRequest:
       type: object

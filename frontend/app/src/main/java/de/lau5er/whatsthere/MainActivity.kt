@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere
 
+import de.lau5er.whatsthere.data.PendingInvite
+import android.content.Intent
 import de.lau5er.whatsthere.data.AppContainer
 import android.Manifest
 import android.content.pm.PackageManager
@@ -45,8 +47,25 @@ import de.lau5er.whatsthere.sync.SyncScheduler
 import de.lau5er.whatsthere.ui.theme.WhatsThereTheme
 
 class MainActivity : ComponentActivity() {
+    // whatsthere://invite?server=https://...&code=ABCD-EFGH (from the server's invite page).
+    private fun readInvite(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme != "whatsthere" || uri.host != "invite") return
+        val server = uri.getQueryParameter("server")?.trimEnd('/') ?: return
+        val code = uri.getQueryParameter("code") ?: return
+        if (server.startsWith("https://") || server.startsWith("http://")) {
+            AppContainer.get(this).pendingInvite.value = PendingInvite(server, code)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readInvite(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        readInvite(intent)
         SyncScheduler.schedulePeriodic(this)
         SyncScheduler.enqueueOneTime(this)
         setContent {
@@ -124,6 +143,39 @@ class MainActivity : ComponentActivity() {
                             navController.navigate("login") { popUpTo(navController.graph.id) { inclusive = true } }
                         }
                     }
+                }
+
+                // Invite link: not signed in -> register on that server; signed in there -> join; else explain.
+                val pendingInvite by appContainer.pendingInvite.collectAsStateWithLifecycle()
+                var inviteForOtherServer by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(pendingInvite, isSessionLoaded) {
+                    val invite = pendingInvite ?: return@LaunchedEffect
+                    if (!isSessionLoaded) return@LaunchedEffect
+                    when {
+                        !isLoggedIn -> {
+                            authRepository.saveServerUrl(invite.server)
+                            authRepository.markServerConfigured()
+                            isServerConfigured = true
+                            navController.navigate("login") { popUpTo(navController.graph.id) { inclusive = true } }
+                        }
+                        invite.server == sessionStore.serverUrl.trimEnd('/') -> navController.navigate("households")
+                        else -> {
+                            inviteForOtherServer = invite.server
+                            appContainer.pendingInvite.value = null
+                        }
+                    }
+                }
+                inviteForOtherServer?.let { other ->
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { inviteForOtherServer = null },
+                        title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.invite_other_server_title)) },
+                        text = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.invite_other_server_text, other)) },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(onClick = { inviteForOtherServer = null }) {
+                                androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.ok))
+                            }
+                        }
+                    )
                 }
 
                 AppNavigation(

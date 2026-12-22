@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui.shopping
 
+import de.lau5er.whatsthere.network.model.InviteResponse
+import kotlinx.coroutines.flow.MutableStateFlow
 import de.lau5er.whatsthere.R
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -45,6 +47,25 @@ class ShoppingListViewModel(application: Application) : AndroidViewModel(applica
             location?.let { app.db.checkoffEventDao().observeForLocation(it) } ?: flowOf(emptyList())
         }) { items, events -> SmartOrder.sort(items, events) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // "Invite your family" while you are alone in your household, until dismissed.
+    val showInviteHint: StateFlow<Boolean> = combine(
+        app.currentHousehold, app.db.householdDao().observeMembers(), app.session.observeInviteHintDismissed()
+    ) { household, members, dismissed ->
+        household != null && !dismissed && members.count { it.householdId == household.id } == 1
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val invite = MutableStateFlow<InviteResponse?>(null)
+    val serverUrl: String get() = app.session.serverUrl
+
+    fun dismissInviteHint() {
+        app.session.inviteHintDismissed = true
+    }
+
+    fun inviteFamily() = run(R.string.err_invite) {
+        val household = app.currentHousehold.first() ?: return@run
+        invite.value = app.households.invite(household.id).getOrThrow()
+    }
 
     val isSyncing: StateFlow<Boolean> = WorkManager.getInstance(application)
         .getWorkInfosForUniqueWorkFlow(SyncScheduler.MANUAL_WORK_NAME)

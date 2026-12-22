@@ -50,7 +50,7 @@
     <string name="leave_household_title">Leave %1$s?</string>
     <string name="leave_household_text">You lose access to its pantry and shared lists. If you are the last member, the household and its data are deleted.</string>
     <string name="invite_hint">Single use, valid until %1$s. The code is shown only once.</string>
-    <string name="invite_share_text">Join my household in What\'s There with this invite code: %1$s</string>
+    <string name="invite_share_text">Join my household in What\'s There: %1$s (invite code %2$s)</string>
     <string name="new_list">New list</string>
     <string name="private_list">Private (only you)</string>
     <string name="shared_with">Shared with %1$s</string>
@@ -230,4 +230,15 @@
     <string name="err_invite_invalid">The invite code is invalid, already used or expired.</string>
     <string name="err_too_many_attempts">Too many attempts. Please wait a minute.</string>
     <string name="err_server_unreachable">The server did not answer as expected. Check the address and try again.</string>
+    <string name="invite_title">Invite to your household</string>
+    <string name="invite_scan_hint">Scan with the phone camera, or share the link.</string>
+    <string name="share_link">Share link</string>
+    <string name="invite_other_server_title">Invite for another server</string>
+    <string name="invite_other_server_text">This invite is for %1$s, but you are signed in to a different server. Log out first to join it.</string>
+    <string name="household_name_optional">Household name (optional)</string>
+    <string name="household_name_example">e.g. Miller family</string>
+    <string name="invite_hint_title">Invite your family</string>
+    <string name="invite_hint_text">Share your pantry and lists: send them an invite link.</string>
+    <string name="later">Later</string>
+    <string name="err_invite">Could not create the invite</string>
 </resources>

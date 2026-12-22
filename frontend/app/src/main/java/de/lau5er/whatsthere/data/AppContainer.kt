@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.combine
 import java.util.UUID
 
 // One place that wires the app's repositories; screens and the sync worker share it.
+data class PendingInvite(val server: String, val code: String)
+
 class AppContainer private constructor(context: Context) {
     val session = SessionStore(context.applicationContext)
     val db = AppDatabase.getInstance(context)
@@ -26,6 +28,9 @@ class AppContainer private constructor(context: Context) {
     val stores = StoreRepository(db, outbox)
     val households = HouseholdRepository(api, session)
     val sync = SyncRepository(db, session, api)
+
+    // Invite link the app was opened with, until a screen uses it.
+    val pendingInvite = MutableStateFlow<PendingInvite?>(null)
 
     // Store location the user is in right now (from the geofence); drives smart ordering.
     val currentLocationId = MutableStateFlow<String?>(null)

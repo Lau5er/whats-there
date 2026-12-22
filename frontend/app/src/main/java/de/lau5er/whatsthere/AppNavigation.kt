@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere
 
+import de.lau5er.whatsthere.ui.inviteLink
+import de.lau5er.whatsthere.ui.InviteDialog
 import androidx.navigation.NavBackStackEntry
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
@@ -128,7 +130,17 @@ fun AppNavigation(
             val currentList by shoppingListViewModel.currentList.collectAsStateWithLifecycle()
             val lists by shoppingListViewModel.lists.collectAsStateWithLifecycle()
             val locationId by currentLocationId.collectAsStateWithLifecycle()
+            val showInviteHint by shoppingListViewModel.showInviteHint.collectAsStateWithLifecycle()
+            val invite by shoppingListViewModel.invite.collectAsStateWithLifecycle()
+            invite?.let {
+                InviteDialog(it.code, inviteLink(shoppingListViewModel.serverUrl, it.code), it.expiresAt) {
+                    shoppingListViewModel.invite.value = null
+                }
+            }
             ShoppingListScreen(
+                showInviteHint = showInviteHint,
+                onInviteFamily = shoppingListViewModel::inviteFamily,
+                onDismissInviteHint = shoppingListViewModel::dismissInviteHint,
                 listName = currentList?.name,
                 lists = lists.map { it.id to it.name },
                 onSelectList = shoppingListViewModel::selectList,

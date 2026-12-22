@@ -15,14 +15,16 @@ import kotlinx.coroutines.launch
 
 // Admin data is online-only and reloaded after every change.
 class AdminViewModel(application: Application) : AndroidViewModel(application) {
-    private val repo = AppContainer.get(application).households
+    private val app = AppContainer.get(application)
+    private val repo = app.households
+    val serverUrl: String get() = app.session.serverUrl
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
     val users = MutableStateFlow<List<AdminUserDto>>(emptyList())
     val households = MutableStateFlow<List<AdminHouseholdDto>>(emptyList())
     // Invite created by the admin for a household; shown once.
-    val inviteCode = MutableStateFlow<String?>(null)
+    val invite = MutableStateFlow<de.lau5er.whatsthere.network.model.InviteResponse?>(null)
 
     init {
         reload()
@@ -50,7 +52,7 @@ class AdminViewModel(application: Application) : AndroidViewModel(application) {
         reload()
     }
 
-    fun createInvite(householdId: String) = launch { inviteCode.value = repo.invite(householdId).getOrThrow().code }
+    fun createInvite(householdId: String) = launch { invite.value = repo.invite(householdId).getOrThrow() }
 
     private fun launch(action: suspend () -> Unit) = viewModelScope.launch {
         try {

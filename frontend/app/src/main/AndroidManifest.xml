@@ -26,11 +26,19 @@
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.WhatsThere"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Invite links: the server's /invite page opens whatsthere://invite?server=...&code=... -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="whatsthere" android:host="invite" />
             </intent-filter>
         </activity>
     </application>
