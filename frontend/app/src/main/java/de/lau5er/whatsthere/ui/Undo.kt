@@ -23,17 +23,27 @@ fun UndoDeleteSnackbars(
     val context = LocalContext.current
     LaunchedEffect(deletes) {
         deletes.collect { pending ->
-            var undone = false
-            try {
-                undone = snackbar.showSnackbar(
-                    context.getString(R.string.deleted_item, pending.name),
-                    actionLabel = context.getString(R.string.undo),
-                    duration = SnackbarDuration.Long
-                ) == SnackbarResult.ActionPerformed
-            } finally {
-                // Also when the screen is left while the snackbar shows: the delete still happens.
-                if (undone) onUndo(pending.id) else onCommit(pending.id)
-            }
+            offerUndo(
+                show = {
+                    snackbar.showSnackbar(
+                        context.getString(R.string.deleted_item, pending.name),
+                        actionLabel = context.getString(R.string.undo),
+                        duration = SnackbarDuration.Long
+                    ) == SnackbarResult.ActionPerformed
+                },
+                onUndo = { onUndo(pending.id) },
+                onCommit = { onCommit(pending.id) }
+            )
         }
+    }
+}
+
+// show() returns true when "Undo" was tapped. Leaving the screen cancels it: the delete still happens.
+internal suspend fun offerUndo(show: suspend () -> Boolean, onUndo: () -> Unit, onCommit: () -> Unit) {
+    var undone = false
+    try {
+        undone = show()
+    } finally {
+        if (undone) onUndo() else onCommit()
     }
 }
