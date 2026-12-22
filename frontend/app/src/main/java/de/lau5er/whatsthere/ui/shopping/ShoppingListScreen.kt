@@ -76,10 +76,13 @@ data class ShoppingItem(
     val imageUrl: String? = null
 )
 
-// After ticking item [id]: its index if everything above it is ticked too (no gaps), else null.
+// After ticking item [id] (items = state before the tick): if everything above it is ticked, the
+// index of the last item of the ticked block from the top (ticking 3, 2, then 1 scrolls to 3); else null.
 internal fun autoScrollTarget(items: List<ShoppingItem>, id: String): Int? {
     val index = items.indexOfFirst { it.id == id }
-    return index.takeIf { it >= 0 && items.take(it).all(ShoppingItem::isBought) }
+    if (index < 0 || !items.take(index).all(ShoppingItem::isBought)) return null
+    val nextOpen = (index + 1 until items.size).firstOrNull { !items[it].isBought } ?: items.size
+    return nextOpen - 1
 }
 
 internal fun filterShoppingItems(
