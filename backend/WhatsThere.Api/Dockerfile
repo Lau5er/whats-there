@@ -12,6 +12,7 @@ RUN dotnet publish -c Release -o /app /p:UseAppHost=false /p:Version=$VERSION
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
+COPY THIRD-PARTY-NOTICES.md /app/
 # Database, backups and tile cache live in /data (a volume), owned by the non-root app user.
 RUN mkdir /data && chown "$APP_UID" /data
 USER $APP_UID

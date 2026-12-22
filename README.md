@@ -191,3 +191,11 @@ Copyright (C) 2026 Lau5er
 [GNU Affero General Public License v3.0](LICENSE). You may use, change and share this project.
 If you run a modified version as a service for others, you have to offer them its source code
 under the same license.
+
+**Additional permission under GNU AGPL version 3 section 7:** If you modify this program, or any
+covered work, by linking or combining it with Google ML Kit (or a modified version of that
+library), containing parts covered by the terms of the Google ML Kit Terms of Service, the
+licensors of this program grant you additional permission to convey the resulting work.
+
+Third-party components, their licenses and the data sources are listed in
+[`THIRD-PARTY-NOTICES.md`](backend/WhatsThere.Api/THIRD-PARTY-NOTICES.md) (also included in the server image).
