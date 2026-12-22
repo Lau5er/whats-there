@@ -62,7 +62,11 @@ class MainActivity : ComponentActivity() {
                 val syncError by connectionStatusViewModel.syncError.collectAsStateWithLifecycle()
                 val stores by storeViewModel.stores.collectAsStateWithLifecycle()
                 val productRepository = remember { ProductRepository(ApiFactory(sessionStore)) }
-                val authRepository = remember { AuthRepository(sessionStore, ApiFactory(sessionStore)) }
+                val authRepository = remember {
+                    AuthRepository(sessionStore, ApiFactory(sessionStore)) {
+                        withContext(Dispatchers.IO) { AppDatabase.getInstance(applicationContext).clearAllTables() }
+                    }
+                }
                 val context = LocalContext.current
                 var hasLocationPermission by remember {
                     mutableStateOf(

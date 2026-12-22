@@ -43,6 +43,7 @@ class SessionStore(private val context: Context) {
         const val KEY_IS_ADMIN = "is_admin"
         const val KEY_CURRENT_HOUSEHOLD = "current_household"
         const val KEY_CURRENT_LIST = "current_list"
+        const val KEY_LOCAL_DATA_OWNER = "local_data_owner"
         const val KEY_LAST_SYNC_ERROR = "last_sync_error"
         const val DEFAULT_SERVER_URL = ""
         const val GCM_IV_LENGTH = 12
@@ -82,6 +83,12 @@ class SessionStore(private val context: Context) {
     var currentHouseholdId: String?
         get() = getEncryptedString(KEY_CURRENT_HOUSEHOLD)
         set(value) = putEncryptedString(KEY_CURRENT_HOUSEHOLD, value)
+
+    // "<server>|<user id>" the local database belongs to. Survives clearTokens on purpose: logging in
+    // again as the same user keeps unsynced offline changes, anyone else starts from a clean database.
+    var localDataOwner: String?
+        get() = getEncryptedString(KEY_LOCAL_DATA_OWNER)
+        set(value) = putEncryptedString(KEY_LOCAL_DATA_OWNER, value)
 
     var currentListId: String?
         get() = getEncryptedString(KEY_CURRENT_LIST)

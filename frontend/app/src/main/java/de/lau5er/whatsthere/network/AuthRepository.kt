@@ -9,7 +9,9 @@ import kotlinx.coroutines.withContext
 
 class AuthRepository(
     private val sessionStore: SessionStore,
-    private val apiFactory: ApiFactory
+    private val apiFactory: ApiFactory,
+    // Wipes the local database; called when a different account or server signs in.
+    private val clearLocalData: suspend () -> Unit = {}
 ) {
 
     suspend fun isLoggedIn(): Boolean = sessionStore.accessToken != null
@@ -58,6 +60,7 @@ class AuthRepository(
                 )
                 sessionStore.saveTokens(tokens.accessToken, tokens.refreshToken)
                 refreshProfile()
+                adoptLocalData()
             }
         }
 
@@ -77,6 +80,7 @@ class AuthRepository(
                 )
                 sessionStore.saveTokens(tokens.accessToken, tokens.refreshToken)
                 refreshProfile()
+                adoptLocalData()
             }
         }
 
@@ -85,6 +89,15 @@ class AuthRepository(
         "\"Username\"" in body || "Username must" in body -> AuthException.Reason.USERNAME_INVALID
         "\"Password\"" in body || "Password must" in body -> AuthException.Reason.PASSWORD_INVALID
         else -> AuthException.Reason.INVITE_INVALID
+    }
+
+    // A reset server or another account must not inherit this device's data or sync cursor.
+    private suspend fun adoptLocalData() {
+        val owner = "${sessionStore.serverUrl}|${sessionStore.userId}"
+        if (sessionStore.localDataOwner != owner) {
+            clearLocalData()
+            sessionStore.localDataOwner = owner
+        }
     }
 
     // Caches who we are (id, admin flag) for offline use.
