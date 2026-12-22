@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui.onboarding
 
+import de.lau5er.whatsthere.ui.passwordsMismatch
+import de.lau5er.whatsthere.ui.PasswordField
 import androidx.compose.runtime.collectAsState
 import de.lau5er.whatsthere.data.AppContainer
 import de.lau5er.whatsthere.network.AuthException
@@ -69,12 +71,14 @@ fun LoginScreen(
     var username by rememberSaveable { mutableStateOf("") }
     // Passwords are intentionally kept out of rememberSaveable.
     var password by remember { mutableStateOf("") }
+    var passwordRepeat by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     val canSubmit = username.isNotBlank() && password.isNotBlank() && !isLoading &&
+        (!isRegistering || passwordRepeat == password) &&
         (!isRegistering || isSetup || inviteCode.isNotBlank())
     val title = stringResource(
         when {
@@ -110,23 +114,31 @@ fun LoginScreen(
             colors = onboardingFieldColors()
         )
 
-        OutlinedTextField(
+        PasswordField(
             value = password,
             onValueChange = { password = it },
+            label = stringResource(R.string.password),
             modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.password)) },
-            supportingText = if (isRegistering) {
-                { Text(stringResource(R.string.password_rules)) }
-            } else null,
-            singleLine = true,
+            supportingText = if (isRegistering) stringResource(R.string.password_rules) else null,
             enabled = !isLoading,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Password,
-                imeAction = if (isRegistering) ImeAction.Next else ImeAction.Done
-            ),
+            imeAction = if (isRegistering) ImeAction.Next else ImeAction.Done,
             colors = onboardingFieldColors()
         )
+
+        if (isRegistering) {
+            val mismatch = passwordsMismatch(password, passwordRepeat)
+            PasswordField(
+                value = passwordRepeat,
+                onValueChange = { passwordRepeat = it },
+                label = stringResource(R.string.password_repeat),
+                modifier = Modifier.fillMaxWidth(),
+                supportingText = if (mismatch) stringResource(R.string.passwords_differ) else null,
+                isError = mismatch,
+                enabled = !isLoading,
+                imeAction = ImeAction.Next,
+                colors = onboardingFieldColors()
+            )
+        }
 
         if (isSetup) {
             OutlinedTextField(

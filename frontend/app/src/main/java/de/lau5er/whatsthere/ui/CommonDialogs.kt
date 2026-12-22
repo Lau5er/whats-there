@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui
 
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
@@ -64,26 +65,26 @@ fun ConfirmDialog(title: String, text: String, confirmLabel: String, onDismiss: 
 fun ChangePasswordDialog(onDismiss: () -> Unit, onConfirm: (current: String, new: String) -> Unit) {
     var current by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
+    var repeat by remember { mutableStateOf("") }
+    val mismatch = passwordsMismatch(new, repeat)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.change_password)) },
         text = {
             Column {
-                OutlinedTextField(
-                    value = current, onValueChange = { current = it }, singleLine = true,
-                    label = { Text(stringResource(R.string.current_password)) },
-                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
+                PasswordField(current, { current = it }, stringResource(R.string.current_password), Modifier.fillMaxWidth(), imeAction = ImeAction.Next)
+                PasswordField(
+                    new, { new = it }, stringResource(R.string.new_password), Modifier.fillMaxWidth(),
+                    supportingText = stringResource(R.string.password_rules), imeAction = ImeAction.Next
                 )
-                OutlinedTextField(
-                    value = new, onValueChange = { new = it }, singleLine = true,
-                    label = { Text(stringResource(R.string.new_password)) },
-                    supportingText = { Text(stringResource(R.string.password_rules)) },
-                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
+                PasswordField(
+                    repeat, { repeat = it }, stringResource(R.string.password_repeat), Modifier.fillMaxWidth(),
+                    supportingText = if (mismatch) stringResource(R.string.passwords_differ) else null, isError = mismatch
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(current, new) }, enabled = current.isNotBlank() && new.length >= 8) {
+            TextButton(onClick = { onConfirm(current, new) }, enabled = current.isNotBlank() && new.length >= 8 && repeat == new) {
                 Text(stringResource(R.string.ok))
             }
         },

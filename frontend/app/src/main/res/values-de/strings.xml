@@ -246,4 +246,8 @@
     <string name="scan_to_replace">Anderen Barcode scannen</string>
     <string name="linked_to">Mit %1$s verknüpft</string>
     <string name="barcode_saved">Barcode gespeichert (Produkt nicht gefunden)</string>
+    <string name="password_repeat">Passwort wiederholen</string>
+    <string name="passwords_differ">Die Passwörter stimmen nicht überein</string>
+    <string name="show_password">Passwort anzeigen</string>
+    <string name="hide_password">Passwort verbergen</string>
 </resources>

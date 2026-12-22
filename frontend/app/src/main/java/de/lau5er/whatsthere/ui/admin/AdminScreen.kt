@@ -1,5 +1,8 @@
 package de.lau5er.whatsthere.ui.admin
 
+import androidx.compose.ui.text.input.ImeAction
+import de.lau5er.whatsthere.ui.passwordsMismatch
+import de.lau5er.whatsthere.ui.PasswordField
 import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -172,6 +175,7 @@ private fun CreateUserDialog(
 ) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var passwordRepeat by remember { mutableStateOf("") }
     var isAdmin by remember { mutableStateOf(false) }
     var householdId by remember { mutableStateOf<String?>(null) }
     AlertDialog(
@@ -180,10 +184,14 @@ private fun CreateUserDialog(
         text = {
             Column {
                 OutlinedTextField(username, { username = it }, label = { Text(stringResource(R.string.username)) }, singleLine = true)
-                OutlinedTextField(
-                    password, { password = it }, label = { Text(stringResource(R.string.password)) }, singleLine = true,
-                    supportingText = { Text(stringResource(R.string.password_rules)) },
-                    visualTransformation = PasswordVisualTransformation()
+                PasswordField(
+                    password, { password = it }, stringResource(R.string.password),
+                    supportingText = stringResource(R.string.password_rules), imeAction = ImeAction.Next
+                )
+                val mismatch = passwordsMismatch(password, passwordRepeat)
+                PasswordField(
+                    passwordRepeat, { passwordRepeat = it }, stringResource(R.string.password_repeat),
+                    supportingText = if (mismatch) stringResource(R.string.passwords_differ) else null, isError = mismatch
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(isAdmin, { isAdmin = it })
@@ -203,7 +211,7 @@ private fun CreateUserDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(username, password, isAdmin, householdId) }, enabled = username.length >= 3 && password.length >= 8) {
+            TextButton(onClick = { onConfirm(username, password, isAdmin, householdId) }, enabled = username.length >= 3 && password.length >= 8 && passwordRepeat == password) {
                 Text(stringResource(R.string.create))
             }
         },
