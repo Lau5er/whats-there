@@ -28,3 +28,6 @@ frontend/.idea/
 **/project-report/*.run.xml
 **/project-report/*.synctex.gz
 tile-cache/
+
+# Self-hosting secrets
+.env

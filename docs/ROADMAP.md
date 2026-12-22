@@ -4,7 +4,7 @@ Goal: portfolio/demo **and** self-hosted for a family. Decisions made 2026-12-21
 
 ## Decisions
 
-- **Users:** no open registration. The first user becomes admin. The admin creates users directly
+- **Users:** no open registration. The first user on a fresh server registers without a code and becomes admin. The admin creates users directly
   (in the app or via a CLI command in the container) **and** can issue invite codes
   (single use, expiring, bound to a household).
 - **Households:** a user can belong to several households. All members are equal (no roles):
@@ -34,4 +34,4 @@ Goal: portfolio/demo **and** self-hosted for a family. Decisions made 2026-12-21
 3. [x] New sync: backend and app (see `docs/SYNC.md`)
 4. [x] App: households, lists, invite registration, admin area, smart ordering, map tile proxy
 5. [x] `strings.xml` (de/en), release signing, minify, release workflow
-6. [ ] Production setup: compose + volume, env config, auth rate limiting, backups, proxy examples, README
+6. [x] Production setup: compose + volume, env config, auth rate limiting, backups, proxy examples, README, first-run admin

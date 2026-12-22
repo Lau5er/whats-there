@@ -1,7 +1,0 @@
-﻿services:
-  whatsthere.api:
-    image: whatsthere.api
-    build:
-      context: .
-      dockerfile: Dockerfile
-

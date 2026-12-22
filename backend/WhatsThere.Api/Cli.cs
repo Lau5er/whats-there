@@ -6,9 +6,31 @@ using WhatsThere.Api.Services;
 namespace WhatsThere.Api;
 
 // dotnet WhatsThere.Api.dll create-user <username> [--admin] [--household "<name>"]
-// The password is read from WHATSTHERE_PASSWORD or prompted for.
+//   The password is read from WHATSTHERE_PASSWORD or prompted for.
+// dotnet WhatsThere.Api.dll backup [<file>]
+//   Consistent copy of the database while the server keeps running (default: backups/ next to the DB).
 public static class Cli
 {
+    public static async Task<int> BackupAsync(IServiceProvider services, string[] args)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var dbFile = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(db.Database.GetConnectionString()).DataSource;
+        var target = Path.GetFullPath(args.Length > 0
+            ? args[0]
+            : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dbFile)) ?? ".", "backups", $"whatsthere-{DateTime.UtcNow:yyyyMMdd-HHmmss}.db"));
+        if (File.Exists(target))
+        {
+            Console.Error.WriteLine($"{target} already exists.");
+            return 1;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        // VACUUM INTO writes a consistent snapshot even while other connections write.
+        await db.Database.ExecuteSqlRawAsync("VACUUM INTO {0}", target);
+        Console.WriteLine($"Backup written to {target}");
+        return 0;
+    }
+
     public static async Task<int> CreateUserAsync(IServiceProvider services, string[] args)
     {
         if (args.Length < 1 || args[0].StartsWith("--"))

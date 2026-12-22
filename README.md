@@ -1,89 +1,152 @@
 # What's There?
 
-## Local setup
+A self-hosted pantry and shopping list app for a household. The Android app works fully offline
+and syncs with your own server when it can. Everyone in the family shares the pantry and the
+lists they choose to share.
 
-### 0. Dependencies
+Started as a university project (C# Advanced and Mobile Application Development II at University
+West), then finished into an app a family can actually run.
 
-With Nix, `nix develop` provides the .NET 10 SDK, JDK 25 and `dotnet-ef`
-(Android SDK is taken from Android Studio at `~/Android/Sdk`).
-Note: `nix develop` fails if the project path contains an apostrophe.
+## Features
 
-Without Nix, install the .NET 10 SDK and Android Studio.
+- **Offline first:** everything works without a connection; changes sync automatically later.
+- **Households:** share a pantry with your family. A user can belong to several households.
+- **Shopping lists:** as many as you like, each private or shared with a household.
+- **Barcode scanning:** product names and pictures come from Open Food Facts, cached on your server.
+- **Stores:** save store locations; near a store the app offers to filter the list to it.
+- **Smart ordering:** the list learns the order you usually pick items in at each store.
+- **Invite codes:** no open sign-up. Members invite family with single-use codes; an admin
+  manages users.
+- English and German, light and dark mode.
 
-### 1. Configure the Geoapify API key
+## How it works
 
-The key stays on the server: address search and map tiles go through the backend
-(tiles are cached in `tile-cache/`), so the Android app contains no key.
+| Part | Stack |
+|------|-------|
+| Android app | Kotlin, Jetpack Compose, Room, WorkManager, Retrofit, ML Kit, MapLibre |
+| Server | ASP.NET Core 10, EF Core with SQLite, JWT + refresh tokens |
+| Contract | `backend/WhatsThere.Api/openapi.yaml` generates the server controllers and the app client |
+
+Sync is the interesting part: the app records every change as an operation in an outbox. The
+server applies operations at most once and field by field, adds up quantity changes instead of
+overwriting them, and hands out changes by a server-side cursor, so phone clocks don't matter.
+Two people changing the same pantry offline end up with the right count. Details:
+[`docs/SYNC.md`](docs/SYNC.md).
+
+## Self-hosting
+
+You need a machine with Docker and a domain with HTTPS in front of it (release builds of the app
+only talk HTTPS).
 
 ```bash
-dotnet user-secrets set "Geoapify:ApiKey" "YOUR_GEOAPIFY_API_KEY" \
-  --project backend/WhatsThere.Api
+git clone <this repository> whats-there && cd whats-there
+cp .env.example .env    # set Jwt__Key, your Open Food Facts contact and optionally a Geoapify key
+docker compose up -d --build
 ```
 
-### 2. Set your Open Food Facts contact
+The API now listens on `127.0.0.1:8080`. Put a reverse proxy with HTTPS in front of it; examples
+for [Caddy](deploy/Caddyfile), [nginx](deploy/nginx.conf) and
+[Traefik](deploy/traefik.compose.yaml) are in `deploy/`.
 
-Open Food Facts asks API clients to identify themselves with a contact. Use your own:
+**First account:** open the app, enter your server address and create an account. The very first
+account on a fresh server needs no invite code and becomes the admin. Until that account exists,
+anyone who can reach the server could claim it, so create it right after starting the server (or
+before opening it to the internet). Alternatively create the admin on the command line:
 
 ```bash
-dotnet user-secrets set "OpenFoodFacts:UserAgent" "WhatsThere/1.0 (you@example.com)" \
-  --project backend/WhatsThere.Api
+docker compose exec api dotnet WhatsThere.Api.dll create-user anna --admin --household "Family"
 ```
 
-The backend refuses to start without it.
+Everyone else joins with an invite code from *Households & lists → Invite*, or the admin creates
+them under *Administration*.
 
-### 3. Start the backend
+### Backups
 
-From the repository root:
+All data lives in the `whatsthere-data` volume (`/data` in the container). The `backup` command
+writes a consistent copy while the server keeps running, but it writes **into that same volume**.
+A backup only protects you once it is copied out, ideally to another machine or a NAS:
+`docker compose down -v`, a broken disk or a reinstalled server would take both with them.
 
 ```bash
-dotnet run --project backend/WhatsThere.Api --launch-profile http
+# Create a backup and copy it to ./backups on the host
+docker compose exec api dotnet WhatsThere.Api.dll backup /data/backups/latest.db \
+  && docker compose cp api:/data/backups/latest.db "./backups/whatsthere-$(date +%F).db" \
+  && docker compose exec api rm /data/backups/latest.db
+
+# Nightly at 3:00 via cron (run from the repository folder), then sync ./backups off the machine
+# 0 3 * * * cd /path/to/whats-there && mkdir -p backups && <the three commands above>
+
+# Restore: stop, put the backup in place as whatsthere.db, start
+docker compose stop api
+docker compose cp ./backups/whatsthere-YYYY-MM-DD.db api:/data/whatsthere.db
+docker compose start api
 ```
 
-The HTTP profile listens on port `5114`.
+**Updates:** `git pull && docker compose up -d --build`. Database migrations run on start; take a
+backup first.
 
-### 4. Start the Android app
+### Configuration
 
-Start an Android emulator, open the `frontend` directory in Android Studio, and
-run the `app` configuration. In the app's server setup screen, enter:
+| Variable | Required | Purpose |
+|----------|----------|---------|
+| `Jwt__Key` | yes | Signs login tokens; at least 32 characters (`openssl rand -base64 48`) |
+| `OpenFoodFacts__UserAgent` | yes | Your contact, as Open Food Facts asks of API clients |
+| `Geoapify__ApiKey` | no | Address search and the store map; the key never leaves the server |
+| `PORT` | no | Host port on `127.0.0.1`, default 8080 |
 
-```text
-http://10.0.2.2:5114
+Login, registration and invite codes are limited to 10 attempts per minute per client IP.
+
+## Development
+
+With Nix, `nix develop` provides the .NET 10 SDK, JDK 25 and `dotnet-ef` (the Android SDK comes
+from Android Studio at `~/Android/Sdk`). Without Nix, install the .NET 10 SDK and Android Studio.
+
+```bash
+# Server settings for development (stored outside the repo)
+cd backend/WhatsThere.Api
+dotnet user-secrets set "Jwt:Key" "$(openssl rand -base64 48)"
+dotnet user-secrets set "OpenFoodFacts:UserAgent" "WhatsThere/1.0 (you@example.com)"
+dotnet user-secrets set "Geoapify:ApiKey" "YOUR_KEY"            # optional
+dotnet user-secrets set "Seed:Username" "anna"                   # optional demo admin
+dotnet user-secrets set "Seed:Password" "a-dev-password"
+cd ../..
+
+dotnet run --project backend/WhatsThere.Api --launch-profile http   # http://localhost:5114
 ```
 
-`10.0.2.2` is the Android emulator's address for reaching services on the host
-computer. The backend must be running first.
+Open `frontend` in Android Studio and run the `app` configuration. In the emulator, use the server
+address `http://10.0.2.2:5114`. On a phone connected by USB, `adb reverse tcp:5114 tcp:5114` and
+`http://localhost:5114` work without opening any firewall port. Debug builds allow plain HTTP.
 
-Use the development login:
+Tests:
 
-```text
-Username: anna
-Password: test1234
+```bash
+cd backend && dotnet test                          # server, incl. sync and permission tests
+cd frontend && ./gradlew testDebugUnitTest         # app logic (op rules, smart ordering, ...)
 ```
 
 ## Releasing the Android app
 
-Release builds are minified with R8 and only talk to servers over HTTPS
-(plain HTTP is allowed in debug builds only).
+Release builds are minified with R8 and only talk to servers over HTTPS.
 
-1. Create a signing key once and keep it safe; losing it means users must
-   reinstall instead of updating:
+1. Create a signing key once and keep it safe; losing it means users must reinstall instead of
+   updating:
 
    ```bash
    keytool -genkeypair -keystore release.jks -alias whatsthere \
      -keyalg RSA -keysize 4096 -validity 10000
    ```
 
-2. Add these repository secrets on GitHub: `KEYSTORE_BASE64`
-   (`base64 -w0 release.jks`), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
-3. Push a tag such as `v1.0.0`. The `Release` workflow builds the signed APK and
-   attaches it to a GitHub release.
+2. Add these repository secrets on GitHub: `KEYSTORE_BASE64` (`base64 -w0 release.jks`),
+   `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+3. Push a tag such as `v1.0.0`. The `Release` workflow builds the signed APK and attaches it to a
+   GitHub release.
 
-Locally, set `WHATSTHERE_KEYSTORE`, `WHATSTHERE_KEYSTORE_PASSWORD`,
-`WHATSTHERE_KEY_ALIAS` and `WHATSTHERE_KEY_PASSWORD`, then run
-`./gradlew assembleRelease` in `frontend/`.
+Locally, set `WHATSTHERE_KEYSTORE`, `WHATSTHERE_KEYSTORE_PASSWORD`, `WHATSTHERE_KEY_ALIAS` and
+`WHATSTHERE_KEY_PASSWORD`, then run `./gradlew assembleRelease` in `frontend/`.
 
-The app is available in English and German.
+## Background
 
-## Notes
-
-- The test login is for local development/demo use only.
+The original course specification and project report are in `frontend/project-specification.md`
+and `frontend/project-report/`. [`docs/ROADMAP.md`](docs/ROADMAP.md) records the decisions made
+while turning the course project into a self-hosted app.

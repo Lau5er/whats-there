@@ -1,0 +1,5 @@
+# Caddy gets and renews the HTTPS certificate itself and sets X-Forwarded-* headers by default.
+# Caddy on the same host: reverse_proxy 127.0.0.1:8080 (the PORT from .env).
+whatsthere.example.com {
+    reverse_proxy 127.0.0.1:8080
+}

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using WhatsThere.Api.Data;
 using WhatsThere.Api.Models;
@@ -32,6 +33,7 @@ public class HouseholdsController(AppDbContext db) : HouseholdsControllerBase
         return Ok(await DtoAsync(household.Id));
     }
 
+    [EnableRateLimiting("auth")]
     public override async Task<ActionResult<HouseholdDto>> JoinHousehold(JoinHouseholdRequest body)
     {
         await using var tx = await db.Database.BeginTransactionAsync(Ct);

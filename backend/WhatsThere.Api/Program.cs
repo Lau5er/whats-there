@@ -1,4 +1,6 @@
 using System.Text;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -10,7 +12,7 @@ using WhatsThere.Api.Services;
 using WhatsThere.Api.Services.Products;
 using WhatsThere.Api.Services.Sync;
 
-var isCli = args is ["create-user", ..];
+var isCli = args is ["create-user", ..] or ["backup", ..];
 var builder = WebApplication.CreateBuilder(isCli ? [] : args);
 
 // Add services to the container.
@@ -58,6 +60,24 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddAuthorization();
+
+// Login, registration and invite codes: slow down password and code guessing per client IP.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+});
+
+// Behind a reverse proxy the client IP and scheme come from X-Forwarded-* headers. Every proxy is
+// trusted: compose only publishes the API on 127.0.0.1, so the proxy is the only way in.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.Converters.Add(
@@ -76,7 +96,9 @@ using (var scope = app.Services.CreateScope())
 }
 
 if (isCli)
-    return await Cli.CreateUserAsync(app.Services, args[1..]);
+    return args[0] == "backup"
+        ? await Cli.BackupAsync(app.Services, args[1..])
+        : await Cli.CreateUserAsync(app.Services, args[1..]);
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -110,10 +132,8 @@ if (app.Environment.IsDevelopment())
     }
 }
 
-if (!app.Environment.IsDevelopment())
-{
-    app.UseHttpsRedirection();
-}
+app.UseForwardedHeaders();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

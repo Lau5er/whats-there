@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using WhatsThere.Api.Data;
@@ -15,6 +16,7 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
 {
     private readonly JwtOptions _jwt = options.Value;
 
+    [EnableRateLimiting("auth")]
     public override async Task<ActionResult<TokenResponse>> Login(LoginRequest body)
     {
         var user = await db.Users.SingleOrDefaultAsync(u => u.Username == body.Username);
@@ -24,6 +26,7 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
         return Ok(await IssueTokensAsync(user));
     }
 
+    [EnableRateLimiting("auth")]
     public override async Task<ActionResult<TokenResponse>> Register(RegisterRequest body)
     {
         var ct = HttpContext.RequestAborted;
