@@ -19,7 +19,7 @@ import de.lau5er.whatsthere.ui.theme.TextMedium
 
 @Composable
 fun AddItemDialog(
-    barcode: String,
+    barcode: String?, // null = entered by hand
     suggestedName: String?,
     lookupMessage: String? = null,
     stores: List<StoreWithLocations> = emptyList(),
@@ -40,7 +40,7 @@ fun AddItemDialog(
         title = { Text(stringResource(R.string.add_item)) },
         text = {
             Column {
-                Text(
+                if (barcode != null) Text(
                     text = stringResource(R.string.barcode_value, barcode),
                     color = TextMedium,
                     fontSize = 12.sp
@@ -99,7 +99,8 @@ fun EditShoppingItemDialog(
     item: ShoppingItem,
     stores: List<StoreWithLocations>,
     onConfirm: (String, Int, String?) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onScanBarcode: () -> Unit = {}
 ) {
     var name by remember(item.id) { mutableStateOf(item.name) }
     var quantityText by remember(item.id) { mutableStateOf(item.quantity.toString()) }
@@ -131,6 +132,10 @@ fun EditShoppingItemDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
+                // Added by name: scan the product later to link its barcode, name and picture.
+                TextButton(onClick = onScanBarcode) {
+                    Text(stringResource(if (item.barcode == null) R.string.scan_to_link else R.string.scan_to_replace))
+                }
             }
         },
         confirmButton = {

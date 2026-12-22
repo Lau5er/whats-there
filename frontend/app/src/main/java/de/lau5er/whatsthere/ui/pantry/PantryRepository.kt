@@ -40,8 +40,10 @@ class PantryRepository(
         householdId: String, name: String, quantity: Int, barcode: String?, imageUrl: String?, storeId: String?
     ) = withContext(Dispatchers.IO) {
         require(name.isNotBlank()) { "Item name must not be blank." }
-        require(quantity > 0) { "Item quantity must be greater than zero." }
+        require(quantity >= 0) { "Item quantity must not be negative." }
         val existing = dao.findMatchingActive(householdId, name.trim(), barcode, storeId)
+        // Things you don't always have in stock may be added with 0; adding 0 to an existing entry changes nothing.
+        if (existing != null && quantity == 0) return@withContext
         outbox.submit(
             if (existing != null) PantryItemOp(opId = newOpId(), id = existing.id.uuid(), quantityDelta = quantity)
             else PantryItemOp(
@@ -72,6 +74,12 @@ class PantryRepository(
                 )
             )
         }
+
+    // Turns an item added by name into the scanned product: barcode, and its name and picture when known.
+    suspend fun linkBarcode(id: String, barcode: String, productName: String?, imageUrl: String?) = withContext(Dispatchers.IO) {
+        val fields = listOfNotNull("barcode", "name".takeIf { !productName.isNullOrBlank() }, "imageUrl".takeIf { imageUrl != null })
+        outbox.submit(PantryItemOp(opId = newOpId(), id = id.uuid(), fields = fields, barcode = barcode, name = productName?.trim(), imageUrl = imageUrl))
+    }
 
     suspend fun deleteItem(id: String) = withContext(Dispatchers.IO) {
         outbox.submit(PantryItemOp(opId = newOpId(), id = id.uuid(), delete = true))

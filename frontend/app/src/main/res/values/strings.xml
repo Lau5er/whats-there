@@ -241,4 +241,9 @@
     <string name="invite_hint_text">Share your pantry and lists: send them an invite link.</string>
     <string name="later">Later</string>
     <string name="err_invite">Could not create the invite</string>
+    <string name="enter_without_barcode">Enter without barcode</string>
+    <string name="scan_to_link">Scan barcode to link the product</string>
+    <string name="scan_to_replace">Scan a different barcode</string>
+    <string name="linked_to">Linked to %1$s</string>
+    <string name="barcode_saved">Barcode saved (product not found)</string>
 </resources>

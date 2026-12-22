@@ -163,6 +163,7 @@ fun AppNavigation(
                     shoppingListViewModel.addBoughtItemToPantry(item.id, item.name)
                 },
                 onFinishShopping = shoppingListViewModel::finishShopping,
+                onScanBarcode = { item -> navController.navigate("scan/link/shopping/${item.id}") },
                 onItemEdit = { item, name, quantity, storeId ->
                     shoppingListViewModel.updateItem(item.id, name, quantity, storeId)
                 },
@@ -193,6 +194,7 @@ fun AppNavigation(
                 onItemQuantityChange = { item, newQuantity ->
                     pantryViewModel.updateQuantity(item.id, newQuantity)
                 },
+                onScanBarcode = { item -> navController.navigate("scan/link/pantry/${item.id}") },
                 onItemEdit = { item, name, quantity, storeId ->
                     pantryViewModel.updateItem(item.id, name, quantity, storeId)
                 },
@@ -222,6 +224,20 @@ fun AppNavigation(
                 onDeleteLocation = storeViewModel::deleteLocation,
                 onSearchAddress = storeViewModel::autocompleteAddress,
                 operationMessages = storeViewModel.messages
+            )
+        }
+        composable("scan/link/{target}/{itemId}") { entry ->
+            val itemId = entry.arguments?.getString("itemId").orEmpty()
+            val target = entry.arguments?.getString("target")
+            ScanScreen(
+                productRepository = productRepository,
+                target = target.orEmpty(),
+                onBack = { navController.popBackStack() },
+                onBarcodeLinked = { barcode, product ->
+                    if (target == "pantry") pantryViewModel.linkBarcode(itemId, barcode, product)
+                    else shoppingListViewModel.linkBarcode(itemId, barcode, product)
+                    navController.popBackStack()
+                }
             )
         }
         composable("scan/shopping") {

@@ -65,6 +65,11 @@ class PantryViewModel(application: Application) : AndroidViewModel(application) 
     fun updateItem(id: String, name: String, quantity: Int, storeId: String?) =
         run(R.string.err_update_item) { app.pantry.updateItem(id, name, quantity, storeId) }
 
+    fun linkBarcode(id: String, barcode: String, product: de.lau5er.whatsthere.data.ProductInfo?) = run(R.string.err_update_item) {
+        app.pantry.linkBarcode(id, barcode, product?.name, product?.imageUrl)
+        _messages.send(product?.name?.let { str(R.string.linked_to, it) } ?: str(R.string.barcode_saved))
+    }
+
     fun deleteItem(id: String) = run(R.string.err_delete_item) {
         app.pantry.deleteItem(id)
     }

@@ -41,7 +41,7 @@ import coil3.request.crossfade
 
 @Composable
 fun AddPantryItemDialog(
-    barcode: String,
+    barcode: String?, // null = entered by hand
     suggestedName: String?,
     lookupMessage: String? = null,
     suggestedBrand: String? = null,
@@ -93,7 +93,7 @@ fun AddPantryItemDialog(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
-                Text(
+                if (barcode != null) Text(
                     text = stringResource(R.string.barcode_value, barcode),
                     color = TextMedium,
                     fontSize = 12.sp
@@ -172,7 +172,8 @@ fun EditPantryItemDialog(
     item: PantryItem,
     stores: List<StoreWithLocations>,
     onConfirm: (String, Int, String?) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onScanBarcode: () -> Unit = {}
 ) {
     var nameValue by remember(item.id) { mutableStateOf(TextFieldValue(item.name)) }
     var quantityValue by remember(item.id) { mutableStateOf(TextFieldValue(item.quantity.toString())) }
@@ -220,6 +221,9 @@ fun EditPantryItemDialog(
                             }
                         }
                 )
+                TextButton(onClick = onScanBarcode) {
+                    Text(stringResource(if (item.barcode == null) R.string.scan_to_link else R.string.scan_to_replace))
+                }
             }
         },
         confirmButton = {

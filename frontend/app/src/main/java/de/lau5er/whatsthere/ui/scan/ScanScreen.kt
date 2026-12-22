@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.scan
 
+import androidx.compose.material3.TextButton
 import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import de.lau5er.whatsthere.R
 import androidx.compose.ui.res.stringResource
@@ -36,8 +37,10 @@ fun ScanScreen(
     productRepository: ProductRepository,
     stores: List<StoreWithLocations> = emptyList(),
     target: String = "shopping",
-    onItemConfirmed: (name: String, quantity: Int, barcode: String, brand: String?, imageUrl: String?, storeId: String?) -> Unit,
-    onBack: () -> Unit
+    onItemConfirmed: (name: String, quantity: Int, barcode: String?, brand: String?, imageUrl: String?, storeId: String?) -> Unit = { _, _, _, _, _, _ -> },
+    onBack: () -> Unit,
+    // Set when linking an existing item: the first scanned code is handed back instead of adding an item.
+    onBarcodeLinked: ((barcode: String, product: ProductInfo?) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -60,6 +63,7 @@ fun ScanScreen(
     var suggestedProduct by remember { mutableStateOf<ProductInfo?>(null) }
     var productLookupMessage by remember { mutableStateOf<String?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var manualEntry by remember { mutableStateOf(false) }
     var cameraErrorMessage by remember { mutableStateOf<String?>(null) }
     var cameraRetryKey by remember { mutableIntStateOf(0) }
 
@@ -67,6 +71,10 @@ fun ScanScreen(
         BarcodeAnalyzer { barcode ->
             scope.launch {
                 val lookup = productRepository.lookupByBarcode(barcode)
+                if (onBarcodeLinked != null) {
+                    onBarcodeLinked(barcode, lookup.getOrNull())
+                    return@launch
+                }
                 suggestedProduct = lookup.getOrNull()
                 productLookupMessage = when {
                     lookup.isFailure -> context.getString(R.string.product_lookup_failed)
@@ -129,6 +137,14 @@ fun ScanScreen(
                         onError = { cameraErrorMessage = it },
                         modifier = Modifier.fillMaxSize()
                     )
+                    if (onBarcodeLinked == null) {
+                        Button(
+                            onClick = { manualEntry = true },
+                            modifier = Modifier.align(Alignment.TopCenter).padding(16.dp),
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(containerColor = SurfaceWhite, contentColor = TextDark)
+                        ) { Text(stringResource(R.string.enter_without_barcode)) }
+                    }
                     Surface(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -189,8 +205,34 @@ fun ScanScreen(
                     ) {
                         Text(stringResource(R.string.grant_permission))
                     }
+                    if (onBarcodeLinked == null) {
+                        TextButton(onClick = { manualEntry = true }) { Text(stringResource(R.string.enter_without_barcode)) }
+                    }
                 }
             }
+        }
+    }
+
+    // Entered by hand: the same dialogs without a barcode.
+    if (manualEntry) {
+        when (target) {
+            "pantry" -> AddPantryItemDialog(
+                barcode = null, suggestedName = null, lookupMessage = null, suggestedBrand = null,
+                suggestedImageUrl = null, stores = stores,
+                onConfirm = { name, quantity, storeId ->
+                    manualEntry = false
+                    onItemConfirmed(name, quantity, null, null, null, storeId)
+                },
+                onDismiss = { manualEntry = false }
+            )
+            else -> AddItemDialog(
+                barcode = null, suggestedName = null, lookupMessage = null, stores = stores,
+                onConfirm = { name, quantity, storeId ->
+                    manualEntry = false
+                    onItemConfirmed(name, quantity, null, null, null, storeId)
+                },
+                onDismiss = { manualEntry = false }
+            )
         }
     }
 
