@@ -15,6 +15,13 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+val gitDescribe: String = runCatching {
+    providers.exec {
+        commandLine("git", "describe", "--tags", "--always", "--dirty")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim()
+}.getOrNull()?.takeIf { it.isNotEmpty() } ?: "unknown"
+
 android {
     namespace = "de.lau5er.whatsthere"
     compileSdk {
@@ -27,7 +34,8 @@ android {
         targetSdk = 37
         // Set by the release workflow from the git tag (v1.2.0 -> 1.2.0) and its run number.
         versionCode = providers.gradleProperty("appVersionCode").orNull?.toInt() ?: 1
-        versionName = providers.gradleProperty("appVersionName").orNull ?: "0.0.0-dev"
+        // Releases pass the tag; local builds show where they come from, e.g. "dev-1.0.0-3-gc8216d7" or "dev-c8216d7".
+        versionName = providers.gradleProperty("appVersionName").orNull ?: "dev-$gitDescribe"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
