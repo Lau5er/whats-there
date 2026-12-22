@@ -7,12 +7,13 @@ namespace WhatsThere.Api.Services;
 
 public static partial class Users
 {
-    [GeneratedRegex("^[A-Za-z0-9_.-]{3,32}$")]
+    // Letters of any language (Jürgen, Zoë), digits and _ . -; no spaces, since it is a login name.
+    [GeneratedRegex(@"^[\p{L}\p{N}_.-]{3,32}$")]
     private static partial Regex UsernamePattern();
 
     // Returns an error message, or null when valid. The API checks the same rules via openapi.yaml.
     public static string? Validate(string username, string password) =>
-        !UsernamePattern().IsMatch(username) ? "Username must be 3-32 characters: letters, digits, _ . -"
+        !UsernamePattern().IsMatch(username) ? "Username must be 3-32 characters: letters, digits, _ . - (no spaces)"
         : password.Length is < 8 or > 128 ? "Password must be 8-128 characters"
         : null;
 

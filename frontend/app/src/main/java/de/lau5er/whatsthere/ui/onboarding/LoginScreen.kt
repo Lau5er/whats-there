@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui.onboarding
 
+import de.lau5er.whatsthere.network.AuthException
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,6 +55,7 @@ fun LoginScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     val canSubmit = username.isNotBlank() && password.isNotBlank() && !isLoading &&
         (!isRegistering || isSetup || inviteCode.isNotBlank())
@@ -81,6 +84,9 @@ fun LoginScreen(
             onValueChange = { username = it },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.username)) },
+            supportingText = if (isRegistering) {
+                { Text(stringResource(R.string.username_rules)) }
+            } else null,
             singleLine = true,
             enabled = !isLoading,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
@@ -132,7 +138,7 @@ fun LoginScreen(
                             password = ""
                             onLoggedIn()
                         }
-                        .onFailure { errorMessage = it.message }
+                        .onFailure { errorMessage = context.getString(it.authMessage()) }
                 }
             },
             enabled = canSubmit,
@@ -178,3 +184,14 @@ fun LoginScreen(
         }
     }
 }
+
+private fun Throwable.authMessage(): Int = when ((this as? AuthException)?.reason) {
+    AuthException.Reason.WRONG_CREDENTIALS -> R.string.err_wrong_credentials
+    AuthException.Reason.USERNAME_INVALID -> R.string.username_rules
+    AuthException.Reason.PASSWORD_INVALID -> R.string.password_rules
+    AuthException.Reason.USERNAME_TAKEN -> R.string.err_username_taken
+    AuthException.Reason.INVITE_INVALID -> R.string.err_invite_invalid
+    AuthException.Reason.TOO_MANY_ATTEMPTS -> R.string.err_too_many_attempts
+    else -> R.string.err_server_unreachable
+}
+

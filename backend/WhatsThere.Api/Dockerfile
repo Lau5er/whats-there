@@ -11,8 +11,8 @@ COPY --from=build /app .
 # Database, backups and tile cache live in /data (a volume), owned by the non-root app user.
 RUN mkdir /data && chown "$APP_UID" /data
 USER $APP_UID
-ENV ASPNETCORE_URLS=http://+:8080 \
-    ConnectionStrings__DefaultConnection="Data Source=/data/whatsthere.db" \
+# The aspnet image already listens on port 8080 (ASPNETCORE_HTTP_PORTS).
+ENV ConnectionStrings__DefaultConnection="Data Source=/data/whatsthere.db" \
     Geoapify__TileCacheDir=/data/tile-cache
 VOLUME /data
 EXPOSE 8080

@@ -3,16 +3,19 @@
 # Load the image first (docker load -i whatsthere-api-<version>-amd64.tar), then: docker compose up -d
 services:
   api:
-    image: whatsthere-api:1.0.0
+    image: whatsthere-api:1.0.1
     container_name: whatsthere-api
     restart: unless-stopped
     env_file: .env
+    # Runs as your NAS user so it can write to ./data (see PUID/PGID in .env).
+    user: "${PUID:-1000}:${PGID:-1000}"
     ports:
       # Point your reverse proxy or tunnel at http://<NAS-IP>:8080.
       # BIND_ADDRESS=127.0.0.1 in .env limits this to the NAS itself (proxy running on the NAS).
       - "${BIND_ADDRESS:-0.0.0.0}:${PORT:-8080}:8080"
     volumes:
-      - whatsthere-data:/data
+      # Database, backups and map cache, in the folder next to this file.
+      - ./data:/data
     # Optional: if your proxy or cloudflared runs as a container, join its Docker network and use
     # http://whatsthere-api:8080 there instead (then the ports entry above can go). Uncomment both blocks:
     # networks:
@@ -22,6 +25,3 @@ services:
 #   proxy:
 #     external: true
 #     name: my-proxy-network   # docker inspect <proxy-container> → Networks
-
-volumes:
-  whatsthere-data:
