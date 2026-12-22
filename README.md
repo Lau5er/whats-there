@@ -15,7 +15,7 @@ West), then finished into an app a family can actually run.
 - **Households:** share a pantry with your family. A user can belong to several households.
 - **Shopping lists:** as many as you like, each private or shared with a household.
 - **Barcode scanning:** product names, pictures, Nutri-Score, allergens and nutrition come from
-  Open Food Facts, cached on your server. Tap a product picture for the details.
+  Open Food Facts, cached on your server and refreshed monthly. Tap a product picture for the details.
 - **Aisles and notes:** items are grouped by store aisle (set automatically for scanned products)
   and can carry a note such as "the organic one".
 - **Restock:** give a pantry item a target amount and it lands on the shopping list when it runs low.

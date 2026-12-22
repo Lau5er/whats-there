@@ -49,6 +49,40 @@ public class ProductControllerTest
     }
 
     [Fact]
+    public async Task GetProduct_RefreshesProductsOlderThanAMonth()
+    {
+        await using var database = await CreateDatabase();
+        database.Products.Add(new Product { Barcode = Barcode, Name = "Old recipe", DetailsFetchedAt = DateTime.UtcNow.AddDays(-31) });
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var clientFactory = new StubHttpClientFactory(_ =>
+            JsonResponse("""{"product":{"code":"4001724033501","product_name":"New recipe","nutriscore_grade":"b"}}"""));
+
+        var result = await CreateController(database, clientFactory).GetProduct(Barcode);
+
+        var response = Assert.IsType<ProductResponse>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(("New recipe", "b"), (response.Name, response.NutriScore));
+        var cached = await database.Products.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
+        Assert.True(cached.DetailsFetchedAt > DateTime.UtcNow.AddMinutes(-1));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetProduct_KeepsServingOldDataWhileOpenFoodFactsIsDown(bool unreachable)
+    {
+        await using var database = await CreateDatabase();
+        database.Products.Add(new Product { Barcode = Barcode, Name = "Old but fine", DetailsFetchedAt = DateTime.UtcNow.AddDays(-90) });
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var clientFactory = new StubHttpClientFactory(_ => unreachable
+            ? throw new HttpRequestException("no route to host")
+            : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+        var result = await CreateController(database, clientFactory).GetProduct(Barcode);
+
+        Assert.Equal("Old but fine", Assert.IsType<ProductResponse>(Assert.IsType<OkObjectResult>(result.Result).Value).Name);
+    }
+
+    [Fact]
     public async Task GetProduct_FetchesAndCachesProduct_WhenNotLocallyCached()
     {
         // Arrange

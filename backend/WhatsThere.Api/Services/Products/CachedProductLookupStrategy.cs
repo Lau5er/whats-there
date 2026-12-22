@@ -6,8 +6,15 @@ namespace WhatsThere.Api.Services.Products;
 
 public sealed class CachedProductLookupStrategy(AppDbContext db) : IProductLookupStrategy
 {
-    public Task<Product?> FindAsync(string barcode, CancellationToken cancellationToken) =>
-        // Rows cached before product details existed fall through to Open Food Facts once.
-        db.Products.AsNoTracking()
-            .FirstOrDefaultAsync(product => product.Barcode == barcode && product.DetailsFetchedAt != null, cancellationToken);
+    // Products change now and then (recipes, Nutri-Score updates, community fixes): refresh after a month.
+    public static readonly TimeSpan MaxAge = TimeSpan.FromDays(30);
+
+    public static bool IsFresh(Product product) => product.DetailsFetchedAt > DateTime.UtcNow - MaxAge;
+
+    public async Task<Product?> FindAsync(string barcode, CancellationToken cancellationToken)
+    {
+        // Older rows, and rows from before product details existed, fall through to Open Food Facts.
+        var product = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Barcode == barcode, cancellationToken);
+        return product is not null && IsFresh(product) ? product : null;
+    }
 }

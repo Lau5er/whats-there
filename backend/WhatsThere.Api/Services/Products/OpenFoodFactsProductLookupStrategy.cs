@@ -35,25 +35,35 @@ public sealed class OpenFoodFactsProductLookupStrategy(
                 new AuthenticationHeaderValue("Basic", credentials);
         }
 
-        using var response = await httpClient.GetAsync(url, cancellationToken);
+        HttpResponseMessage response;
+        try
+        {
+            response = await httpClient.GetAsync(url, cancellationToken);
+        }
+        catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            logger.LogWarning("Open Food Facts unreachable for barcode {Barcode}: {Error}", barcode, e.Message);
+            return await CachedAnyAgeAsync(barcode, cancellationToken);
+        }
+        using var _ = response;
         if (!response.IsSuccessStatusCode)
         {
             logger.LogWarning(
                 "Open Food Facts returned status {StatusCode} for barcode {Barcode}",
                 response.StatusCode,
                 barcode);
-            return await CachedWithoutDetailsAsync(barcode, cancellationToken);
+            return await CachedAnyAgeAsync(barcode, cancellationToken);
         }
 
         var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
         var product = JsonSerializer.Deserialize<OpenFoodFactsResponse>(responseBody)?.Product;
         if (product is null || string.IsNullOrWhiteSpace(product.ProductName))
-            return await CachedWithoutDetailsAsync(barcode, cancellationToken);
+            return await CachedAnyAgeAsync(barcode, cancellationToken);
 
         var productBarcode = product.Code ?? barcode;
         var entity = await db.Products.FirstOrDefaultAsync(existing => existing.Barcode == productBarcode, cancellationToken);
-        if (entity is { DetailsFetchedAt: not null })
-            return entity;
+        if (entity is not null && CachedProductLookupStrategy.IsFresh(entity))
+            return entity; // refreshed by a parallel request meanwhile
         var isNew = entity is null;
         entity ??= new Product { Barcode = productBarcode };
         entity.Name = product.ProductName;
@@ -88,8 +98,8 @@ public sealed class OpenFoodFactsProductLookupStrategy(
         return entity;
     }
 
-    // Open Food Facts unavailable: an older cache entry (name and picture only) is better than nothing.
-    private Task<Product?> CachedWithoutDetailsAsync(string barcode, CancellationToken ct) =>
+    // Open Food Facts unavailable or product gone there: an older cache entry is better than nothing.
+    private Task<Product?> CachedAnyAgeAsync(string barcode, CancellationToken ct) =>
         db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Barcode == barcode, ct);
 
     private sealed record OpenFoodFactsResponse(
