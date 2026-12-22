@@ -48,6 +48,9 @@ The client records every local edit in an outbox as an op and sends all pending 
 
 Only the list owner may delete a list or change who it is shared with. Any member may edit items.
 
+Shopping items carry `createdByUserId` (set by the server on create). The app uses it to notify about
+items other members added to shared lists; it skips this on a full sync.
+
 ## Client rules
 
 1. Apply each local edit immediately to the local DB and append an op to the outbox.

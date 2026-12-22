@@ -1,5 +1,9 @@
 package de.lau5er.whatsthere.ui.shopping
 
+import de.lau5er.whatsthere.ui.UndoDeleteSnackbars
+import de.lau5er.whatsthere.ui.PendingDelete
+import androidx.compose.ui.text.font.FontStyle
+import de.lau5er.whatsthere.data.Categories
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import de.lau5er.whatsthere.ui.theme.TextMedium
@@ -80,7 +84,11 @@ data class ShoppingItem(
     val barcode: String? = null,
     val storeId: String? = null,
     val isGeneric: Boolean = true,
-    val imageUrl: String? = null
+    val imageUrl: String? = null,
+    val note: String? = null,
+    val category: String? = null,
+    val createdByUserId: String? = null,
+    val isRestock: Boolean = false
 )
 
 // After ticking item [id] (items = state before the tick): if everything above it is ticked, the
@@ -176,7 +184,12 @@ fun ShoppingListScreen(
     onAddBoughtItemToPantry: (ShoppingItem) -> Unit = {},
     onFinishShopping: () -> Unit = {},
     transferMessages: Flow<String> = emptyFlow(),
-    onItemEdit: (ShoppingItem, String, Int, String?) -> Unit = { _, _, _, _ -> },
+    onItemEdit: (ShoppingItem, String, Int, String?, String?, String?) -> Unit = { _, _, _, _, _, _ -> },
+    onItemDelete: (ShoppingItem) -> Unit = {},
+    onShowProduct: (String) -> Unit = {},
+    pendingDeletes: Flow<PendingDelete> = emptyFlow(),
+    onUndoDelete: (String) -> Unit = {},
+    onCommitDelete: (String) -> Unit = {},
     selectedStoreId: String? = null,
     onStoreFilterChange: (String?) -> Unit = {},
     isSyncing: Boolean = false,
@@ -204,6 +217,7 @@ fun ShoppingListScreen(
     var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
     val searchFocusRequester = remember { FocusRequester() }
     val snackbarHostState = remember { SnackbarHostState() }
+    UndoDeleteSnackbars(pendingDeletes, snackbarHostState, onUndoDelete, onCommitDelete)
     LaunchedEffect(transferMessages) {
         transferMessages.collect { message ->
             snackbarHostState.showSnackbar(message)
@@ -473,15 +487,30 @@ fun ShoppingListScreen(
                 }
             }
 
-            items(filteredItems, key = { it.id }) { item ->
+            // Grouped by store aisle unless the store's learned order applies.
+            val rows = shoppingRows(filteredItems, grouped = !isSmartOrdered)
+            val displayed = rows.filterIsInstance<ShoppingRow.Item>().map { it.item }
+            items(rows, key = { it.key }) { row ->
+                if (row is ShoppingRow.Header) {
+                    Text(
+                        stringResource(Categories.label(row.category)),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TurquoiseDark,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                    return@items
+                }
+                val item = (row as ShoppingRow.Item).item
                 ShoppingItemCard(
                     item = item,
                     storeName = stores.firstOrNull { it.chain.id == item.storeId }?.chain?.name,
+                    onImageClick = { item.barcode?.let(onShowProduct) },
                     onBoughtChange = { checked ->
                         // Ticking off top to bottom keeps the next open items in view.
-                        if (checked) autoScrollTarget(filteredItems, item.id)?.let { index ->
-                            val headerItems = 2 + listOf(listName == null, isSmartOrdered, isSearching && searchQuery.isNotEmpty()).count { it }
-                            scrollScope.launch { listState.animateScrollToItem(headerItems + index) }
+                        if (checked) autoScrollTarget(displayed, item.id)?.let { index ->
+                            val headerItems = listState.layoutInfo.totalItemsCount - rows.size
+                            val target = displayed[index].id
+                            scrollScope.launch { listState.animateScrollToItem(headerItems + rows.indexOfFirst { it.key == target }) }
                         }
                         shoppingItems = shoppingItems.mapIndexed { i, current ->
                             if (current.id == item.id) current.copy(isBought = checked) else current
@@ -502,13 +531,17 @@ fun ShoppingListScreen(
             item = item,
             stores = stores,
             onDismiss = { editingItem = null },
-            onConfirm = { name, quantity, storeId ->
-                onItemEdit(item, name, quantity, storeId)
+            onConfirm = { name, quantity, storeId, note, category ->
+                onItemEdit(item, name, quantity, storeId, note, category)
                 editingItem = null
             },
             onScanBarcode = {
                 editingItem = null
                 onScanBarcode(item)
+            },
+            onDelete = {
+                editingItem = null
+                onItemDelete(item)
             }
         )
     }
@@ -604,6 +637,7 @@ fun Header(itemCount: Int) {
 fun ShoppingItemCard(
     item: ShoppingItem,
     storeName: String? = null,
+    onImageClick: () -> Unit = {},
     onBoughtChange: (Boolean) -> Unit = {},
     onAddToPantry: () -> Unit = {},
     onEdit: () -> Unit = {}
@@ -635,7 +669,7 @@ fun ShoppingItemCard(
                     model = url,
                     contentDescription = stringResource(R.string.product_image),
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(6.dp))
+                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).clickable(onClick = onImageClick)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
             }
@@ -659,6 +693,12 @@ fun ShoppingItemCard(
                         maxLines = 1,
                         softWrap = false
                     )
+                }
+                if (!item.note.isNullOrBlank()) {
+                    Text(item.note, fontSize = 13.sp, color = TextMedium, fontStyle = FontStyle.Italic, maxLines = 2)
+                }
+                if (item.isRestock) {
+                    Text(stringResource(R.string.restock_label), fontSize = 11.sp, color = TurquoiseDark)
                 }
                 if (storeName != null) {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -737,4 +777,19 @@ fun BottomBar(
             Text(stringResource(R.string.pantry), fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
     }
+}
+
+sealed interface ShoppingRow {
+    val key: String
+    data class Header(val category: String?) : ShoppingRow { override val key = "header-$category" }
+    data class Item(val item: ShoppingItem) : ShoppingRow { override val key = item.id }
+}
+
+// Aisle headers in store order (uncategorized last); without any category, or when not grouped, a flat list.
+internal fun shoppingRows(items: List<ShoppingItem>, grouped: Boolean): List<ShoppingRow> {
+    if (!grouped || items.none { it.category != null }) return items.map(ShoppingRow::Item)
+    val order = Categories.all + listOf<String?>(null)
+    return items.groupBy { it.category.takeIf { c -> c in Categories.all } }
+        .toSortedMap(compareBy { order.indexOf(it) })
+        .flatMap { (category, group) -> listOf(ShoppingRow.Header(category)) + group.map(ShoppingRow::Item) }
 }

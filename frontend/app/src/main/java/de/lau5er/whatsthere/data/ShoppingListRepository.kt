@@ -22,7 +22,10 @@ class ShoppingListRepository(private val db: AppDatabase, private val outbox: Ou
         dao.observeActive(listId).map { entities -> entities.map { it.toShoppingItem() } }
 
     // Adding an item that is already on the list (same name/barcode and store) raises its quantity instead.
-    suspend fun add(listId: String, name: String, quantity: Int, barcode: String?, storeId: String? = null) =
+    suspend fun add(
+        listId: String, name: String, quantity: Int, barcode: String?, storeId: String? = null,
+        note: String? = null, category: String? = null
+    ) =
         withContext(Dispatchers.IO) {
             require(name.isNotBlank()) { "Item name must not be blank." }
             require(quantity > 0) { "Item quantity must be greater than zero." }
@@ -31,8 +34,9 @@ class ShoppingListRepository(private val db: AppDatabase, private val outbox: Ou
                 if (existing != null) ShoppingItemOp(opId = newOpId(), id = existing.id.uuid(), quantityDelta = quantity)
                 else ShoppingItemOp(
                     opId = newOpId(), id = UUID.randomUUID(),
-                    fields = listOf("listId", "name", "barcode", "storeId"),
+                    fields = listOf("listId", "name", "barcode", "storeId", "note", "category"),
                     listId = listId.uuid(), name = name.trim(), barcode = barcode, storeId = storeId?.uuid(),
+                    note = note?.trim()?.ifEmpty { null }, category = category,
                     quantityDelta = quantity
                 )
             )
@@ -42,23 +46,26 @@ class ShoppingListRepository(private val db: AppDatabase, private val outbox: Ou
         outbox.submit(ShoppingItemOp(opId = newOpId(), id = id.uuid(), fields = listOf("isBought"), isBought = checked))
     }
 
-    suspend fun update(id: String, name: String, quantity: Int, storeId: String?) = withContext(Dispatchers.IO) {
+    suspend fun update(id: String, name: String, quantity: Int, storeId: String?, note: String?, category: String?) = withContext(Dispatchers.IO) {
         require(name.isNotBlank()) { "Item name must not be blank." }
         require(quantity > 0) { "Item quantity must be greater than zero." }
         val existing = dao.getById(id) ?: throw IllegalArgumentException("Shopping item not found: $id")
         outbox.submit(
             ShoppingItemOp(
-                opId = newOpId(), id = id.uuid(), fields = listOf("name", "storeId"),
-                name = name.trim(), storeId = storeId?.uuid(),
+                opId = newOpId(), id = id.uuid(), fields = listOf("name", "storeId", "note", "category"),
+                name = name.trim(), storeId = storeId?.uuid(), note = note?.trim()?.ifEmpty { null }, category = category,
                 quantityDelta = (quantity - existing.quantity).takeIf { it != 0 }
             )
         )
     }
 
     // Turns an item added by name into the scanned product (its picture follows from the server's product cache).
-    suspend fun linkBarcode(id: String, barcode: String, productName: String?) = withContext(Dispatchers.IO) {
-        val fields = listOfNotNull("barcode", "name".takeIf { !productName.isNullOrBlank() })
-        outbox.submit(ShoppingItemOp(opId = newOpId(), id = id.uuid(), fields = fields, barcode = barcode, name = productName?.trim()))
+    suspend fun linkBarcode(id: String, barcode: String, productName: String?, category: String?) = withContext(Dispatchers.IO) {
+        val keepCategory = dao.getById(id)?.category != null
+        val fields = listOfNotNull(
+            "barcode", "name".takeIf { !productName.isNullOrBlank() }, "category".takeIf { category != null && !keepCategory }
+        )
+        outbox.submit(ShoppingItemOp(opId = newOpId(), id = id.uuid(), fields = fields, barcode = barcode, name = productName?.trim(), category = category))
     }
 
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
@@ -99,6 +106,10 @@ class ShoppingListRepository(private val db: AppDatabase, private val outbox: Ou
         barcode = barcode,
         storeId = storeId,
         isGeneric = storeId == null,
-        imageUrl = imageUrl
+        imageUrl = imageUrl,
+        note = note,
+        category = category,
+        createdByUserId = createdByUserId,
+        isRestock = restockForPantryItemId != null
     )
 }

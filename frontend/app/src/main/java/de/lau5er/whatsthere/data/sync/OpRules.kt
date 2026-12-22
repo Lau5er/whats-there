@@ -80,6 +80,8 @@ object OpRules {
             listId = if (f.has("listId")) op.listId.toString() else base.listId,
             name = if (f.has("name")) op.name.orEmpty() else base.name,
             barcode = if (f.has("barcode")) op.barcode else base.barcode,
+            note = if (f.has("note")) op.note else base.note,
+            category = if (f.has("category")) op.category else base.category,
             isBought = if (f.has("isBought")) op.isBought == true else base.isBought,
             storeId = if (f.has("storeId")) op.storeId?.toString() else base.storeId,
             quantity = (base.quantity + (op.quantityDelta ?: 0)).coerceAtLeast(0),

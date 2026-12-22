@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui.pantry
 
+import de.lau5er.whatsthere.ui.UndoDeleteSnackbars
+import de.lau5er.whatsthere.ui.PendingDelete
 import androidx.compose.material.icons.filled.QrCodeScanner
 import de.lau5er.whatsthere.ui.theme.TurquoiseDark
 import de.lau5er.whatsthere.ui.theme.OnTurquoise
@@ -161,7 +163,11 @@ fun PantryScreen(
     onSelectHousehold: (String) -> Unit = {},
     onHouseholdsClick: () -> Unit = {},
     onScanBarcode: (PantryItem) -> Unit = {},
-    onConsumeClick: () -> Unit = {}
+    onConsumeClick: () -> Unit = {},
+    onShowProduct: (String) -> Unit = {},
+    pendingDeletes: Flow<PendingDelete> = emptyFlow(),
+    onUndoDelete: (String) -> Unit = {},
+    onCommitDelete: (String) -> Unit = {}
 ) {
     var pantryItems by remember(items) { mutableStateOf(items) }
     var householdMenuExpanded by remember { mutableStateOf(false) }
@@ -170,10 +176,10 @@ fun PantryScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<PantryItem?>(null) }
     var addingToShoppingList by remember { mutableStateOf<PantryItem?>(null) }
-    var deletingItem by remember { mutableStateOf<PantryItem?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val searchFocusRequester = remember { FocusRequester() }
+    UndoDeleteSnackbars(pendingDeletes, snackbarHostState, onUndoDelete, onCommitDelete)
     LaunchedEffect(operationMessages) {
         operationMessages.collect { message ->
             snackbarHostState.showSnackbar(message)
@@ -392,7 +398,8 @@ fun PantryScreen(
                         }
                         onItemQuantityChange(item, newQuantity)
                     },
-                    onDelete = { deletingItem = item },
+                    onDelete = { onItemDelete(item) },
+                    onImageClick = { item.barcode?.let(onShowProduct) },
                     onAddToShoppingList = {
                         addingToShoppingList = item
                     },
@@ -429,25 +436,6 @@ fun PantryScreen(
         )
     }
 
-    deletingItem?.let { item ->
-        AlertDialog(
-            onDismissRequest = { deletingItem = null },
-            title = { Text(stringResource(R.string.delete_item_title)) },
-            text = { Text(stringResource(R.string.delete_pantry_item_text, item.name)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pantryItems = pantryItems.filterNot { it.id == item.id }
-                        onItemDelete(item)
-                        deletingItem = null
-                    }
-                ) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deletingItem = null }) { Text(stringResource(R.string.cancel)) }
-            }
-        )
-    }
 }
 
 @Composable
@@ -481,7 +469,8 @@ fun PantryItemCard(
     onQuantityChange: (Int) -> Unit = {},
     onDelete: () -> Unit = {},
     onAddToShoppingList: () -> Unit = {},
-    onEdit: () -> Unit = {}
+    onEdit: () -> Unit = {},
+    onImageClick: () -> Unit = {}
 ) {
     Card(
         modifier = Modifier
@@ -504,7 +493,8 @@ fun PantryItemCard(
                     Box(
                         modifier = Modifier
                             .size(60.dp)
-                            .clip(RoundedCornerShape(8.dp)),
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onImageClick),
                         contentAlignment = Alignment.Center
                     ) {
                         AsyncImage(
@@ -638,7 +628,7 @@ fun PantryItemCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
-                            contentDescription = stringResource(R.string.delete_item_title),
+                            contentDescription = stringResource(R.string.delete),
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(20.dp)
                         )

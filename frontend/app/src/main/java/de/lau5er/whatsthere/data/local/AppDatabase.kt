@@ -18,7 +18,7 @@ import androidx.room.RoomDatabase
         PendingOpEntity::class,
         SyncMetaEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

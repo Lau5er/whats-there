@@ -16,7 +16,15 @@ class ProductRepository(private val apiFactory: ApiFactory) {
                             barcode = it.barcode,
                             name = it.name,
                             brand = it.brand,
-                            imageUrl = it.imageUrl?.toString()
+                            imageUrl = it.imageUrl?.toString(),
+                            quantity = it.quantity,
+                            nutriScore = it.nutriScore,
+                            novaGroup = it.novaGroup,
+                            environmentalScore = it.environmentalScore,
+                            ingredients = it.ingredients,
+                            allergens = it.allergens.orEmpty(),
+                            category = it.category,
+                            nutrition = it.nutrition
                         )
                     }
                 )
@@ -35,5 +43,13 @@ data class ProductInfo(
     val barcode: String,
     val name: String,
     val brand: String?,
-    val imageUrl: String?
+    val imageUrl: String?,
+    val quantity: String? = null,
+    val nutriScore: String? = null,
+    val novaGroup: Int? = null,
+    val environmentalScore: String? = null,
+    val ingredients: String? = null,
+    val allergens: List<String> = emptyList(),
+    val category: String? = null,
+    val nutrition: de.lau5er.whatsthere.network.model.NutritionDto? = null
 )

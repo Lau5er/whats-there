@@ -28,6 +28,7 @@ public class ProductControllerTest
             Barcode = Barcode,
             Name = "Cached product",
             Brand = "Cached brand",
+            DetailsFetchedAt = DateTime.UtcNow,
             ImageUrl = "https://example.com/product.jpg"
         });
         await database.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -73,7 +74,9 @@ public class ProductControllerTest
         Assert.Equal(1, clientFactory.RequestCount);
         Assert.NotNull(capturedRequest);
         Assert.Equal(
-            $"https://off.example/api/v3.6/product/{Barcode}.json?fields=code,product_name,brands,image_url",
+            $"https://off.example/api/v3.6/product/{Barcode}.json?fields=code,product_name,brands,image_url,quantity," +
+            "nutriscore_grade,nova_group,environmental_score_grade,ingredients_text,ingredients_text_de,ingredients_text_en," +
+            "allergens_tags,categories_tags,nutrition",
             capturedRequest.RequestUri?.ToString());
         Assert.Contains("WhatsThere.Tests/1.0", capturedRequest.Headers.UserAgent.ToString());
 

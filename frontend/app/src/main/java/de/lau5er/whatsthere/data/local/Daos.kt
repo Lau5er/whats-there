@@ -15,6 +15,12 @@ interface HouseholdDao {
     @Query("SELECT * FROM household_members ORDER BY username COLLATE NOCASE")
     fun observeMembers(): Flow<List<HouseholdMemberEntity>>
 
+    @Query("SELECT username FROM household_members WHERE userId = :userId LIMIT 1")
+    suspend fun usernameOf(userId: String): String?
+
+    @Query("SELECT * FROM households ORDER BY name COLLATE NOCASE")
+    suspend fun all(): List<HouseholdEntity>
+
     @Query("SELECT id FROM households")
     suspend fun ids(): List<String>
 
@@ -38,6 +44,9 @@ interface ShoppingListDao {
 
     @Query("SELECT * FROM shopping_lists WHERE id = :id")
     suspend fun getById(id: String): ShoppingListEntity?
+
+    @Query("SELECT * FROM shopping_lists WHERE isDeleted = 0 ORDER BY name COLLATE NOCASE")
+    suspend fun allActive(): List<ShoppingListEntity>
 
     @Query("SELECT id FROM shopping_lists")
     suspend fun ids(): List<String>
@@ -68,6 +77,21 @@ interface ShoppingListItemDao {
         """
     )
     suspend fun findMatchingActive(listId: String, name: String, barcode: String?, storeId: String?): ShoppingListItemEntity?
+
+    // Names typed before (shopping list and pantry), for suggestions while typing.
+    @Query(
+        """
+        SELECT name FROM (
+            SELECT name, updatedAt FROM shopping_list_items WHERE name LIKE :prefix || '%'
+            UNION ALL
+            SELECT customName AS name, updatedAt FROM pantry_items WHERE customName LIKE :prefix || '%'
+        ) GROUP BY name COLLATE NOCASE ORDER BY MAX(updatedAt) DESC LIMIT 4
+        """
+    )
+    suspend fun suggestNames(prefix: String): List<String>
+
+    @Query("SELECT * FROM shopping_list_items WHERE isDeleted = 0 ORDER BY createdAt")
+    suspend fun allActive(): List<ShoppingListItemEntity>
 
     @Query("SELECT * FROM shopping_list_items WHERE isBought = 1 AND isDeleted = 0 AND listId = :listId")
     suspend fun getBoughtActive(listId: String): List<ShoppingListItemEntity>
@@ -101,6 +125,9 @@ interface PantryItemDao {
         """
     )
     suspend fun findMatchingActive(householdId: String, name: String, barcode: String?, storeId: String?): PantryItemEntity?
+
+    @Query("SELECT * FROM pantry_items WHERE isDeleted = 0 ORDER BY customName COLLATE NOCASE")
+    suspend fun allActive(): List<PantryItemEntity>
 
     @Query("SELECT * FROM pantry_items WHERE isDeleted = 0 AND householdId = :householdId AND barcode = :barcode ORDER BY quantity DESC LIMIT 1")
     suspend fun findByBarcode(householdId: String, barcode: String): PantryItemEntity?

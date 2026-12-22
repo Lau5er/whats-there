@@ -16,7 +16,9 @@ public sealed class OpenFoodFactsProductLookupStrategy(
     ILogger<OpenFoodFactsProductLookupStrategy> logger,
     IOptions<OpenFoodFactsOptions> openFoodFactsOptions) : IProductLookupStrategy
 {
-    private const string ProductFields = "code,product_name,brands,image_url";
+    private const string ProductFields =
+        "code,product_name,brands,image_url,quantity,nutriscore_grade,nova_group,environmental_score_grade," +
+        "ingredients_text,ingredients_text_de,ingredients_text_en,allergens_tags,categories_tags,nutrition";
     private readonly OpenFoodFactsOptions _openFoodFacts = openFoodFactsOptions.Value;
 
     public async Task<Product?> FindAsync(string barcode, CancellationToken cancellationToken)
@@ -40,47 +42,55 @@ public sealed class OpenFoodFactsProductLookupStrategy(
                 "Open Food Facts returned status {StatusCode} for barcode {Barcode}",
                 response.StatusCode,
                 barcode);
-            return null;
+            return await CachedWithoutDetailsAsync(barcode, cancellationToken);
         }
 
         var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
         var product = JsonSerializer.Deserialize<OpenFoodFactsResponse>(responseBody)?.Product;
         if (product is null || string.IsNullOrWhiteSpace(product.ProductName))
-            return null;
+            return await CachedWithoutDetailsAsync(barcode, cancellationToken);
 
         var productBarcode = product.Code ?? barcode;
-        var existingProduct = await db.Products.AsNoTracking()
-            .FirstOrDefaultAsync(existing => existing.Barcode == productBarcode, cancellationToken);
-        if (existingProduct is not null)
-            return existingProduct;
+        var entity = await db.Products.FirstOrDefaultAsync(existing => existing.Barcode == productBarcode, cancellationToken);
+        if (entity is { DetailsFetchedAt: not null })
+            return entity;
+        var isNew = entity is null;
+        entity ??= new Product { Barcode = productBarcode };
+        entity.Name = product.ProductName;
+        entity.Brand = product.Brands;
+        entity.ImageUrl = product.ImageUrl;
+        entity.Quantity = product.Quantity;
+        entity.NutriScore = product.NutriScoreGrade is "a" or "b" or "c" or "d" or "e" ? product.NutriScoreGrade : null;
+        entity.NovaGroup = product.NovaGroup is >= 1 and <= 4 ? product.NovaGroup : null;
+        entity.EnvironmentalScore = product.EnvironmentalScoreGrade is "a" or "b" or "c" or "d" or "e" or "f" ? product.EnvironmentalScoreGrade : null;
+        entity.Ingredients = new[] { product.IngredientsTextDe, product.IngredientsTextEn, product.IngredientsText }
+            .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));
+        entity.Allergens = product.AllergensTags is { Count: > 0 } allergens
+            ? string.Join(",", allergens.Select(tag => tag[(tag.IndexOf(':') + 1)..]))
+            : null;
+        entity.Category = ProductCategories.FromOpenFoodFactsTags(product.CategoriesTags);
+        entity.NutritionJson = ProductNutrition.FromOpenFoodFacts(product.Nutrition);
+        entity.DetailsFetchedAt = DateTime.UtcNow;
+        if (isNew)
+            db.Products.Add(entity);
 
-        var entity = new Product
-        {
-            Barcode = productBarcode,
-            Name = product.ProductName,
-            Brand = product.Brands,
-            ImageUrl = product.ImageUrl
-        };
-
-        db.Products.Add(entity);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException) when (isNew)
         {
             db.Entry(entity).State = EntityState.Detached;
-
-            var concurrentlyCached = await db.Products.AsNoTracking()
-                .FirstOrDefaultAsync(existing => existing.Barcode == productBarcode, cancellationToken);
-            if (concurrentlyCached is null)
-                throw;
-
-            return concurrentlyCached;
+            return await db.Products.AsNoTracking()
+                .FirstOrDefaultAsync(existing => existing.Barcode == productBarcode, cancellationToken) ?? throw new InvalidOperationException("Product vanished");
         }
 
         return entity;
     }
+
+    // Open Food Facts unavailable: an older cache entry (name and picture only) is better than nothing.
+    private Task<Product?> CachedWithoutDetailsAsync(string barcode, CancellationToken ct) =>
+        db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Barcode == barcode, ct);
 
     private sealed record OpenFoodFactsResponse(
         [property: JsonPropertyName("product")] OpenFoodFactsProduct? Product);
@@ -89,5 +99,15 @@ public sealed class OpenFoodFactsProductLookupStrategy(
         [property: JsonPropertyName("code")] string? Code,
         [property: JsonPropertyName("product_name")] string? ProductName,
         [property: JsonPropertyName("brands")] string? Brands,
-        [property: JsonPropertyName("image_url")] string? ImageUrl);
+        [property: JsonPropertyName("image_url")] string? ImageUrl,
+        [property: JsonPropertyName("quantity")] string? Quantity = null,
+        [property: JsonPropertyName("nutriscore_grade")] string? NutriScoreGrade = null,
+        [property: JsonPropertyName("nova_group")] int? NovaGroup = null,
+        [property: JsonPropertyName("environmental_score_grade")] string? EnvironmentalScoreGrade = null,
+        [property: JsonPropertyName("ingredients_text")] string? IngredientsText = null,
+        [property: JsonPropertyName("ingredients_text_de")] string? IngredientsTextDe = null,
+        [property: JsonPropertyName("ingredients_text_en")] string? IngredientsTextEn = null,
+        [property: JsonPropertyName("allergens_tags")] List<string>? AllergensTags = null,
+        [property: JsonPropertyName("categories_tags")] List<string>? CategoriesTags = null,
+        [property: JsonPropertyName("nutrition")] JsonElement? Nutrition = null);
 }

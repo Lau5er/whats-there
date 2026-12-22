@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.shopping
 
+import de.lau5er.whatsthere.ui.PendingDelete
 import de.lau5er.whatsthere.network.model.InviteResponse
 import kotlinx.coroutines.flow.MutableStateFlow
 import de.lau5er.whatsthere.R
@@ -30,6 +31,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShoppingListViewModel(application: Application) : AndroidViewModel(application) {
     private val app = AppContainer.get(application)
+    private val hidden = MutableStateFlow(emptySet<String>())
+
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
@@ -46,6 +49,7 @@ class ShoppingListViewModel(application: Application) : AndroidViewModel(applica
         .combine(app.currentLocationId.flatMapLatest { location ->
             location?.let { app.db.checkoffEventDao().observeForLocation(it) } ?: flowOf(emptyList())
         }) { items, events -> SmartOrder.sort(items, events) }
+        .combine(hidden) { items, hiddenIds -> items.filterNot { it.id in hiddenIds } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // "Invite your family" while you are alone in your household, until dismissed.
@@ -67,6 +71,9 @@ class ShoppingListViewModel(application: Application) : AndroidViewModel(applica
         invite.value = app.households.invite(household.id).getOrThrow()
     }
 
+    suspend fun suggestNames(prefix: String): List<String> =
+        if (prefix.isBlank()) emptyList() else app.db.shoppingListItemDao().suggestNames(prefix.trim())
+
     val isSyncing: StateFlow<Boolean> = WorkManager.getInstance(application)
         .getWorkInfosForUniqueWorkFlow(SyncScheduler.MANUAL_WORK_NAME)
         .map { infos -> infos.any { it.state in setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED) } }
@@ -86,9 +93,11 @@ class ShoppingListViewModel(application: Application) : AndroidViewModel(applica
         app.session.currentListId = app.lists.create(name, householdId)
     }
 
-    fun addItem(name: String, quantity: Int, barcode: String?, storeId: String? = null) = run(R.string.err_add_item) {
+    fun addItem(
+        name: String, quantity: Int, barcode: String?, storeId: String? = null, note: String? = null, category: String? = null
+    ) = run(R.string.err_add_item) {
         val list = currentList.value ?: app.currentList.first() ?: error(str(R.string.need_list))
-        app.shopping.add(list.id, name, quantity, barcode, storeId)
+        app.shopping.add(list.id, name, quantity, barcode, storeId, note, category)
     }
 
     fun toggleBought(item: ShoppingItem, checked: Boolean) = run(R.string.err_update_item) {
@@ -97,17 +106,31 @@ class ShoppingListViewModel(application: Application) : AndroidViewModel(applica
         if (checked && location != null) app.recordCheckoff(location, item.name, item.barcode)
     }
 
-    fun updateItem(id: String, name: String, quantity: Int, storeId: String?) = run(R.string.err_update_item) {
-        app.shopping.update(id, name, quantity, storeId)
+    fun updateItem(id: String, name: String, quantity: Int, storeId: String?, note: String?, category: String?) = run(R.string.err_update_item) {
+        app.shopping.update(id, name, quantity, storeId, note, category)
     }
 
     fun linkBarcode(id: String, barcode: String, product: de.lau5er.whatsthere.data.ProductInfo?) = run(R.string.err_update_item) {
-        app.shopping.linkBarcode(id, barcode, product?.name)
+        app.shopping.linkBarcode(id, barcode, product?.name, product?.category)
         _messages.send(product?.name?.let { str(R.string.linked_to, it) } ?: str(R.string.barcode_saved))
     }
 
-    fun deleteItem(id: String) = run(R.string.err_delete_item) {
+    // Deleting hides the item and offers "Undo"; the delete is only sent once that chance is gone.
+    private val _pendingDeletes = Channel<PendingDelete>(Channel.BUFFERED)
+    val pendingDeletes = _pendingDeletes.receiveAsFlow()
+
+    fun deleteItem(item: ShoppingItem) {
+        hidden.value += item.id
+        _pendingDeletes.trySend(PendingDelete(item.id, item.name))
+    }
+
+    fun undoDelete(id: String) {
+        hidden.value -= id
+    }
+
+    fun commitDelete(id: String) = run(R.string.err_delete_item) {
         app.shopping.delete(id)
+        hidden.value -= id
     }
 
     fun addBoughtItemToPantry(id: String, name: String) = run(R.string.err_move_to_pantry) {

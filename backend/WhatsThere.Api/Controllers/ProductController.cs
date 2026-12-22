@@ -16,21 +16,32 @@ public class ProductController(
         {
             var product = await strategy.FindAsync(barcode, HttpContext.RequestAborted);
             if (product is not null)
-                return Ok(ToResponse(product.Barcode, product.Name, product.Brand, product.ImageUrl));
+                return Ok(ToResponse(product));
         }
 
         return NotFound();
     }
 
-    // Hilfsmethode: Erzeugt das generierte ProductResponse DTO inkl. sicherem Uri-Parsing
-    private static ProductResponse ToResponse(string barcode, string name, string? brand, string? imageUrl) =>
+    private static ProductResponse ToResponse(Models.Product product) =>
         new()
         {
-            Barcode = barcode,
-            Name = name,
-            Brand = brand,
-            ImageUrl = !string.IsNullOrWhiteSpace(imageUrl) && Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri) 
-                ? uri 
+            Barcode = product.Barcode,
+            Name = product.Name,
+            Brand = product.Brand,
+            ImageUrl = !string.IsNullOrWhiteSpace(product.ImageUrl) && Uri.TryCreate(product.ImageUrl, UriKind.Absolute, out var uri) ? uri : null,
+            Quantity = product.Quantity,
+            NutriScore = product.NutriScore,
+            NovaGroup = product.NovaGroup,
+            EnvironmentalScore = product.EnvironmentalScore,
+            Ingredients = product.Ingredients,
+            Allergens = product.Allergens?.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList() ?? [],
+            Category = product.Category,
+            Nutrition = ProductNutrition.Parse(product.NutritionJson) is { } n
+                ? new NutritionDto
+                {
+                    EnergyKcal = n.EnergyKcal, Fat = n.Fat, SaturatedFat = n.SaturatedFat, Carbohydrates = n.Carbohydrates,
+                    Sugars = n.Sugars, Fiber = n.Fiber, Proteins = n.Proteins, Salt = n.Salt
+                }
                 : null
         };
 }

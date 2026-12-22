@@ -1,5 +1,9 @@
 package de.lau5er.whatsthere
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import de.lau5er.whatsthere.ui.ProductInfoDialog
 import de.lau5er.whatsthere.ui.inviteLink
 import de.lau5er.whatsthere.ui.InviteDialog
 import androidx.navigation.NavBackStackEntry
@@ -62,6 +66,8 @@ fun AppNavigation(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    var productBarcode by remember { mutableStateOf<String?>(null) }
+    productBarcode?.let { ProductInfoDialog(it, productRepository) { productBarcode = null } }
 
     // Shopping list and pantry are peers (bottom bar): crossfade. Sub-pages use a short shared-axis
     // slide + fade. A back swipe drags the current page to the right (also during the gesture).
@@ -164,8 +170,13 @@ fun AppNavigation(
                 },
                 onFinishShopping = shoppingListViewModel::finishShopping,
                 onScanBarcode = { item -> navController.navigate("scan/link/shopping/${item.id}") },
-                onItemEdit = { item, name, quantity, storeId ->
-                    shoppingListViewModel.updateItem(item.id, name, quantity, storeId)
+                onShowProduct = { productBarcode = it },
+                onItemDelete = shoppingListViewModel::deleteItem,
+                pendingDeletes = shoppingListViewModel.pendingDeletes,
+                onUndoDelete = shoppingListViewModel::undoDelete,
+                onCommitDelete = shoppingListViewModel::commitDelete,
+                onItemEdit = { item, name, quantity, storeId, note, category ->
+                    shoppingListViewModel.updateItem(item.id, name, quantity, storeId, note, category)
                 },
                 selectedStoreId = selectedStoreId,
                 onStoreFilterChange = onSelectedStoreChange
@@ -199,7 +210,11 @@ fun AppNavigation(
                 onItemEdit = { item, name, quantity, target, storeId ->
                     pantryViewModel.updateItem(item.id, name, quantity, storeId, target)
                 },
-                onItemDelete = { item -> pantryViewModel.deleteItem(item.id) },
+                onItemDelete = pantryViewModel::deleteItem,
+                onShowProduct = { productBarcode = it },
+                pendingDeletes = pantryViewModel.pendingDeletes,
+                onUndoDelete = pantryViewModel::undoDelete,
+                onCommitDelete = pantryViewModel::commitDelete,
                 onAddToShoppingList = pantryViewModel::addToShoppingList
             )
         }
@@ -253,8 +268,9 @@ fun AppNavigation(
                 productRepository = productRepository,
                 stores = stores,
                 target = "shopping",
-                onItemConfirmed = { name, quantity, barcode, _, storeId, _ ->
-                    shoppingListViewModel.addItem(name, quantity, barcode, storeId)
+                suggestNames = shoppingListViewModel::suggestNames,
+                onItemConfirmed = { d ->
+                    shoppingListViewModel.addItem(d.name, d.quantity, d.barcode, d.storeId, d.note, d.category)
                     navController.popBackStack()
                 },
                 onBack = { navController.popBackStack() }
@@ -265,8 +281,9 @@ fun AppNavigation(
                 productRepository = productRepository,
                 stores = stores,
                 target = "pantry",
-                onItemConfirmed = { name, quantity, barcode, imageUrl, storeId, target ->
-                    pantryViewModel.addItem(name, quantity, barcode, imageUrl, storeId, target)
+                suggestNames = pantryViewModel::suggestNames,
+                onItemConfirmed = { d ->
+                    pantryViewModel.addItem(d.name, d.quantity, d.barcode, d.imageUrl, d.storeId, d.targetQuantity)
                     navController.popBackStack()
                 },
                 onBack = { navController.popBackStack() }

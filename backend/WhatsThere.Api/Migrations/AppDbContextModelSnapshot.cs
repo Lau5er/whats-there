@@ -198,14 +198,41 @@ namespace WhatsThere.Api.Migrations
                     b.Property<string>("Barcode")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Allergens")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Brand")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DetailsFetchedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EnvironmentalScore")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ImageUrl")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Ingredients")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("NovaGroup")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("NutriScore")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NutritionJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Quantity")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Barcode");
@@ -290,7 +317,13 @@ namespace WhatsThere.Api.Migrations
                     b.Property<string>("Barcode")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Category")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("CreatedByUserId")
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("IsBought")
@@ -304,6 +337,9 @@ namespace WhatsThere.Api.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Quantity")
