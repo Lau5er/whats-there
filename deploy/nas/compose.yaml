@@ -1,4 +1,5 @@
-# What's There on a NAS that already runs a cloudflared container with a connected tunnel.
+# What's There with the prebuilt image (e.g. on a NAS). Works behind any HTTPS front:
+# a reverse proxy with port forwarding, a Cloudflare Tunnel, or both. See README.md next to this file.
 # Load the image first (docker load -i whatsthere-api-<version>-amd64.tar), then: docker compose up -d
 services:
   api:
@@ -6,21 +7,21 @@ services:
     container_name: whatsthere-api
     restart: unless-stopped
     env_file: .env
+    ports:
+      # Point your reverse proxy or tunnel at http://<NAS-IP>:8080.
+      # BIND_ADDRESS=127.0.0.1 in .env limits this to the NAS itself (proxy running on the NAS).
+      - "${BIND_ADDRESS:-0.0.0.0}:${PORT:-8080}:8080"
     volumes:
       - whatsthere-data:/data
-    # Option 1 (default): join cloudflared's Docker network; tunnel service URL http://whatsthere-api:8080.
-    networks:
-      - tunnel
-    # Option 2: publish the port on the NAS instead; tunnel service URL http://<NAS-IP>:8080.
-    # Remove the networks entries above and below, then uncomment:
-    # ports:
-    #   - "8080:8080"
+    # Optional: if your proxy or cloudflared runs as a container, join its Docker network and use
+    # http://whatsthere-api:8080 there instead (then the ports entry above can go). Uncomment both blocks:
+    # networks:
+    #   - proxy
 
-networks:
-  tunnel:
-    external: true
-    # Name of the network your cloudflared container is in (docker inspect <cloudflared> → Networks).
-    name: ${TUNNEL_NETWORK:-cloudflared}
+# networks:
+#   proxy:
+#     external: true
+#     name: my-proxy-network   # docker inspect <proxy-container> → Networks
 
 volumes:
   whatsthere-data:

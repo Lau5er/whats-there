@@ -47,7 +47,7 @@ docker compose up -d --build
 The API now listens on `127.0.0.1:8080`. Put a reverse proxy with HTTPS in front of it; examples
 for [Caddy](deploy/Caddyfile), [nginx](deploy/nginx.conf) and
 [Traefik](deploy/traefik.compose.yaml) are in `deploy/`.
-On a NAS with an existing Cloudflare Tunnel, see [`deploy/nas/`](deploy/nas/).
+To run the prebuilt image (e.g. on a NAS, behind a reverse proxy or a Cloudflare Tunnel), see [`deploy/nas/`](deploy/nas/).
 
 **First account:** open the app, enter your server address and create an account. The very first
 account on a fresh server needs no invite code and becomes the admin. Until that account exists,
@@ -93,7 +93,8 @@ backup first.
 | `Jwt__Key` | yes | Signs login tokens; at least 32 characters (`openssl rand -base64 48`) |
 | `OpenFoodFacts__UserAgent` | yes | Your contact, as Open Food Facts asks of API clients |
 | `Geoapify__ApiKey` | no | Address search and the store map; the key never leaves the server |
-| `PORT` | no | Host port on `127.0.0.1`, default 8080 |
+| `PORT` | no | Host port, default 8080 |
+| `BIND_ADDRESS` | no | `127.0.0.1` (default, proxy on the same machine) or `0.0.0.0` (proxy/tunnel elsewhere) |
 
 Login, registration and invite codes are limited to 10 attempts per minute per client IP.
 
