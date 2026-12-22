@@ -27,8 +27,9 @@ class SyncWorker(
         val result = AppContainer.get(applicationContext).sync.sync(fullSync)
 
         return result.fold(
-            onSuccess = {
+            onSuccess = { added ->
                 sessionStore.lastSyncError = null
+                if (!AppContainer.get(applicationContext).isInForeground) ListNotifications.show(applicationContext, added)
                 Result.success()
             },
             onFailure = {

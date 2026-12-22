@@ -14,7 +14,13 @@ West), then finished into an app a family can actually run.
 - **Offline first:** everything works without a connection; changes sync automatically later.
 - **Households:** share a pantry with your family. A user can belong to several households.
 - **Shopping lists:** as many as you like, each private or shared with a household.
-- **Barcode scanning:** product names and pictures come from Open Food Facts, cached on your server.
+- **Barcode scanning:** product names, pictures, Nutri-Score, allergens and nutrition come from
+  Open Food Facts, cached on your server. Tap a product picture for the details.
+- **Aisles and notes:** items are grouped by store aisle (set automatically for scanned products)
+  and can carry a note such as "the organic one".
+- **Restock:** give a pantry item a target amount and it lands on the shopping list when it runs low.
+- **Notifications:** "Ben added bread" when someone adds to a shared list while the app is closed.
+- **Undo** after deleting, **suggestions** while typing, and a **CSV export** of all your data.
 - **Stores:** save store locations; near a store the app offers to filter the list to it.
 - **Smart ordering:** the list learns the order you usually pick items in at each store.
 - **Invite codes:** no open sign-up. Members invite family with single-use codes; an admin

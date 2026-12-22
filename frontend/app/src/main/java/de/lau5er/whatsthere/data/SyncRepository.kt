@@ -37,14 +37,16 @@ class SyncRepository(
 ) {
     private val outbox = Outbox(db) { sessionStore.userId }
 
-    suspend fun sync(full: Boolean = false): Result<Unit> = withContext(Dispatchers.IO) {
+    // Returns items other members added to shared lists (for a notification).
+    suspend fun sync(full: Boolean = false): Result<List<ForeignAddition>> = withContext(Dispatchers.IO) {
         try {
-            mutex.withLock {
-                val rejected = syncOnce(full)
+            val added = mutex.withLock {
+                val (rejected, added) = syncOnce(full)
                 // A rejected op may have left a local row the server never had: rebuild from the server.
                 if (rejected) syncOnce(full = true)
+                added
             }
-            Result.success(Unit)
+            Result.success(added)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -52,7 +54,7 @@ class SyncRepository(
         }
     }
 
-    private suspend fun syncOnce(full: Boolean): Boolean {
+    private suspend fun syncOnce(full: Boolean): Pair<Boolean, List<ForeignAddition>> {
         val pending = db.syncDao().pendingOps()
         val checkoffs = db.checkoffEventDao().getUnsent()
         val decoded = pending.map { outbox.decode(it) }
@@ -81,21 +83,25 @@ class SyncRepository(
         }
         val response = http.body() ?: throw IllegalStateException("Sync response body was empty")
 
+        val added = mutableListOf<ForeignAddition>()
+        val firstSync = (db.syncDao().cursor() ?: 0L) == 0L
         db.withTransaction {
             pending.maxOfOrNull { it.localId }?.let { db.syncDao().deleteSentOps(it) }
             if (checkoffs.isNotEmpty()) db.checkoffEventDao().markSent(checkoffs.map { it.id })
             val stillPending = db.syncDao().pendingOps()
-            val touched = applyResponse(response, full, stillPending.map { it.entityId }.toSet())
+            val touched = applyResponse(response, full, stillPending.map { it.entityId }.toSet(), added.takeUnless { full || firstSync })
             stillPending.forEach { op ->
                 if (op.entityId in touched || !outbox.exists(op)) outbox.applyLocal(outbox.decode(op))
             }
             db.syncDao().setMeta(SyncMetaEntity(cursor = response.cursor))
         }
-        return response.rejectedOpIds.isNotEmpty()
+        return response.rejectedOpIds.isNotEmpty() to added
     }
 
     // Writes server rows; returns the ids it overwrote, so pending ops can be replayed on top.
-    private suspend fun applyResponse(r: SyncResponse, full: Boolean, pendingIds: Set<String>): Set<String> {
+    private suspend fun applyResponse(
+        r: SyncResponse, full: Boolean, pendingIds: Set<String>, foreignAdditions: MutableList<ForeignAddition>?
+    ): Set<String> {
         val touched = mutableSetOf<String>()
         if (full) db.clearSyncedData()
 
@@ -135,12 +141,17 @@ class SyncRepository(
         val itemDao = db.shoppingListItemDao()
         r.shoppingItems.forEach {
             val id = it.id.toString().also(touched::add)
+            val author = it.createdByUserId?.toString()
+            if (foreignAdditions != null && !it.isDeleted && author != null && author != sessionStore.userId && itemDao.getById(id) == null) {
+                foreignAdditions += ForeignAddition(it.name, db.householdDao().usernameOf(author))
+            }
             if (it.isDeleted) itemDao.delete(id)
             else itemDao.upsert(
                 ShoppingListItemEntity(
                     id = id, listId = it.listId.toString(), name = it.name, quantity = it.quantity,
                     isBought = it.isBought, barcode = it.barcode, storeId = it.storeId?.toString(),
                     imageUrl = it.imageUrl, restockForPantryItemId = it.restockForPantryItemId?.toString(),
+                    note = it.note, category = it.category, createdByUserId = it.createdByUserId?.toString(),
                     createdAt = it.createdAt.toInstant().toEpochMilli(),
                     updatedAt = it.updatedAt.toInstant().toEpochMilli()
                 )
@@ -185,3 +196,5 @@ class SyncRepository(
         val mutex = Mutex()
     }
 }
+
+data class ForeignAddition(val itemName: String, val byUsername: String?)

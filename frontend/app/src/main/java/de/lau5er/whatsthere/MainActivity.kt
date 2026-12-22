@@ -58,6 +58,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        AppContainer.get(this).isInForeground = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        AppContainer.get(this).isInForeground = false
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         readInvite(intent)
@@ -142,6 +152,15 @@ class MainActivity : ComponentActivity() {
                             isLoggedIn = false
                             navController.navigate("login") { popUpTo(navController.graph.id) { inclusive = true } }
                         }
+                    }
+                }
+
+                // Ask once for notifications ("Ben added bread"), after signing in.
+                val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+                LaunchedEffect(isLoggedIn) {
+                    if (isLoggedIn && android.os.Build.VERSION.SDK_INT >= 33 && !sessionStore.notificationsAsked) {
+                        sessionStore.notificationsAsked = true
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }
 

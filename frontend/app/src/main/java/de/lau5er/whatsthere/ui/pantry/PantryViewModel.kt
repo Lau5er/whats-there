@@ -1,5 +1,8 @@
 package de.lau5er.whatsthere.ui.pantry
 
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.MutableStateFlow
+import de.lau5er.whatsthere.ui.PendingDelete
 import de.lau5er.whatsthere.R
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -25,6 +28,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalCoroutinesApi::class)
 class PantryViewModel(application: Application) : AndroidViewModel(application) {
     private val app = AppContainer.get(application)
+    private val hidden = MutableStateFlow(emptySet<String>())
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
@@ -35,6 +39,7 @@ class PantryViewModel(application: Application) : AndroidViewModel(application) 
 
     val items: StateFlow<List<PantryItem>> = app.currentHousehold
         .flatMapLatest { household -> household?.let { app.pantry.observeItems(it.id) } ?: flowOf(emptyList()) }
+        .combine(hidden) { items, hiddenIds -> items.filterNot { it.id in hiddenIds } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val isSyncing: StateFlow<Boolean> = WorkManager.getInstance(application)
@@ -71,6 +76,9 @@ class PantryViewModel(application: Application) : AndroidViewModel(application) 
         _messages.send(product?.name?.let { str(R.string.linked_to, it) } ?: str(R.string.barcode_saved))
     }
 
+    suspend fun suggestNames(prefix: String): List<String> =
+        if (prefix.isBlank()) emptyList() else app.db.shoppingListItemDao().suggestNames(prefix.trim())
+
     // Scan-to-consume: one less of the scanned product; returns what to show under the camera.
     suspend fun consume(barcode: String): String {
         val household = app.currentHousehold.first() ?: return str(R.string.need_household)
@@ -81,8 +89,22 @@ class PantryViewModel(application: Application) : AndroidViewModel(application) 
         return str(R.string.consumed, item.customName, item.quantity - 1)
     }
 
-    fun deleteItem(id: String) = run(R.string.err_delete_item) {
+    // Deleting hides the item and offers "Undo"; the delete is only sent once that chance is gone.
+    private val _pendingDeletes = Channel<PendingDelete>(Channel.BUFFERED)
+    val pendingDeletes = _pendingDeletes.receiveAsFlow()
+
+    fun deleteItem(item: PantryItem) {
+        hidden.value += item.id
+        _pendingDeletes.trySend(PendingDelete(item.id, item.name))
+    }
+
+    fun undoDelete(id: String) {
+        hidden.value -= id
+    }
+
+    fun commitDelete(id: String) = run(R.string.err_delete_item) {
         app.pantry.deleteItem(id)
+        hidden.value -= id
     }
 
     fun addToShoppingList(item: PantryItem, quantity: Int) = run(R.string.err_add_item) {

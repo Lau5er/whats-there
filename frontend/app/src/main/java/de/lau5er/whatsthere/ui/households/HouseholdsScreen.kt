@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui.households
 
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -79,6 +81,9 @@ fun HouseholdsScreen(viewModel: HouseholdsViewModel, onBack: () -> Unit, onAdmin
     val lists by viewModel.lists.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val invite by viewModel.invite.collectAsStateWithLifecycle()
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        uri?.let(viewModel::export)
+    }
     var dialog by remember { mutableStateOf<HouseholdDialog?>(viewModel.inviteCodeFromLink?.let { HouseholdDialog.Join(it) }) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
@@ -172,8 +177,11 @@ fun HouseholdsScreen(viewModel: HouseholdsViewModel, onBack: () -> Unit, onAdmin
             item {
                 SectionCard {
                     Text(stringResource(R.string.signed_in_as, profile.username.orEmpty()), style = MaterialTheme.typography.bodyLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column {
                         TextButton(onClick = { dialog = HouseholdDialog.ChangePassword }) { Text(stringResource(R.string.change_password)) }
+                        TextButton(onClick = { exportLauncher.launch("whats-there-${java.time.LocalDate.now()}.csv") }) {
+                            Text(stringResource(R.string.export_data))
+                        }
                         if (profile.isAdmin) {
                             TextButton(onClick = onAdminClick) { Text(stringResource(R.string.administration)) }
                         }

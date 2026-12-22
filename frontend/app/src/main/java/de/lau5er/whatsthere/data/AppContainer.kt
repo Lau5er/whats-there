@@ -32,6 +32,10 @@ class AppContainer private constructor(context: Context) {
     // Invite link the app was opened with, until a screen uses it.
     val pendingInvite = MutableStateFlow<PendingInvite?>(null)
 
+    // Set by MainActivity; background syncs only notify while the app is not on screen.
+    @Volatile
+    var isInForeground = false
+
     // Store location the user is in right now (from the geofence); drives smart ordering.
     val currentLocationId = MutableStateFlow<String?>(null)
 

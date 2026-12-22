@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.pantry
 
+import de.lau5er.whatsthere.ui.NameSuggestions
 import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import de.lau5er.whatsthere.R
 import androidx.compose.ui.res.stringResource
@@ -47,6 +48,7 @@ fun AddPantryItemDialog(
     suggestedBrand: String? = null,
     suggestedImageUrl: String? = null,
     stores: List<StoreWithLocations> = emptyList(),
+    suggestNames: suspend (String) -> List<String> = { emptyList() },
     onConfirm: (name: String, quantity: Int, targetQuantity: Int?, storeId: String?) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -119,6 +121,7 @@ fun AddPantryItemDialog(
                             }
                         }
                 )
+                if (barcode == null) NameSuggestions(nameValue.text, suggestNames) { nameValue = TextFieldValue(it) }
                 Spacer(modifier = Modifier.height(8.dp))
                 StorePicker(
                     stores = stores,

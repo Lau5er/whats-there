@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.households
 
+import de.lau5er.whatsthere.data.CsvExport
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -67,6 +68,20 @@ class HouseholdsViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun createList(name: String, householdId: String?) = offline { app.lists.create(name, householdId) }
+
+    fun export(uri: android.net.Uri) = viewModelScope.launch {
+        try {
+            val csv = CsvExport.build(app.db)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray()) }
+            }
+            _messages.send(getApplication<Application>().getString(R.string.export_done))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _messages.send(e.message ?: getApplication<Application>().getString(R.string.try_again_later))
+        }
+    }
     fun renameList(id: String, name: String) = offline { app.lists.rename(id, name) }
     fun shareList(id: String, householdId: String?) = offline { app.lists.share(id, householdId) }
     fun deleteList(id: String) = offline { app.lists.delete(id) }

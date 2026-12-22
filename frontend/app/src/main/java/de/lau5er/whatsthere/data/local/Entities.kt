@@ -40,6 +40,9 @@ data class ShoppingListItemEntity(
     val storeId: String? = null, // null = available in every store
     val imageUrl: String? = null, // from the server's product cache, read-only
     val restockForPantryItemId: String? = null, // added by the server because that pantry item ran low
+    val note: String? = null,
+    val category: String? = null,
+    val createdByUserId: String? = null,
     val isDeleted: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(), // list order; edits don't move an item
     val updatedAt: Long = System.currentTimeMillis()

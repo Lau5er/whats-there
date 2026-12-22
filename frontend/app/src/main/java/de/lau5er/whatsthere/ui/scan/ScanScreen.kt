@@ -37,7 +37,8 @@ fun ScanScreen(
     productRepository: ProductRepository,
     stores: List<StoreWithLocations> = emptyList(),
     target: String = "shopping",
-    onItemConfirmed: (name: String, quantity: Int, barcode: String?, imageUrl: String?, storeId: String?, targetQuantity: Int?) -> Unit = { _, _, _, _, _, _ -> },
+    onItemConfirmed: (ItemDraft) -> Unit = {},
+    suggestNames: suspend (String) -> List<String> = { emptyList() },
     onBack: () -> Unit,
     // Set when linking an existing item: the first scanned code is handed back instead of adding an item.
     onBarcodeLinked: ((barcode: String, product: ProductInfo?) -> Unit)? = null,
@@ -229,17 +230,19 @@ fun ScanScreen(
             "pantry" -> AddPantryItemDialog(
                 barcode = null, suggestedName = null, lookupMessage = null, suggestedBrand = null,
                 suggestedImageUrl = null, stores = stores,
+                suggestNames = suggestNames,
                 onConfirm = { name, quantity, target, storeId ->
                     manualEntry = false
-                    onItemConfirmed(name, quantity, null, null, storeId, target)
+                    onItemConfirmed(ItemDraft(name, quantity, storeId = storeId, targetQuantity = target))
                 },
                 onDismiss = { manualEntry = false }
             )
             else -> AddItemDialog(
                 barcode = null, suggestedName = null, lookupMessage = null, stores = stores,
-                onConfirm = { name, quantity, storeId ->
+                suggestNames = suggestNames,
+                onConfirm = { name, quantity, storeId, note, category ->
                     manualEntry = false
-                    onItemConfirmed(name, quantity, null, null, storeId, null)
+                    onItemConfirmed(ItemDraft(name, quantity, storeId = storeId, note = note, category = category))
                 },
                 onDismiss = { manualEntry = false }
             )
@@ -264,7 +267,7 @@ fun ScanScreen(
                         suggestedProduct = null
                         productLookupMessage = null
                         analyzer.reset()
-                        onItemConfirmed(name, quantity, barcode, product?.imageUrl, storeId, target)
+                        onItemConfirmed(ItemDraft(name, quantity, barcode, product?.imageUrl, storeId, target, category = product?.category))
                     },
                     onDismiss = {
                         showAddDialog = false
@@ -279,13 +282,14 @@ fun ScanScreen(
                     suggestedName = suggestedProduct?.name,
                     lookupMessage = productLookupMessage,
                     stores = stores,
-                    onConfirm = { name, quantity, storeId ->
+                    suggestedCategory = suggestedProduct?.category,
+                    onConfirm = { name, quantity, storeId, note, category ->
                         showAddDialog = false
                         pendingBarcode = null
                         suggestedProduct = null
                         productLookupMessage = null
                         analyzer.reset()
-                        onItemConfirmed(name, quantity, barcode, null, storeId, null)
+                        onItemConfirmed(ItemDraft(name, quantity, barcode, storeId = storeId, note = note, category = category))
                     },
                     onDismiss = {
                         showAddDialog = false
@@ -299,3 +303,15 @@ fun ScanScreen(
         }
     }
 }
+
+// What the add dialogs produce; barcode null = entered by hand.
+data class ItemDraft(
+    val name: String,
+    val quantity: Int,
+    val barcode: String? = null,
+    val imageUrl: String? = null,
+    val storeId: String? = null,
+    val targetQuantity: Int? = null,
+    val note: String? = null,
+    val category: String? = null
+)
