@@ -15,18 +15,18 @@ backend/**/.vs/
 frontend/.idea/
 
 # LaTeX build artifacts (keep .tex, .bib, .pdf, images)
-**/project-report/*.aux
-**/project-report/*.bbl
-**/project-report/*.bcf
-**/project-report/*.blg
-**/project-report/*.dvi
-**/project-report/*.fdb_latexmk
-**/project-report/*.fff
-**/project-report/*.fls
-**/project-report/*.log
-**/project-report/*.out
-**/project-report/*.run.xml
-**/project-report/*.synctex.gz
+docs/uni/**/*.aux
+docs/uni/**/*.bbl
+docs/uni/**/*.bcf
+docs/uni/**/*.blg
+docs/uni/**/*.dvi
+docs/uni/**/*.fdb_latexmk
+docs/uni/**/*.fff
+docs/uni/**/*.fls
+docs/uni/**/*.log
+docs/uni/**/*.out
+docs/uni/**/*.run.xml
+docs/uni/**/*.synctex.gz
 tile-cache/
 
 # Self-hosting secrets
