@@ -47,15 +47,13 @@ fun AddPantryItemDialog(
     suggestedBrand: String? = null,
     suggestedImageUrl: String? = null,
     stores: List<StoreWithLocations> = emptyList(),
-    onConfirm: (name: String, quantity: Int, expiryDate: Long?, storeId: String?) -> Unit,
+    onConfirm: (name: String, quantity: Int, storeId: String?) -> Unit,
     onDismiss: () -> Unit
 ) {
     var nameValue by remember(barcode) {
         mutableStateOf(TextFieldValue(suggestedName?.takeIf { it.isNotBlank() }.orEmpty()))
     }
     var quantityValue by remember(barcode) { mutableStateOf(TextFieldValue("0")) }
-    var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
-    var showDatePicker by remember { mutableStateOf(false) }
     var selectedStoreId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(barcode, suggestedName) {
         suggestedName?.takeIf { it.isNotBlank() }?.let { nameValue = nameValue.copy(text = it) }
@@ -143,20 +141,13 @@ fun AddPantryItemDialog(
                             }
                         }
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                // Expiry date picker field
-                DatePickerField(
-                    selectedDate = selectedDate,
-                    onDateClick = { showDatePicker = true }
-                )
             }
         },
         confirmButton = {
             Button(
                 onClick = {
                     quantity?.let {
-                        val expiryMillis = selectedDate?.atStartOfDay(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
-                        onConfirm(nameValue.text.trim(), it, expiryMillis, selectedStoreId)
+                        onConfirm(nameValue.text.trim(), it, selectedStoreId)
                     }
                 },
                 enabled = isValid,
@@ -174,34 +165,18 @@ fun AddPantryItemDialog(
             }
         }
     )
-
-    if (showDatePicker) {
-        SimpleDatePickerDialog(
-            initialDate = selectedDate ?: LocalDate.now(),
-            onConfirm = { date ->
-                selectedDate = date
-                showDatePicker = false
-            },
-            onDismiss = { showDatePicker = false }
-        )
-    }
 }
 
 @Composable
 fun EditPantryItemDialog(
     item: PantryItem,
     stores: List<StoreWithLocations>,
-    onConfirm: (String, Int, Long?, String?) -> Unit,
+    onConfirm: (String, Int, String?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val initialDate = item.expiryDate?.let {
-        Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
-    }
     var nameValue by remember(item.id) { mutableStateOf(TextFieldValue(item.name)) }
     var quantityValue by remember(item.id) { mutableStateOf(TextFieldValue(item.quantity.toString())) }
-    var selectedDate by remember(item.id) { mutableStateOf(initialDate) }
     var selectedStoreId by remember(item.id) { mutableStateOf(item.storeId) }
-    var showDatePicker by remember { mutableStateOf(false) }
     val quantity = quantityValue.text.toIntOrNull()?.takeIf { it >= 0 }
 
     AlertDialog(
@@ -245,24 +220,13 @@ fun EditPantryItemDialog(
                             }
                         }
                 )
-                DatePickerField(
-                    selectedDate = selectedDate,
-                    onDateClick = { showDatePicker = true }
-                )
-                if (selectedDate != null) {
-                    TextButton(onClick = { selectedDate = null }) {
-                        Text(stringResource(R.string.remove_expiry))
-                    }
-                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
                     quantity?.let {
-                        val expiryMillis = selectedDate?.atStartOfDay(ZoneId.systemDefault())
-                            ?.toInstant()?.toEpochMilli()
-                        onConfirm(nameValue.text.trim(), it, expiryMillis, selectedStoreId)
+                        onConfirm(nameValue.text.trim(), it, selectedStoreId)
                     }
                 },
                 enabled = nameValue.text.isNotBlank() && quantity != null,
@@ -276,136 +240,4 @@ fun EditPantryItemDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
-
-    if (showDatePicker) {
-        SimpleDatePickerDialog(
-            initialDate = selectedDate ?: LocalDate.now(),
-            onConfirm = { date ->
-                selectedDate = date
-                showDatePicker = false
-            },
-            onDismiss = { showDatePicker = false }
-        )
-    }
-}
-
-@Composable
-fun DatePickerField(
-    selectedDate: LocalDate?,
-    onDateClick: () -> Unit
-) {
-    OutlinedTextField(
-        value = selectedDate?.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) ?: "",
-        onValueChange = {},
-        label = { Text(stringResource(R.string.expiry_optional)) },
-        singleLine = true,
-        readOnly = true,
-        trailingIcon = {
-            IconButton(onClick = onDateClick) {
-                Icon(
-                    imageVector = Icons.Default.CalendarMonth,
-                    contentDescription = stringResource(R.string.select_expiry),
-                    tint = Turquoise
-                )
-            }
-        },
-        modifier = Modifier.fillMaxWidth()
-    )
-}
-
-@Composable
-fun SimpleDatePickerDialog(
-    initialDate: LocalDate,
-    onConfirm: (LocalDate) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var selectedYear by remember { mutableStateOf(initialDate.year) }
-    var selectedMonth by remember { mutableStateOf(initialDate.monthValue - 1) }
-    var selectedDay by remember { mutableStateOf(initialDate.dayOfMonth) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.select_expiry)) },
-        text = {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    // Day picker
-                    NumberPicker(
-                        value = selectedDay,
-                        range = 1..31,
-                        onValueChange = { selectedDay = it }
-                    )
-                    // Month picker
-                    NumberPicker(
-                        value = selectedMonth + 1,
-                        range = 1..12,
-                        onValueChange = { selectedMonth = it - 1 }
-                    )
-                    // Year picker
-                    NumberPicker(
-                        value = selectedYear,
-                        range = 2024..2035,
-                        onValueChange = { selectedYear = it }
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                try {
-                    val date = LocalDate.of(selectedYear, selectedMonth + 1, selectedDay)
-                    onConfirm(date)
-                } catch (e: Exception) {
-                    // Invalid date, ignore
-                }
-            }) {
-                Text(stringResource(R.string.ok))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
-    )
-}
-
-@Composable
-fun NumberPicker(
-    value: Int,
-    range: IntRange,
-    onValueChange: (Int) -> Unit
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.padding(horizontal = 8.dp)
-    ) {
-        IconButton(onClick = { onValueChange(value + 1) }, enabled = value < range.last) {
-            Icon(
-                imageVector = Icons.Default.KeyboardArrowUp,
-                contentDescription = stringResource(R.string.increase),
-                tint = Turquoise
-            )
-        }
-        Text(
-            text = value.toString(),
-            fontSize = 24.sp,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-            color = TextDark,
-            modifier = Modifier.padding(vertical = 16.dp)
-        )
-        IconButton(onClick = { onValueChange(value - 1) }, enabled = value > range.first) {
-            Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = stringResource(R.string.decrease),
-                tint = Turquoise
-            )
-        }
-    }
 }

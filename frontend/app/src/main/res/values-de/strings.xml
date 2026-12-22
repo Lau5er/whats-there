@@ -94,8 +94,6 @@
     <string name="shopping">Einkauf</string>
     <string name="product_image">Produktbild</string>
     <string name="barcode_value">Barcode: %1$s</string>
-    <string name="increase">Mehr</string>
-    <string name="decrease">Weniger</string>
     <string name="search_match">%1$d von %2$d Einträgen passen zu „%3$s“</string>
     <string name="search_pantry">Vorrat durchsuchen…</string>
     <string name="delete_item_title">Eintrag löschen?</string>
@@ -104,8 +102,6 @@
     <string name="image_unavailable">Kein\nBild</string>
     <string name="decrease_quantity">Menge verringern</string>
     <string name="increase_quantity">Menge erhöhen</string>
-    <string name="expired">Abgelaufen</string>
-    <string name="expires_soon">Läuft bald ab</string>
     <string name="add_to_shopping_list">Auf die Einkaufsliste</string>
     <string name="how_many_needed">Wie viel %1$s brauchst du?</string>
     <string name="search_items">Einträge durchsuchen…</string>
@@ -134,9 +130,6 @@
     <string name="add_to_pantry">Zum Vorrat hinzufügen</string>
     <string name="brand_value">Marke: %1$s</string>
     <string name="edit_pantry_item">Vorratseintrag bearbeiten</string>
-    <string name="remove_expiry">Ablaufdatum entfernen</string>
-    <string name="expiry_optional">Ablaufdatum (optional)</string>
-    <string name="select_expiry">Ablaufdatum wählen</string>
     <string name="store_alerts">Laden-Hinweise</string>
     <string name="store_alerts_text">Erlaube den Standortzugriff, solange die App offen ist, damit sie gespeicherte Filialen erkennt und die Einkaufsliste danach filtern kann.</string>
     <string name="enable">Aktivieren</string>
@@ -208,10 +201,6 @@
     <plurals name="items_count">
         <item quantity="one">%d Eintrag</item>
         <item quantity="other">%d Einträge</item>
-    </plurals>
-    <plurals name="expires_in_days">
-        <item quantity="one">Läuft in %d Tag ab</item>
-        <item quantity="other">Läuft in %d Tagen ab</item>
     </plurals>
     <plurals name="move_checked">
         <item quantity="one">%d abgehakten Eintrag in den Vorrat verschieben?</item>

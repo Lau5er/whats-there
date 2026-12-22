@@ -403,10 +403,6 @@ components:
           nullable: true
         quantity:
           type: integer
-        expiryDate:
-          type: string
-          format: date-time
-          nullable: true
         storeId:
           type: string
           format: uuid
@@ -598,10 +594,6 @@ components:
           nullable: true
         imageUrl:
           type: string
-          nullable: true
-        expiryDate:
-          type: string
-          format: date-time
           nullable: true
         storeId:
           type: string

@@ -101,7 +101,6 @@ object OpRules {
             customName = if (f.has("name")) op.name.orEmpty() else base.customName,
             barcode = if (f.has("barcode")) op.barcode else base.barcode,
             imageUrl = if (f.has("imageUrl")) op.imageUrl else base.imageUrl,
-            expiryDate = if (f.has("expiryDate")) op.expiryDate?.toInstant()?.toEpochMilli() else base.expiryDate,
             storeId = if (f.has("storeId")) op.storeId?.toString() else base.storeId,
             quantity = (base.quantity + (op.quantityDelta ?: 0)).coerceAtLeast(0),
             updatedAt = now

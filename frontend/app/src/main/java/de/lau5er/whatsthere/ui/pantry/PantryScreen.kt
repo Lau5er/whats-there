@@ -147,7 +147,7 @@ fun PantryScreen(
     onShoppingClick: () -> Unit = {},
     onStoresClick: () -> Unit = {},
     onItemQuantityChange: (PantryItem, Int) -> Unit = { _, _ -> },
-    onItemEdit: (PantryItem, String, Int, Long?, String?) -> Unit = { _, _, _, _, _ -> },
+    onItemEdit: (PantryItem, String, Int, String?) -> Unit = { _, _, _, _ -> },
     onItemDelete: (PantryItem) -> Unit = {},
     onAddToShoppingList: (PantryItem, Int) -> Unit = { _, _ -> },
     isSyncing: Boolean = false,
@@ -396,8 +396,8 @@ fun PantryScreen(
             item = item,
             stores = stores,
             onDismiss = { editingItem = null },
-            onConfirm = { name, quantity, expiryDate, storeId ->
-                onItemEdit(item, name, quantity, expiryDate, storeId)
+            onConfirm = { name, quantity, storeId ->
+                onItemEdit(item, name, quantity, storeId)
                 editingItem = null
             }
         )
@@ -600,29 +600,6 @@ fun PantryItemCard(
                                 contentDescription = stringResource(R.string.increase_quantity),
                                 tint = Turquoise,
                                 modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                    if (item.expiryDate != null) {
-                        val expiryDays = ChronoUnit.DAYS.between(
-                            Instant.ofEpochMilli(item.expiryDate),
-                            Instant.now()
-                        ).toInt()
-                        val (expiryText, expiryColor) = when {
-                            expiryDays < 0 -> Pair(stringResource(R.string.expired), LidlRed)
-                            expiryDays <= 3 -> Pair(stringResource(R.string.expires_soon), LidlRed)
-                            else -> Pair(pluralStringResource(R.plurals.expires_in_days, expiryDays.toInt(), expiryDays.toInt()), TurquoiseDark)
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = expiryColor.copy(alpha = 0.2f)
-                        ) {
-                            Text(
-                                text = expiryText,
-                                color = expiryColor,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }

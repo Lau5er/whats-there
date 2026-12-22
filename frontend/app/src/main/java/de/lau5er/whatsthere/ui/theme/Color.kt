@@ -57,4 +57,3 @@ val SurfaceWhite: Color @Composable @ReadOnlyComposable get() = LocalAppColors.c
 val TextDark: Color @Composable @ReadOnlyComposable get() = LocalAppColors.current.textDark
 val TextMedium: Color @Composable @ReadOnlyComposable get() = LocalAppColors.current.textMedium
 val TextLight: Color @Composable @ReadOnlyComposable get() = LocalAppColors.current.textLight
-val LidlRed: Color @Composable @ReadOnlyComposable get() = LocalAppColors.current.warning

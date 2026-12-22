@@ -181,8 +181,8 @@ fun AppNavigation(
                 onItemQuantityChange = { item, newQuantity ->
                     pantryViewModel.updateQuantity(item.id, newQuantity)
                 },
-                onItemEdit = { item, name, quantity, expiryDate, storeId ->
-                    pantryViewModel.updateItem(item.id, name, quantity, expiryDate, storeId)
+                onItemEdit = { item, name, quantity, storeId ->
+                    pantryViewModel.updateItem(item.id, name, quantity, storeId)
                 },
                 onItemDelete = { item -> pantryViewModel.deleteItem(item.id) },
                 onAddToShoppingList = pantryViewModel::addToShoppingList
@@ -217,7 +217,7 @@ fun AppNavigation(
                 productRepository = productRepository,
                 stores = stores,
                 target = "shopping",
-                onItemConfirmed = { name, quantity, barcode, _, _, _, storeId ->
+                onItemConfirmed = { name, quantity, barcode, _, _, storeId ->
                     shoppingListViewModel.addItem(name, quantity, barcode, storeId)
                     navController.popBackStack()
                 },
@@ -229,8 +229,8 @@ fun AppNavigation(
                 productRepository = productRepository,
                 stores = stores,
                 target = "pantry",
-                onItemConfirmed = { name, quantity, barcode, expiryDate, _, imageUrl, storeId ->
-                    pantryViewModel.addItem(name, quantity, barcode, expiryDate, imageUrl, storeId)
+                onItemConfirmed = { name, quantity, barcode, _, imageUrl, storeId ->
+                    pantryViewModel.addItem(name, quantity, barcode, imageUrl, storeId)
                     navController.popBackStack()
                 },
                 onBack = { navController.popBackStack() }

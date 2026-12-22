@@ -318,8 +318,6 @@ public sealed class SyncService(AppDbContext db)
                     return Reject(item);
                 item.ImageUrl = CleanOptional(op.ImageUrl);
             }
-            if (Has(op.Fields, "expiryDate"))
-                item.ExpiryDate = op.ExpiryDate?.UtcDateTime;
             if (Has(op.Fields, "storeId"))
             {
                 if (!await StoreExistsAsync(op.StoreId, ct))
@@ -443,7 +441,7 @@ public sealed class SyncService(AppDbContext db)
                 Id = p.Id, HouseholdId = p.HouseholdId, Name = p.CustomName ?? p.Barcode,
                 Barcode = string.IsNullOrEmpty(p.Barcode) ? null : p.Barcode,
                 ImageUrl = p.ImageUrl ?? productImages.GetValueOrDefault(p.Barcode),
-                Quantity = p.Quantity, ExpiryDate = p.ExpiryDate is { } d ? Utc(d) : null, StoreId = p.StoreId,
+                Quantity = p.Quantity, StoreId = p.StoreId,
                 IsDeleted = p.IsDeleted, UpdatedAt = Utc(p.UpdatedAt)
             }).ToList(),
             CheckoffEvents = checkoffs.Select(e => new CheckoffEventDto
