@@ -1,0 +1,15 @@
+# Self-hosting: cp .env.example .env, fill it in, then `docker compose up -d --build`.
+# The API listens on 127.0.0.1 only; put a reverse proxy with HTTPS in front (see deploy/).
+services:
+  api:
+    build: ./backend/WhatsThere.Api
+    image: whatsthere-api
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    volumes:
+      - whatsthere-data:/data
+
+volumes:
+  whatsthere-data:

@@ -268,10 +268,11 @@ namespace WhatsThere.Generated
         public string Password { get; set; }
 
         /// <summary>
-        /// Invite code from a household member or admin. There is no open registration.
+        /// Invite code from a household member or admin. Only the very first user of a fresh server
+        /// <br/>registers without one and becomes admin (see HealthResponse.setupRequired).
+        /// <br/>
         /// </summary>
-        [Newtonsoft.Json.JsonProperty("inviteCode", Required = Newtonsoft.Json.Required.Always)]
-        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [Newtonsoft.Json.JsonProperty("inviteCode", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string InviteCode { get; set; }
 
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
@@ -1340,6 +1341,12 @@ namespace WhatsThere.Generated
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
         public HealthResponseStatus Status { get; set; }
+
+        /// <summary>
+        /// True while no user exists; the first registration then needs no invite code and becomes admin.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("setupRequired", Required = Newtonsoft.Json.Required.Always)]
+        public bool SetupRequired { get; set; }
 
         [Newtonsoft.Json.JsonProperty("time", Required = Newtonsoft.Json.Required.Always)]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]

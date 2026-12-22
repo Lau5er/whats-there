@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using WhatsThere.Api.Data;
 using WhatsThere.Api.Models;
 using WhatsThere.Api.Options;
 using WhatsThere.Api.Services;
+using WhatsThere.Api.Services.Sync;
 using WhatsThere.Generated;
 
 namespace WhatsThere.Api.Controllers;
@@ -14,6 +16,7 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
 {
     private readonly JwtOptions _jwt = options.Value;
 
+    [EnableRateLimiting("auth")]
     public override async Task<ActionResult<TokenResponse>> Login(LoginRequest body)
     {
         var user = await db.Users.SingleOrDefaultAsync(u => u.Username == body.Username);
@@ -23,6 +26,7 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
         return Ok(await IssueTokensAsync(user));
     }
 
+    [EnableRateLimiting("auth")]
     public override async Task<ActionResult<TokenResponse>> Register(RegisterRequest body)
     {
         var ct = HttpContext.RequestAborted;
@@ -32,8 +36,18 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
             return Conflict(new ErrorResponse { Title = "Username already exists", Status = 409 });
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var user = Users.Add(db, body.Username, body.Password, isAdmin: false);
-        if (await Invites.RedeemAsync(db, body.InviteCode, user.Id, ct) is null)
+        // Take the write lock before counting users, so two first-run registrations can't both become admin.
+        await SyncSequence.LockAsync(db, DateTime.UtcNow, ct);
+        var isFirstUser = !await db.Users.AnyAsync(ct);
+        var user = Users.Add(db, body.Username, body.Password, isAdmin: isFirstUser);
+        if (isFirstUser)
+        {
+            // First run: no invite needed; the new admin gets a household of their own.
+            var household = new Household { Id = Guid.NewGuid(), Name = body.Username, CreatedAt = user.CreatedAt };
+            db.Households.Add(household);
+            await Invites.AddMemberAsync(db, household.Id, user.Id, user.CreatedAt, ct);
+        }
+        else if (string.IsNullOrWhiteSpace(body.InviteCode) || await Invites.RedeemAsync(db, body.InviteCode, user.Id, ct) is null)
             return BadRequest(new ErrorResponse { Title = "Invalid, used or expired invite code", Status = 400 });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

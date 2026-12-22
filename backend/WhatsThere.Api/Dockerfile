@@ -1,23 +1,19 @@
-﻿FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
-USER $APP_UID
-WORKDIR /app
-EXPOSE 8080
-EXPOSE 8081
-
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
-ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
-COPY ["WhatsThere.Api.csproj", "./"]
-RUN dotnet restore "WhatsThere.Api.csproj"
+COPY WhatsThere.Api.csproj ./
+RUN dotnet restore
 COPY . .
-WORKDIR "/src/"
-RUN dotnet build "./WhatsThere.Api.csproj" -c $BUILD_CONFIGURATION -o /app/build
+RUN dotnet publish -c Release -o /app /p:UseAppHost=false
 
-FROM build AS publish
-ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "./WhatsThere.Api.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
-
-FROM base AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
-COPY --from=publish /app/publish .
+COPY --from=build /app .
+# Database, backups and tile cache live in /data (a volume), owned by the non-root app user.
+RUN mkdir /data && chown "$APP_UID" /data
+USER $APP_UID
+ENV ASPNETCORE_URLS=http://+:8080 \
+    ConnectionStrings__DefaultConnection="Data Source=/data/whatsthere.db" \
+    Geoapify__TileCacheDir=/data/tile-cache
+VOLUME /data
+EXPOSE 8080
 ENTRYPOINT ["dotnet", "WhatsThere.Api.dll"]

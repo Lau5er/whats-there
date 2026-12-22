@@ -222,4 +222,6 @@
         <item quantity="one">%d Eintrag in den Vorrat verschoben</item>
         <item quantity="other">%d Einträge in den Vorrat verschoben</item>
     </plurals>
+    <string name="setup_title">Admin-Konto anlegen</string>
+    <string name="setup_subtitle">Dieser Server ist neu. Das erste Konto wird sein Administrator.</string>
 </resources>

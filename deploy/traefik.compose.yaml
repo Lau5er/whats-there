@@ -1,0 +1,16 @@
+# Traefik running in Docker on an external network called "traefik":
+#   docker compose -f compose.yaml -f deploy/traefik.compose.yaml up -d --build
+# Adjust the host, entrypoint and certresolver names to your Traefik setup.
+services:
+  api:
+    networks: [traefik]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.whatsthere.rule=Host(`whatsthere.example.com`)
+      - traefik.http.routers.whatsthere.entrypoints=websecure
+      - traefik.http.routers.whatsthere.tls.certresolver=letsencrypt
+      - traefik.http.services.whatsthere.loadbalancer.server.port=8080
+
+networks:
+  traefik:
+    external: true

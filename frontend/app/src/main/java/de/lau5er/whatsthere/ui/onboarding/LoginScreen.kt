@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.onboarding
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -40,6 +41,11 @@ fun LoginScreen(
     onChangeServer: () -> Unit
 ) {
     var isRegistering by rememberSaveable { mutableStateOf(false) }
+    var isSetup by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        isSetup = authRepository.isSetupRequired()
+        if (isSetup) isRegistering = true
+    }
     var username by rememberSaveable { mutableStateOf("") }
     var inviteCode by rememberSaveable { mutableStateOf("") }
     // Passwords are intentionally kept out of rememberSaveable.
@@ -49,13 +55,25 @@ fun LoginScreen(
     val scope = rememberCoroutineScope()
 
     val canSubmit = username.isNotBlank() && password.isNotBlank() && !isLoading &&
-        (!isRegistering || inviteCode.isNotBlank())
-    val title = stringResource(if (isRegistering) R.string.register_title else R.string.login_title)
+        (!isRegistering || isSetup || inviteCode.isNotBlank())
+    val title = stringResource(
+        when {
+            isSetup -> R.string.setup_title
+            isRegistering -> R.string.register_title
+            else -> R.string.login_title
+        }
+    )
 
     OnboardingScaffold(title = title) {
         OnboardingHeader(
             headline = title,
-            subtitle = stringResource(if (isRegistering) R.string.register_subtitle else R.string.login_subtitle)
+            subtitle = stringResource(
+                when {
+                    isSetup -> R.string.setup_subtitle
+                    isRegistering -> R.string.register_subtitle
+                    else -> R.string.login_subtitle
+                }
+            )
         )
 
         OutlinedTextField(
@@ -87,7 +105,7 @@ fun LoginScreen(
             colors = onboardingFieldColors()
         )
 
-        if (isRegistering) {
+        if (isRegistering && !isSetup) {
             OutlinedTextField(
                 value = inviteCode,
                 onValueChange = { inviteCode = it.uppercase() },
@@ -140,17 +158,19 @@ fun LoginScreen(
             Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
 
-        TextButton(
-            onClick = {
-                isRegistering = !isRegistering
-                errorMessage = null
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = stringResource(if (isRegistering) R.string.have_account else R.string.have_invite),
-                color = Turquoise
-            )
+        if (!isSetup) {
+            TextButton(
+                onClick = {
+                    isRegistering = !isRegistering
+                    errorMessage = null
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = stringResource(if (isRegistering) R.string.have_account else R.string.have_invite),
+                    color = Turquoise
+                )
+            }
         }
 
         TextButton(onClick = onChangeServer, modifier = Modifier.fillMaxWidth()) {
