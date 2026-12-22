@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui
 
+import de.lau5er.whatsthere.data.Locations
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,21 +27,47 @@ import kotlinx.coroutines.delay
 
 // Store aisle picker; null = no category.
 @Composable
-fun CategoryPicker(selected: String?, onSelected: (String?) -> Unit, modifier: Modifier = Modifier) {
+fun CategoryPicker(selected: String?, onSelected: (String?) -> Unit, modifier: Modifier = Modifier) =
+    OptionPicker(R.string.category, Categories.all, Categories::label, selected, onSelected, modifier)
+
+// Where it is kept at home; null = not set.
+@Composable
+fun LocationPicker(selected: String?, onSelected: (String?) -> Unit, modifier: Modifier = Modifier) =
+    OptionPicker(R.string.location, Locations.all, Locations::label, selected, onSelected, modifier)
+
+@Composable
+private fun OptionPicker(
+    title: Int, options: List<String>, label: (String?) -> Int, selected: String?, onSelected: (String?) -> Unit, modifier: Modifier
+) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.category) + ": " + stringResource(Categories.label(selected)))
+            Text(stringResource(title) + ": " + stringResource(label(selected)))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            (listOf<String?>(null) + Categories.all).forEach { key ->
-                DropdownMenuItem(text = { Text(stringResource(Categories.label(key))) }, onClick = {
+            (listOf<String?>(null) + options).forEach { key ->
+                DropdownMenuItem(text = { Text(stringResource(label(key))) }, onClick = {
                     onSelected(key)
                     open = false
                 })
             }
         }
     }
+}
+
+sealed interface GroupedRow<out T> {
+    val key: String
+    data class Header(val group: String?) : GroupedRow<Nothing> { override val key = "header-$group" }
+    data class Item<T>(val item: T, override val key: String) : GroupedRow<T>
+}
+
+// Group headers in the given order (ungrouped last); a flat list when nothing has a group or grouping is off.
+fun <T> groupedRows(items: List<T>, order: List<String>, grouped: Boolean, keyOf: (T) -> String, groupOf: (T) -> String?): List<GroupedRow<T>> {
+    if (!grouped || items.none { groupOf(it) != null }) return items.map { GroupedRow.Item(it, keyOf(it)) }
+    val rank = order + listOf<String?>(null)
+    return items.groupBy { groupOf(it).takeIf { g -> g in order } }
+        .toSortedMap(compareBy { rank.indexOf(it) })
+        .flatMap { (group, list) -> listOf(GroupedRow.Header(group)) + list.map { GroupedRow.Item(it, keyOf(it)) } }
 }
 
 // Names typed before that start with what is being typed; tapping one fills it in.

@@ -19,4 +19,27 @@ object Categories {
         "other" -> R.string.cat_other
         else -> R.string.cat_none
     }
+
+    // As a group heading, "no aisle" reads better than the picker's "None".
+    fun header(key: String?): Int = if (key == null) R.string.cat_uncategorized else label(key)
+}
+
+// Where something is kept at home; same keys as the server.
+object Locations {
+    val all = listOf("fridge", "freezer", "cupboard")
+
+    fun label(key: String?): Int = when (key) {
+        "fridge" -> R.string.loc_fridge
+        "freezer" -> R.string.loc_freezer
+        "cupboard" -> R.string.loc_cupboard
+        else -> R.string.loc_none
+    }
+
+    // A sensible default for a scanned product; fruit and the like stay open.
+    fun fromCategory(category: String?): String? = when (category) {
+        "frozen" -> "freezer"
+        "dairy", "meat_fish" -> "fridge"
+        "staples", "snacks", "drinks" -> "cupboard"
+        else -> null
+    }
 }

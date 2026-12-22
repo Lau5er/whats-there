@@ -59,7 +59,8 @@ data class PantryItemEntity(
     val imageUrl: String? = null,
     val storeId: String? = null,
     val isDeleted: Boolean = false,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val location: String? = null
 )
 
 @Entity(tableName = "store_chains")
@@ -106,4 +107,13 @@ data class PendingOpEntity(
 data class SyncMetaEntity(
     @PrimaryKey val id: Int = 1,
     val cursor: Long
+)
+
+// Product details seen before (server response as JSON), so the info dialog also works offline.
+@Entity(tableName = "product_cache")
+data class ProductCacheEntity(
+    @PrimaryKey val barcode: String,
+    val json: String,
+    val fetchedAt: Long,
+    val viewedAt: Long
 )

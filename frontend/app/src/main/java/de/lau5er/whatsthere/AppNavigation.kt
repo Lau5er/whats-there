@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere
 
+import de.lau5er.whatsthere.ui.about.AboutScreen
+import de.lau5er.whatsthere.ui.about.LicensesScreen
 import de.lau5er.whatsthere.ui.history.HistoryScreen
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -153,6 +155,7 @@ fun AppNavigation(
                 onSelectList = shoppingListViewModel::selectList,
                 onHouseholdsClick = { navController.navigate("households") },
                 onHistoryClick = { navController.navigate("history") },
+                onAboutClick = { navController.navigate("about") },
                 isSmartOrdered = locationId != null,
                 items = items,
                 stores = stores,
@@ -195,6 +198,7 @@ fun AppNavigation(
                 onSelectHousehold = pantryViewModel::selectHousehold,
                 onHouseholdsClick = { navController.navigate("households") },
                 onHistoryClick = { navController.navigate("history") },
+                onAboutClick = { navController.navigate("about") },
                 items = items,
                 stores = stores,
                 isSyncing = syncing,
@@ -210,8 +214,8 @@ fun AppNavigation(
                 },
                 onScanBarcode = { item -> navController.navigate("scan/link/pantry/${item.id}") },
                 onConsumeClick = { navController.navigate("scan/consume") },
-                onItemEdit = { item, name, quantity, target, storeId ->
-                    pantryViewModel.updateItem(item.id, name, quantity, storeId, target)
+                onItemEdit = { item, name, quantity, target, storeId, location ->
+                    pantryViewModel.updateItem(item.id, name, quantity, storeId, target, location)
                 },
                 onItemDelete = pantryViewModel::deleteItem,
                 onShowProduct = { productBarcode = it },
@@ -227,6 +231,12 @@ fun AppNavigation(
                 onBack = { navController.popBackStack() },
                 onAdminClick = { navController.navigate("admin") }
             )
+        }
+        composable("about") {
+            AboutScreen(onBack = { navController.popBackStack() }, onLicensesClick = { navController.navigate("licenses") })
+        }
+        composable("licenses") {
+            LicensesScreen(onBack = { navController.popBackStack() })
         }
         composable("history") {
             HistoryScreen(viewModel = viewModel(), onBack = { navController.popBackStack() })
@@ -289,7 +299,7 @@ fun AppNavigation(
                 target = "pantry",
                 suggestNames = pantryViewModel::suggestNames,
                 onItemConfirmed = { d ->
-                    pantryViewModel.addItem(d.name, d.quantity, d.barcode, d.imageUrl, d.storeId, d.targetQuantity)
+                    pantryViewModel.addItem(d.name, d.quantity, d.barcode, d.imageUrl, d.storeId, d.targetQuantity, d.location)
                     navController.popBackStack()
                 },
                 onBack = { navController.popBackStack() }

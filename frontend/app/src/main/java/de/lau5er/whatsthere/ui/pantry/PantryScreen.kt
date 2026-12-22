@@ -1,5 +1,8 @@
 package de.lau5er.whatsthere.ui.pantry
 
+import de.lau5er.whatsthere.data.Locations
+import de.lau5er.whatsthere.ui.groupedRows
+import de.lau5er.whatsthere.ui.GroupedRow
 import de.lau5er.whatsthere.ui.UndoDeleteSnackbars
 import de.lau5er.whatsthere.ui.PendingDelete
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -150,7 +153,7 @@ fun PantryScreen(
     onShoppingClick: () -> Unit = {},
     onStoresClick: () -> Unit = {},
     onItemQuantityChange: (PantryItem, Int) -> Unit = { _, _ -> },
-    onItemEdit: (PantryItem, String, Int, Int?, String?) -> Unit = { _, _, _, _, _ -> },
+    onItemEdit: (PantryItem, String, Int, Int?, String?, String?) -> Unit = { _, _, _, _, _, _ -> },
     onItemDelete: (PantryItem) -> Unit = {},
     onAddToShoppingList: (PantryItem, Int) -> Unit = { _, _ -> },
     isSyncing: Boolean = false,
@@ -163,6 +166,7 @@ fun PantryScreen(
     onSelectHousehold: (String) -> Unit = {},
     onHouseholdsClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
+    onAboutClick: () -> Unit = {},
     onScanBarcode: (PantryItem) -> Unit = {},
     onConsumeClick: () -> Unit = {},
     onShowProduct: (String) -> Unit = {},
@@ -329,6 +333,13 @@ fun PantryScreen(
                                                     onStoresClick()
                                                 }
                                             )
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.about)) },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    onAboutClick()
+                                                }
+                                            )
                                             HorizontalDivider()
                                             DropdownMenuItem(
                                                 text = { Text(stringResource(R.string.log_out)) },
@@ -396,7 +407,18 @@ fun PantryScreen(
                 }
             }
 
-            items(filteredItems, key = { it.id }) { item ->
+            // Grouped by where things are kept (fridge, freezer, cupboard) once any item has a place.
+            items(groupedRows(filteredItems, Locations.all, true, PantryItem::id, PantryItem::location), key = { it.key }) { row ->
+                if (row is GroupedRow.Header) {
+                    Text(
+                        stringResource(Locations.label(row.group)),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TurquoiseDark,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                    return@items
+                }
+                val item = (row as GroupedRow.Item<PantryItem>).item
                 PantryItemCard(
                     item = item,
                     storeName = stores.firstOrNull { it.chain.id == item.storeId }?.chain?.name,
@@ -422,8 +444,8 @@ fun PantryScreen(
             item = item,
             stores = stores,
             onDismiss = { editingItem = null },
-            onConfirm = { name, quantity, target, storeId ->
-                onItemEdit(item, name, quantity, target, storeId)
+            onConfirm = { name, quantity, target, storeId, location ->
+                onItemEdit(item, name, quantity, target, storeId, location)
                 editingItem = null
             },
             onScanBarcode = {

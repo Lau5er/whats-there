@@ -315,4 +315,22 @@
     </plurals>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>
+    <string name="location">Kept in</string>
+    <string name="loc_fridge">Fridge</string>
+    <string name="loc_freezer">Freezer</string>
+    <string name="loc_cupboard">Cupboard</string>
+    <string name="loc_none">Not set</string>
+    <string name="about">About</string>
+    <string name="about_app_version">App version %1$s</string>
+    <string name="about_server">Server: %1$s</string>
+    <string name="about_server_version">Server version: %1$s</string>
+    <string name="about_unknown">unknown</string>
+    <string name="about_license">License</string>
+    <string name="about_license_text">Free software under the GNU Affero General Public License v3.0. You may use, change and share it; the source code is public.</string>
+    <string name="about_source">Source code</string>
+    <string name="about_data">Data and libraries</string>
+    <string name="about_data_text">Product data comes from Open Food Facts (Open Database License). Maps: © OpenMapTiles, © OpenStreetMap contributors.</string>
+    <string name="about_open_source">Open source licenses</string>
+    <string name="share_list">Share list as text</string>
+    <string name="cat_uncategorized">No aisle</string>
 </resources>

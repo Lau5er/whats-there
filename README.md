@@ -18,11 +18,14 @@ West), then finished into an app a family can actually run.
   Open Food Facts, cached on your server and refreshed monthly. Tap a product picture for the details.
 - **Aisles and notes:** items are grouped by store aisle (set automatically for scanned products)
   and can carry a note such as "the organic one".
+- **Where things are kept:** the pantry is grouped by fridge, freezer and cupboard.
+- **Share a list as text** with someone who doesn't use the app, e.g. in a messenger.
 - **Restock:** give a pantry item a target amount and it lands on the shopping list when it runs low.
 - **Notifications:** "Ben added bread" when someone adds to a shared list while the app is closed.
 - **History:** who bought and used up what, plus what you buy most often and roughly how often
   (kept for a year on your server).
-- **Undo** after deleting, **suggestions** while typing, and a **CSV export** of all your data.
+- **Undo** after deleting (swipe an item away), **suggestions** while typing, and a **CSV export**
+  of all your data. Product details stay available offline.
 - **Stores:** save store locations; near a store the app offers to filter the list to it.
 - **Smart ordering:** the list learns the order you usually pick items in at each store.
 - **Invite codes:** no open sign-up. Members invite family with single-use codes; an admin
@@ -139,7 +142,12 @@ Tests:
 ```bash
 cd backend && dotnet test                          # server, incl. sync and permission tests
 cd frontend && ./gradlew testDebugUnitTest         # app logic (op rules, smart ordering, ...)
+cd frontend && ./gradlew connectedDebugAndroidTest # on an emulator: local database migrations
 ```
+
+Changing the app's local database: raise `version` in `AppDatabase`, add a `Migration` next to the
+existing ones and extend `MigrationTest`. The exported schemas in `frontend/app/schemas/` belong in
+git. Updates must never drop local data, since the outbox may hold changes that are not synced yet.
 
 ## Releasing
 

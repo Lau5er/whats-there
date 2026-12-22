@@ -1,5 +1,14 @@
 package de.lau5er.whatsthere.ui.shopping
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.SwipeToDismissBox
+import android.content.Intent
+import de.lau5er.whatsthere.ui.groupedRows
+import de.lau5er.whatsthere.ui.GroupedRow
 import de.lau5er.whatsthere.ui.UndoDeleteSnackbars
 import de.lau5er.whatsthere.ui.PendingDelete
 import androidx.compose.ui.text.font.FontStyle
@@ -201,6 +210,7 @@ fun ShoppingListScreen(
     onSelectList: (String) -> Unit = {},
     onHouseholdsClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
+    onAboutClick: () -> Unit = {},
     isSmartOrdered: Boolean = false,
     showInviteHint: Boolean = false,
     onInviteFamily: () -> Unit = {},
@@ -208,6 +218,7 @@ fun ShoppingListScreen(
     onScanBarcode: (ShoppingItem) -> Unit = {}
 ) {
     var shoppingItems by remember(items) { mutableStateOf(items) }
+    val context = LocalContext.current
     var listMenuExpanded by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scrollScope = rememberCoroutineScope()
@@ -376,6 +387,26 @@ fun ShoppingListScreen(
                                                     showFinishShoppingConfirmation = true
                                                 }
                                             )
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.share_list)) },
+                                                enabled = shoppingItems.any { !it.isBought },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    val text = shareText(listName ?: context.getString(R.string.shopping_list), shoppingItems) {
+                                                        context.getString(Categories.header(it))
+                                                    }
+                                                    context.startActivity(Intent.createChooser(
+                                                        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null
+                                                    ))
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.about)) },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    onAboutClick()
+                                                }
+                                            )
                                             HorizontalDivider()
                                             DropdownMenuItem(
                                                 text = { Text(stringResource(R.string.log_out)) },
@@ -497,18 +528,35 @@ fun ShoppingListScreen(
 
             // Grouped by store aisle unless the store's learned order applies.
             val rows = shoppingRows(filteredItems, grouped = !isSmartOrdered)
-            val displayed = rows.filterIsInstance<ShoppingRow.Item>().map { it.item }
+            val displayed = rows.filterIsInstance<GroupedRow.Item<ShoppingItem>>().map { it.item }
             items(rows, key = { it.key }) { row ->
-                if (row is ShoppingRow.Header) {
+                if (row is GroupedRow.Header) {
                     Text(
-                        stringResource(Categories.label(row.category)),
+                        stringResource(Categories.header(row.group)),
                         style = MaterialTheme.typography.titleSmall,
                         color = TurquoiseDark,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                     return@items
                 }
-                val item = (row as ShoppingRow.Item).item
+                val item = (row as GroupedRow.Item<ShoppingItem>).item
+                // Swipe left to delete; the item can be brought back with "Undo".
+                // Plain remember, not saved: an item brought back by "Undo" starts unswiped.
+                val swipe = remember(item.id) { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold = { it * 0.4f }) }
+                SwipeToDismissBox(
+                    state = swipe,
+                    enableDismissFromStartToEnd = false,
+                    onDismiss = { if (it == SwipeToDismissBoxValue.EndToStart) onItemDelete(item) },
+                    backgroundContent = {
+                        Box(
+                            Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.errorContainer)
+                                .padding(horizontal = 20.dp),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            Icon(Icons.Default.Delete, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.onErrorContainer)
+                        }
+                    }
+                ) {
                 ShoppingItemCard(
                     item = item,
                     storeName = stores.firstOrNull { it.chain.id == item.storeId }?.chain?.name,
@@ -530,6 +578,7 @@ fun ShoppingListScreen(
                     },
                     onEdit = { editingItem = item }
                 )
+                }
             }
         }
     }
@@ -787,17 +836,21 @@ fun BottomBar(
     }
 }
 
-sealed interface ShoppingRow {
-    val key: String
-    data class Header(val category: String?) : ShoppingRow { override val key = "header-$category" }
-    data class Item(val item: ShoppingItem) : ShoppingRow { override val key = item.id }
-}
+internal fun shoppingRows(items: List<ShoppingItem>, grouped: Boolean): List<GroupedRow<ShoppingItem>> =
+    groupedRows(items, Categories.all, grouped, ShoppingItem::id, ShoppingItem::category)
 
-// Aisle headers in store order (uncategorized last); without any category, or when not grouped, a flat list.
-internal fun shoppingRows(items: List<ShoppingItem>, grouped: Boolean): List<ShoppingRow> {
-    if (!grouped || items.none { it.category != null }) return items.map(ShoppingRow::Item)
-    val order = Categories.all + listOf<String?>(null)
-    return items.groupBy { it.category.takeIf { c -> c in Categories.all } }
-        .toSortedMap(compareBy { order.indexOf(it) })
-        .flatMap { (category, group) -> listOf(ShoppingRow.Header(category)) + group.map(ShoppingRow::Item) }
+// The open items as plain text, grouped by aisle, for sharing with someone without the app.
+internal fun shareText(listName: String, items: List<ShoppingItem>, categoryLabel: (String?) -> String): String {
+    val lines = mutableListOf(listName)
+    groupedRows(items.filterNot { it.isBought }, Categories.all, true, ShoppingItem::id, ShoppingItem::category).forEach { row ->
+        when (row) {
+            is GroupedRow.Header -> lines += listOf("", categoryLabel(row.group))
+            is GroupedRow.Item -> lines += buildString {
+                append("• ").append(row.item.name)
+                if (row.item.quantity > 1) append(" (").append(row.item.quantity).append(")")
+                row.item.note?.takeIf { it.isNotBlank() }?.let { append(" – ").append(it) }
+            }
+        }
+    }
+    return lines.joinToString("\n")
 }

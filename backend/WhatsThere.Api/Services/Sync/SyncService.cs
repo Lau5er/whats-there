@@ -334,6 +334,8 @@ public sealed class SyncService(AppDbContext db)
         {
             if (Has(op.Fields, "targetQuantity"))
                 item.TargetQuantity = op.TargetQuantity is >= 0 ? op.TargetQuantity : null;
+            if (Has(op.Fields, "location"))
+                item.Location = op.Location is "fridge" or "freezer" or "cupboard" ? op.Location : null;
             if (Has(op.Fields, "householdId"))
             {
                 if (op.HouseholdId is not { } h || !ctx.Households.Contains(h))
@@ -552,7 +554,7 @@ public sealed class SyncService(AppDbContext db)
                 Id = p.Id, HouseholdId = p.HouseholdId, Name = p.CustomName ?? p.Barcode,
                 Barcode = string.IsNullOrEmpty(p.Barcode) ? null : p.Barcode,
                 ImageUrl = p.ImageUrl ?? productImages.GetValueOrDefault(p.Barcode),
-                Quantity = p.Quantity, TargetQuantity = p.TargetQuantity, StoreId = p.StoreId,
+                Quantity = p.Quantity, TargetQuantity = p.TargetQuantity, Location = p.Location, StoreId = p.StoreId,
                 IsDeleted = p.IsDeleted, UpdatedAt = Utc(p.UpdatedAt)
             }).ToList(),
             CheckoffEvents = checkoffs.Select(e => new CheckoffEventDto

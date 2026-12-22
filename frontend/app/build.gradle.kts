@@ -3,8 +3,16 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.androidx.room)
+    // Collects the licenses of all dependencies at build time for the About page.
+    alias(libs.plugins.aboutlibraries)
 
     id("org.openapi.generator") version "7.26.0"
+}
+
+// Exported Room schemas: the base for migration tests, so app updates keep unsynced local changes.
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 android {
@@ -89,6 +97,7 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
+    implementation(libs.aboutlibraries.compose.m3)
     implementation(libs.retrofit)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
@@ -105,6 +114,7 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.room.testing)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.logging.interceptor)

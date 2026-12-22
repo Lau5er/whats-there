@@ -1,5 +1,8 @@
 package de.lau5er.whatsthere.ui.pantry
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import de.lau5er.whatsthere.ui.LocationPicker
 import de.lau5er.whatsthere.ui.NameSuggestions
 import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import de.lau5er.whatsthere.R
@@ -49,7 +52,8 @@ fun AddPantryItemDialog(
     suggestedImageUrl: String? = null,
     stores: List<StoreWithLocations> = emptyList(),
     suggestNames: suspend (String) -> List<String> = { emptyList() },
-    onConfirm: (name: String, quantity: Int, targetQuantity: Int?, storeId: String?) -> Unit,
+    suggestedLocation: String? = null,
+    onConfirm: (name: String, quantity: Int, targetQuantity: Int?, storeId: String?, location: String?) -> Unit,
     onDismiss: () -> Unit
 ) {
     var nameValue by remember(barcode) {
@@ -57,6 +61,7 @@ fun AddPantryItemDialog(
     }
     var quantityValue by remember(barcode) { mutableStateOf(TextFieldValue("0")) }
     var targetText by remember(barcode) { mutableStateOf("") }
+    var location by remember(barcode, suggestedLocation) { mutableStateOf(suggestedLocation) }
     var selectedStoreId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(barcode, suggestedName) {
         suggestedName?.takeIf { it.isNotBlank() }?.let { nameValue = nameValue.copy(text = it) }
@@ -70,7 +75,7 @@ fun AddPantryItemDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.add_to_pantry)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 // Product info preview
                 if (suggestedImageUrl != null && suggestedImageUrl.isNotBlank()) {
                     AsyncImage(
@@ -146,13 +151,14 @@ fun AddPantryItemDialog(
                         }
                 )
                 TargetQuantityField(targetText) { targetText = it }
+                LocationPicker(location, { location = it })
             }
         },
         confirmButton = {
             Button(
                 onClick = {
                     quantity?.let {
-                        onConfirm(nameValue.text.trim(), it, targetText.toIntOrNull()?.takeIf { t -> t > 0 }, selectedStoreId)
+                        onConfirm(nameValue.text.trim(), it, targetText.toIntOrNull()?.takeIf { t -> t > 0 }, selectedStoreId, location)
                     }
                 },
                 enabled = isValid,
@@ -176,7 +182,7 @@ fun AddPantryItemDialog(
 fun EditPantryItemDialog(
     item: PantryItem,
     stores: List<StoreWithLocations>,
-    onConfirm: (String, Int, Int?, String?) -> Unit,
+    onConfirm: (String, Int, Int?, String?, String?) -> Unit,
     onDismiss: () -> Unit,
     onScanBarcode: () -> Unit = {}
 ) {
@@ -184,13 +190,14 @@ fun EditPantryItemDialog(
     var quantityValue by remember(item.id) { mutableStateOf(TextFieldValue(item.quantity.toString())) }
     var targetText by remember(item.id) { mutableStateOf(item.targetQuantity?.toString().orEmpty()) }
     var selectedStoreId by remember(item.id) { mutableStateOf(item.storeId) }
+    var location by remember(item.id) { mutableStateOf(item.location) }
     val quantity = quantityValue.text.toIntOrNull()?.takeIf { it >= 0 }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.edit_pantry_item)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = nameValue,
                     onValueChange = { nameValue = it },
@@ -228,6 +235,7 @@ fun EditPantryItemDialog(
                         }
                 )
                 TargetQuantityField(targetText) { targetText = it }
+                LocationPicker(location, { location = it })
                 TextButton(onClick = onScanBarcode) {
                     Text(stringResource(if (item.barcode == null) R.string.scan_to_link else R.string.scan_to_replace))
                 }
@@ -237,7 +245,7 @@ fun EditPantryItemDialog(
             Button(
                 onClick = {
                     quantity?.let {
-                        onConfirm(nameValue.text.trim(), it, targetText.toIntOrNull()?.takeIf { t -> t > 0 }, selectedStoreId)
+                        onConfirm(nameValue.text.trim(), it, targetText.toIntOrNull()?.takeIf { t -> t > 0 }, selectedStoreId, location)
                     }
                 },
                 enabled = nameValue.text.isNotBlank() && quantity != null,

@@ -102,6 +102,7 @@ object OpRules {
             householdId = if (f.has("householdId")) op.householdId.toString() else base.householdId,
             customName = if (f.has("name")) op.name.orEmpty() else base.customName,
             targetQuantity = if (f.has("targetQuantity")) op.targetQuantity else base.targetQuantity,
+            location = if (f.has("location")) op.location else base.location,
             barcode = if (f.has("barcode")) op.barcode else base.barcode,
             imageUrl = if (f.has("imageUrl")) op.imageUrl else base.imageUrl,
             storeId = if (f.has("storeId")) op.storeId?.toString() else base.storeId,

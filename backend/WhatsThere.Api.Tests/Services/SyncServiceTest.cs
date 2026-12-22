@@ -339,6 +339,18 @@ public sealed class SyncServiceTest : IAsyncLifetime
         Assert.True(await _db.HouseholdMembers.AnyAsync(m => m.UserId == _stranger && m.HouseholdId == _family, Ct));
     }
 
+    [Fact]
+    public async Task PantryLocationIsSyncedAndValidated()
+    {
+        var milk = Guid.NewGuid();
+        await SyncAsync(_anna, new SyncRequest { PantryItemOps = [NewPantry(milk, _family, "Milk", 1)] });
+        await SyncAsync(_anna, new SyncRequest { PantryItemOps = [new() { OpId = Guid.NewGuid(), Id = milk, Fields = ["location"], Location = "fridge" }] });
+        Assert.Equal("fridge", Assert.Single((await SyncAsync(_ben, new SyncRequest())).PantryItems).Location);
+
+        await SyncAsync(_anna, new SyncRequest { PantryItemOps = [new() { OpId = Guid.NewGuid(), Id = milk, Fields = ["location"], Location = "garage" }] });
+        Assert.Null(Assert.Single((await SyncAsync(_ben, new SyncRequest())).PantryItems).Location);
+    }
+
     private async Task<List<HistoryEventDto>> HistoryAsync(Guid userId)
     {
         var controller = new AccountController(_db)

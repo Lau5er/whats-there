@@ -210,3 +210,25 @@ interface SyncDao {
     @Upsert
     suspend fun setMeta(meta: SyncMetaEntity)
 }
+
+@Dao
+interface ProductCacheDao {
+    @Query("SELECT * FROM product_cache WHERE barcode = :barcode")
+    suspend fun get(barcode: String): ProductCacheEntity?
+
+    @Upsert
+    suspend fun upsert(product: ProductCacheEntity)
+
+    @Query("UPDATE product_cache SET viewedAt = :now WHERE barcode = :barcode")
+    suspend fun touch(barcode: String, now: Long)
+
+    // Products not looked at for a while and no longer in the pantry or on a list.
+    @Query(
+        """
+        DELETE FROM product_cache WHERE viewedAt < :cutoff
+          AND barcode NOT IN (SELECT barcode FROM pantry_items WHERE barcode IS NOT NULL AND isDeleted = 0)
+          AND barcode NOT IN (SELECT barcode FROM shopping_list_items WHERE barcode IS NOT NULL AND isDeleted = 0)
+        """
+    )
+    suspend fun prune(cutoff: Long)
+}

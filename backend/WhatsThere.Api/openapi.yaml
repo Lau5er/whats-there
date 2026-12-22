@@ -491,6 +491,10 @@ components:
           nullable: true
           minimum: 0
           description: Keep at least this many; below it the server adds the rest to the restock list.
+        location:
+          type: string
+          nullable: true
+          description: Where it is kept at home - fridge, freezer or cupboard; null = not set.
         storeId:
           type: string
           format: uuid
@@ -701,6 +705,10 @@ components:
           type: integer
           nullable: true
           minimum: 0
+        location:
+          type: string
+          nullable: true
+          description: Where it is kept at home - fridge, freezer or cupboard; null = not set.
 
     SyncRequest:
       type: object
@@ -903,6 +911,9 @@ components:
         setupRequired:
           type: boolean
           description: True while no user exists; the first registration then needs no invite code and becomes admin.
+        version:
+          type: string
+          description: Server version (the release tag), for the app's About page.
         time:
           type: string
           format: date-time

@@ -1,40 +1,49 @@
 package de.lau5er.whatsthere.data
 
+import de.lau5er.whatsthere.data.local.ProductCacheDao
+import de.lau5er.whatsthere.data.local.ProductCacheEntity
 import de.lau5er.whatsthere.network.ApiFactory
+import de.lau5er.whatsthere.network.model.ProductResponse
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
-class ProductRepository(private val apiFactory: ApiFactory) {
+// Product details: from memory, then the phone (younger than 30 days), then the server.
+// Without a connection, older phone data is shown rather than nothing.
+class ProductRepository(
+    private val apiFactory: ApiFactory,
+    private val cache: ProductCacheDao,
+    private val now: () -> Long = System::currentTimeMillis
+) {
+    suspend fun lookupByBarcode(barcode: String): Result<ProductInfo?> {
+        memory[barcode]?.let { return Result.success(it) }
+        val stored = cache.get(barcode)
+        val storedInfo = stored?.let { decode(it.json) }
+        if (stored != null && storedInfo != null && now() - stored.fetchedAt < MAX_AGE) {
+            cache.touch(barcode, now())
+            return Result.success(remember(barcode, storedInfo))
+        }
+        return fetch(barcode).fold(
+            onSuccess = { response ->
+                val info = response?.toInfo()
+                if (info != null) {
+                    cache.upsert(ProductCacheEntity(barcode, encode(info), now(), now()))
+                    cache.prune(now() - KEEP_UNUSED)
+                }
+                Result.success(info?.let { remember(barcode, it) })
+            },
+            onFailure = { error -> storedInfo?.let { Result.success(remember(barcode, it)) } ?: Result.failure(error) }
+        )
+    }
 
-    // Product data hardly changes: ask the server once per barcode while the app runs.
-    // shortcut: memory only, not offline after a restart; persist in Room if that matters.
-    suspend fun lookupByBarcode(barcode: String): Result<ProductInfo?> =
-        cache[barcode]?.let { Result.success(it) }
-            ?: fetch(barcode).onSuccess { product -> product?.let { cache[barcode] = it } }
+    private fun remember(barcode: String, info: ProductInfo) = info.also { memory[barcode] = it }
 
-    private suspend fun fetch(barcode: String): Result<ProductInfo?> = try {
+    private suspend fun fetch(barcode: String): Result<ProductResponse?> = try {
         val response = apiFactory.productApi().getProduct(barcode)
         when {
-            response.isSuccessful -> {
-                val product = response.body()
-                Result.success(
-                    product?.takeIf { it.name.isNotBlank() }?.let {
-                        ProductInfo(
-                            barcode = it.barcode,
-                            name = it.name,
-                            brand = it.brand,
-                            imageUrl = it.imageUrl?.toString(),
-                            quantity = it.quantity,
-                            nutriScore = it.nutriScore,
-                            novaGroup = it.novaGroup,
-                            environmentalScore = it.environmentalScore,
-                            ingredients = it.ingredients,
-                            allergens = it.allergens.orEmpty(),
-                            category = it.category,
-                            nutrition = it.nutrition
-                        )
-                    }
-                )
-            }
+            response.isSuccessful -> Result.success(response.body()?.takeIf { it.name.isNotBlank() })
             response.code() == 404 -> Result.success(null)
             else -> Result.failure(IllegalStateException("Product lookup failed: HTTP ${response.code()}"))
         }
@@ -44,11 +53,35 @@ class ProductRepository(private val apiFactory: ApiFactory) {
         Result.failure(e)
     }
 
-    private companion object {
-        val cache = java.util.concurrent.ConcurrentHashMap<String, ProductInfo>()
+    private fun ProductResponse.toInfo() = ProductInfo(
+        barcode = barcode,
+        name = name,
+        brand = brand,
+        imageUrl = imageUrl?.toString(),
+        quantity = quantity,
+        nutriScore = nutriScore,
+        novaGroup = novaGroup,
+        environmentalScore = environmentalScore,
+        ingredients = ingredients,
+        allergens = allergens.orEmpty(),
+        category = category,
+        nutrition = nutrition
+    )
+
+    internal companion object {
+        fun encode(info: ProductInfo): String = json.encodeToString(ProductInfo.serializer(), info)
+
+        // A row from an older app version that no longer parses is simply fetched again.
+        fun decode(stored: String): ProductInfo? = runCatching { json.decodeFromString(ProductInfo.serializer(), stored) }.getOrNull()
+
+        val MAX_AGE = TimeUnit.DAYS.toMillis(30)
+        val KEEP_UNUSED = TimeUnit.DAYS.toMillis(60)
+        val json = Json { ignoreUnknownKeys = true }
+        val memory = ConcurrentHashMap<String, ProductInfo>()
     }
 }
 
+@Serializable
 data class ProductInfo(
     val barcode: String,
     val name: String,

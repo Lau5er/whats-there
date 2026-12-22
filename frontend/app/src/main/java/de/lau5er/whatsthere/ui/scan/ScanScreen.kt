@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.scan
 
+import de.lau5er.whatsthere.data.Locations
 import androidx.compose.material3.TextButton
 import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import de.lau5er.whatsthere.R
@@ -231,9 +232,9 @@ fun ScanScreen(
                 barcode = null, suggestedName = null, lookupMessage = null, suggestedBrand = null,
                 suggestedImageUrl = null, stores = stores,
                 suggestNames = suggestNames,
-                onConfirm = { name, quantity, target, storeId ->
+                onConfirm = { name, quantity, target, storeId, location ->
                     manualEntry = false
-                    onItemConfirmed(ItemDraft(name, quantity, storeId = storeId, targetQuantity = target))
+                    onItemConfirmed(ItemDraft(name, quantity, storeId = storeId, targetQuantity = target, location = location))
                 },
                 onDismiss = { manualEntry = false }
             )
@@ -259,15 +260,16 @@ fun ScanScreen(
                     lookupMessage = productLookupMessage,
                     suggestedBrand = suggestedProduct?.brand,
                     suggestedImageUrl = suggestedProduct?.imageUrl,
+                    suggestedLocation = Locations.fromCategory(suggestedProduct?.category),
                     stores = stores,
-                    onConfirm = { name, quantity, target, storeId ->
+                    onConfirm = { name, quantity, target, storeId, location ->
                         val product = suggestedProduct
                         showAddDialog = false
                         pendingBarcode = null
                         suggestedProduct = null
                         productLookupMessage = null
                         analyzer.reset()
-                        onItemConfirmed(ItemDraft(name, quantity, barcode, product?.imageUrl, storeId, target, category = product?.category))
+                        onItemConfirmed(ItemDraft(name, quantity, barcode, product?.imageUrl, storeId, target, category = product?.category, location = location))
                     },
                     onDismiss = {
                         showAddDialog = false
@@ -313,5 +315,6 @@ data class ItemDraft(
     val storeId: String? = null,
     val targetQuantity: Int? = null,
     val note: String? = null,
-    val category: String? = null
+    val category: String? = null,
+    val location: String? = null
 )

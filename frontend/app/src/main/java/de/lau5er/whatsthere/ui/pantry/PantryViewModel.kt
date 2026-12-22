@@ -59,17 +59,18 @@ class PantryViewModel(application: Application) : AndroidViewModel(application) 
 
     fun addItem(
         name: String, quantity: Int, barcode: String?, imageUrl: String? = null, storeId: String? = null,
-        targetQuantity: Int? = null
+        targetQuantity: Int? = null,
+        location: String? = null
     ) = run(R.string.err_add_item) {
-        app.pantry.add(requireHousehold(), name, quantity, barcode, imageUrl, storeId, targetQuantity)
+        app.pantry.add(requireHousehold(), name, quantity, barcode, imageUrl, storeId, targetQuantity, location)
     }
 
     fun updateQuantity(id: String, quantity: Int) = run(R.string.err_update_item) {
         app.pantry.updateQuantity(id, quantity)
     }
 
-    fun updateItem(id: String, name: String, quantity: Int, storeId: String?, targetQuantity: Int?) =
-        run(R.string.err_update_item) { app.pantry.updateItem(id, name, quantity, storeId, targetQuantity) }
+    fun updateItem(id: String, name: String, quantity: Int, storeId: String?, targetQuantity: Int?, location: String?) =
+        run(R.string.err_update_item) { app.pantry.updateItem(id, name, quantity, storeId, targetQuantity, location) }
 
     fun linkBarcode(id: String, barcode: String, product: de.lau5er.whatsthere.data.ProductInfo?) = run(R.string.err_update_item) {
         app.pantry.linkBarcode(id, barcode, product?.name, product?.imageUrl)

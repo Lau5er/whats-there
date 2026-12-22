@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
                 val connectionStatus by connectionStatusViewModel.status.collectAsStateWithLifecycle()
                 val syncError by connectionStatusViewModel.syncError.collectAsStateWithLifecycle()
                 val stores by storeViewModel.stores.collectAsStateWithLifecycle()
-                val productRepository = remember { ProductRepository(ApiFactory(sessionStore)) }
+                val productRepository = remember { AppContainer.get(this@MainActivity).let { ProductRepository(it.api, it.db.productCacheDao()) } }
                 val authRepository = remember {
                     AuthRepository(sessionStore, ApiFactory(sessionStore)) {
                         withContext(Dispatchers.IO) { AppDatabase.getInstance(applicationContext).clearAllTables() }

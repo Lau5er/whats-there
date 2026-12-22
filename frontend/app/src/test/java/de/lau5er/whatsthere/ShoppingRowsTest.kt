@@ -1,7 +1,6 @@
 package de.lau5er.whatsthere
 
 import de.lau5er.whatsthere.ui.shopping.ShoppingItem
-import de.lau5er.whatsthere.ui.shopping.ShoppingRow
 import de.lau5er.whatsthere.ui.shopping.shoppingRows
 import org.junit.Assert.assertEquals
 import org.junit.Test

@@ -1002,6 +1002,12 @@ namespace WhatsThere.Generated
         [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
         public int? TargetQuantity { get; set; }
 
+        /// <summary>
+        /// Where it is kept at home - fridge, freezer or cupboard; null = not set.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("location", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Location { get; set; }
+
         [Newtonsoft.Json.JsonProperty("storeId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public System.Guid? StoreId { get; set; }
 
@@ -1277,6 +1283,12 @@ namespace WhatsThere.Generated
         [Newtonsoft.Json.JsonProperty("targetQuantity", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
         public int? TargetQuantity { get; set; }
+
+        /// <summary>
+        /// Where it is kept at home - fridge, freezer or cupboard; null = not set.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("location", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Location { get; set; }
 
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 
@@ -1571,6 +1583,12 @@ namespace WhatsThere.Generated
         /// </summary>
         [Newtonsoft.Json.JsonProperty("setupRequired", Required = Newtonsoft.Json.Required.Always)]
         public bool SetupRequired { get; set; }
+
+        /// <summary>
+        /// Server version (the release tag), for the app's About page.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("version", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Version { get; set; }
 
         [Newtonsoft.Json.JsonProperty("time", Required = Newtonsoft.Json.Required.Always)]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
