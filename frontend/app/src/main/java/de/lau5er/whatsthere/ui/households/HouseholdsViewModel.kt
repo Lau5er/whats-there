@@ -54,6 +54,7 @@ class HouseholdsViewModel(application: Application) : AndroidViewModel(applicati
 
     init {
         viewModelScope.launch { runCatching { AuthRepository(app.session, app.api).refreshProfile() } }
+        SyncScheduler.enqueueOneTime(application) // members and lists as they are now
     }
 
     fun createHousehold(name: String) = online { app.households.create(name).getOrThrow() }

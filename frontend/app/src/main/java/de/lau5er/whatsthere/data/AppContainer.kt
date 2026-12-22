@@ -28,6 +28,7 @@ class AppContainer private constructor(context: Context) {
     val stores = StoreRepository(db, outbox)
     val households = HouseholdRepository(api, session)
     val sync = SyncRepository(db, session, api)
+    val updates = AppUpdater(context.applicationContext, session)
 
     // Invite link the app was opened with, until a screen uses it.
     val pendingInvite = MutableStateFlow<PendingInvite?>(null)

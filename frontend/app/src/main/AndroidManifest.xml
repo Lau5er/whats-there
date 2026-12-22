@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Only used for the opt-in in-app update; Android asks the user before granting it. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -42,6 +44,9 @@
                 <data android:scheme="whatsthere" android:host="invite" />
             </intent-filter>
         </activity>
+        <receiver
+            android:name=".data.UpdateInstallReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

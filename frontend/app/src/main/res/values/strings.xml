@@ -333,4 +333,15 @@
     <string name="about_open_source">Open source licenses</string>
     <string name="share_list">Share list as text</string>
     <string name="cat_uncategorized">No aisle</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_later">Later</string>
+    <string name="update_install">Install</string>
+    <string name="update_downloading">Downloading update … %1$d %%</string>
+    <string name="update_failed">Update failed: %1$s</string>
+    <string name="update_permission_title">Allow installing updates</string>
+    <string name="update_permission_text">To install the new version, Android needs your permission for this app to install apps. You only grant it once; Android still asks you to confirm every update, and only accepts updates signed like the installed app.</string>
+    <string name="update_permission_open">Open settings</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_check_hint">Asks GitHub once a day whether a new version was released and offers to install it. GitHub sees your IP address when doing so. Not needed if you use Obtainium.</string>
+    <string name="update_check_debug">Not available in development builds.</string>
 </resources>

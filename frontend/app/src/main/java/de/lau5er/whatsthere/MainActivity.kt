@@ -1,5 +1,10 @@
 package de.lau5er.whatsthere
 
+import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import de.lau5er.whatsthere.ui.UpdateBanner
 import de.lau5er.whatsthere.data.PendingInvite
 import android.content.Intent
 import de.lau5er.whatsthere.data.AppContainer
@@ -61,6 +66,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         AppContainer.get(this).isInForeground = true
+        lifecycleScope.launch { AppContainer.get(this@MainActivity).updates.checkIfDue() }
     }
 
     override fun onStop() {
@@ -77,7 +83,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         readInvite(intent)
         SyncScheduler.schedulePeriodic(this)
-        SyncScheduler.enqueueOneTime(this)
+        // While the app is on screen, pick up what others changed (new members, items) within a minute;
+        // also right away when it comes back to the foreground. Each sync only fetches the changes.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    SyncScheduler.enqueueOneTime(this@MainActivity)
+                    delay(FOREGROUND_SYNC_INTERVAL_MS)
+                }
+            }
+        }
         setContent {
             WhatsThereTheme {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -311,8 +326,13 @@ class MainActivity : ComponentActivity() {
                     }
                 )
                 ConnectionStatusBanner(status = connectionStatus, syncError = syncError)
+                UpdateBanner()
                 }
             }
         }
+    }
+
+    private companion object {
+        const val FOREGROUND_SYNC_INTERVAL_MS = 60_000L
     }
 }

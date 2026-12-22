@@ -333,4 +333,15 @@
     <string name="about_open_source">Open-Source-Lizenzen</string>
     <string name="share_list">Liste als Text teilen</string>
     <string name="cat_uncategorized">Ohne Bereich</string>
+    <string name="update_available">Version %1$s ist verfügbar</string>
+    <string name="update_later">Später</string>
+    <string name="update_install">Installieren</string>
+    <string name="update_downloading">Lade Update herunter … %1$d %%</string>
+    <string name="update_failed">Update fehlgeschlagen: %1$s</string>
+    <string name="update_permission_title">Updates installieren erlauben</string>
+    <string name="update_permission_text">Damit die App die neue Version installieren kann, braucht sie von Android die Erlaubnis, Apps zu installieren. Das erlaubst du nur einmal; jedes Update bestätigst du trotzdem selbst, und Android akzeptiert nur Updates mit derselben Signatur wie die installierte App.</string>
+    <string name="update_permission_open">Einstellungen öffnen</string>
+    <string name="update_check">Nach Updates suchen</string>
+    <string name="update_check_hint">Fragt einmal am Tag bei GitHub, ob es eine neue Version gibt, und bietet an, sie zu installieren. GitHub sieht dabei deine IP-Adresse. Nicht nötig, wenn du Obtainium nutzt.</string>
+    <string name="update_check_debug">In Entwicklungsversionen nicht verfügbar.</string>
 </resources>

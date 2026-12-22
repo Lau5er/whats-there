@@ -1,5 +1,10 @@
 package de.lau5er.whatsthere.ui.about
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Switch
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,6 +57,8 @@ fun AboutScreen(onBack: () -> Unit, onLicensesClick: () -> Unit) {
     val app = remember { AppContainer.get(context) }
     var serverUrl by remember { mutableStateOf("") }
     var serverVersion by remember { mutableStateOf<String?>(null) }
+    var updateChecks by remember { mutableStateOf(app.session.updateChecksEnabled) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         serverUrl = app.session.getServerUrl()
         serverVersion = try {
@@ -74,6 +81,24 @@ fun AboutScreen(onBack: () -> Unit, onLicensesClick: () -> Unit) {
                 Text(stringResource(R.string.about_app_version, BuildConfig.VERSION_NAME), color = TextMedium)
                 Text(stringResource(R.string.about_server, serverUrl), color = TextMedium)
                 Text(stringResource(R.string.about_server_version, serverVersion ?: stringResource(R.string.about_unknown)), color = TextMedium)
+            }
+            Section {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.update_check), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = updateChecks,
+                        enabled = app.updates.isSupported,
+                        onCheckedChange = { on ->
+                            updateChecks = on
+                            app.session.updateChecksEnabled = on
+                            scope.launch { app.updates.checkIfDue(force = on) }
+                        }
+                    )
+                }
+                Text(stringResource(R.string.update_check_hint), color = TextMedium, style = MaterialTheme.typography.bodySmall)
+                if (!app.updates.isSupported) {
+                    Text(stringResource(R.string.update_check_debug), color = TextMedium, style = MaterialTheme.typography.bodySmall)
+                }
             }
             Section {
                 Text(stringResource(R.string.about_license), fontWeight = FontWeight.Bold)

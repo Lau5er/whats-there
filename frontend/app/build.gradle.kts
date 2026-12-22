@@ -36,6 +36,9 @@ android {
         versionCode = providers.gradleProperty("appVersionCode").orNull?.toInt() ?: 1
         // Releases pass the tag; local builds show where they come from, e.g. "dev-1.0.0-3-gc8216d7" or "dev-c8216d7".
         versionName = providers.gradleProperty("appVersionName").orNull ?: "dev-$gitDescribe"
+        // GitHub repository whose releases the opt-in update check looks at; forks set their own.
+        val updateRepo = providers.gradleProperty("updateRepo").orNull ?: "Lau5er/whats-there"
+        buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

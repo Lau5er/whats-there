@@ -60,6 +60,11 @@ Obtainium installs apps straight from GitHub releases and notifies you about upd
 3. When it asks which file to install, pick the `arm64-v8a` APK. To make that stick, set
    *Filter APKs by regular expression* to `arm64-v8a` in the app's settings in Obtainium.
 
+**Or let the app check itself:** *About → Check for updates* (off by default). The app then asks
+GitHub once a day for a newer release (GitHub sees your IP address), shows a bar when there is one
+and installs it after you confirm; Android asks once for permission to install apps. Forks point
+the check at their own releases with the Gradle property `updateRepo=<owner>/<repo>`.
+
 All releases are signed with the same key, so updates install over the existing app and keep its
 data. A debug build from Android Studio uses a different key: sync, uninstall it, then install a
 release.

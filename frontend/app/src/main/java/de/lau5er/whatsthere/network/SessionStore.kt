@@ -46,6 +46,10 @@ class SessionStore(private val context: Context) {
         const val KEY_LOCAL_DATA_OWNER = "local_data_owner"
         const val KEY_INVITE_HINT_DISMISSED = "invite_hint_dismissed"
         const val KEY_NOTIFICATIONS_ASKED = "notifications_asked"
+        const val KEY_UPDATE_CHECKS = "update_checks"
+        const val KEY_UPDATE_LAST_CHECK = "update_last_check"
+        const val KEY_UPDATE_LATEST = "update_latest"
+        const val KEY_UPDATE_DISMISSED = "update_dismissed"
         const val KEY_LAST_SYNC_ERROR = "last_sync_error"
         const val DEFAULT_SERVER_URL = ""
         const val GCM_IV_LENGTH = 12
@@ -108,6 +112,23 @@ class SessionStore(private val context: Context) {
 
     // False as soon as the tokens are gone, e.g. when the refresh token expired.
     fun observeLoggedIn(): Flow<Boolean> = observe(KEY_ACCESS_TOKEN).map { accessToken != null }
+
+    // Opt-in: asks GitHub once a day for a newer release.
+    var updateChecksEnabled: Boolean
+        get() = getEncryptedString(KEY_UPDATE_CHECKS) == "true"
+        set(value) = putEncryptedString(KEY_UPDATE_CHECKS, value.toString())
+
+    var updateLastCheck: Long
+        get() = getEncryptedString(KEY_UPDATE_LAST_CHECK)?.toLongOrNull() ?: 0L
+        set(value) = putEncryptedString(KEY_UPDATE_LAST_CHECK, value.toString())
+
+    var updateLatest: String? // "<version> <apk url>" of the newest release seen
+        get() = getEncryptedString(KEY_UPDATE_LATEST)
+        set(value) = putEncryptedString(KEY_UPDATE_LATEST, value)
+
+    var updateDismissed: String? // version the user said "later" to
+        get() = getEncryptedString(KEY_UPDATE_DISMISSED)
+        set(value) = putEncryptedString(KEY_UPDATE_DISMISSED, value)
 
     var notificationsAsked: Boolean
         get() = getEncryptedString(KEY_NOTIFICATIONS_ASKED) == "true"
