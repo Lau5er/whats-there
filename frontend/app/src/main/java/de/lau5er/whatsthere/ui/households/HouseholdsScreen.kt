@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.households
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import de.lau5er.whatsthere.ui.theme.OnTurquoise
@@ -127,13 +128,13 @@ fun HouseholdsScreen(viewModel: HouseholdsViewModel, onBack: () -> Unit, onAdmin
                         stringResource(R.string.restock_list_current, restockName ?: stringResource(R.string.restock_list_none)),
                         color = TextMedium, style = MaterialTheme.typography.bodyMedium
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow {
                         TextButton(onClick = { viewModel.createInvite(household.id) }) { Text(stringResource(R.string.invite)) }
-                        TextButton(onClick = { dialog = HouseholdDialog.RestockList(household.id, household.restockListId) }) {
-                            Text(stringResource(R.string.restock_list))
-                        }
                         TextButton(onClick = { dialog = HouseholdDialog.Rename(household.id, household.name) }) {
                             Text(stringResource(R.string.rename))
+                        }
+                        TextButton(onClick = { dialog = HouseholdDialog.RestockList(household.id, household.restockListId) }) {
+                            Text(stringResource(R.string.restock_list))
                         }
                         TextButton(onClick = { dialog = HouseholdDialog.Leave(household.id, household.name) }) {
                             Text(stringResource(R.string.leave))
@@ -142,7 +143,7 @@ fun HouseholdsScreen(viewModel: HouseholdsViewModel, onBack: () -> Unit, onAdmin
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { dialog = HouseholdDialog.Create }) { Text(stringResource(R.string.create_household)) }
                     OutlinedButton(onClick = { dialog = HouseholdDialog.Join() }) { Text(stringResource(R.string.join_with_code)) }
                 }
@@ -158,7 +159,7 @@ fun HouseholdsScreen(viewModel: HouseholdsViewModel, onBack: () -> Unit, onAdmin
                         if (sharedWith != null) stringResource(R.string.shared_with, sharedWith) else stringResource(R.string.private_list),
                         color = TextMedium, style = MaterialTheme.typography.bodyMedium
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow {
                         TextButton(onClick = { dialog = HouseholdDialog.RenameList(list) }) { Text(stringResource(R.string.rename)) }
                         if (owner) {
                             TextButton(onClick = { dialog = HouseholdDialog.ShareList(list) }) { Text(stringResource(R.string.sharing)) }
@@ -177,7 +178,7 @@ fun HouseholdsScreen(viewModel: HouseholdsViewModel, onBack: () -> Unit, onAdmin
             item {
                 SectionCard {
                     Text(stringResource(R.string.signed_in_as, profile.username.orEmpty()), style = MaterialTheme.typography.bodyLarge)
-                    Column {
+                    FlowRow {
                         TextButton(onClick = { dialog = HouseholdDialog.ChangePassword }) { Text(stringResource(R.string.change_password)) }
                         TextButton(onClick = { exportLauncher.launch("whats-there-${java.time.LocalDate.now()}.csv") }) {
                             Text(stringResource(R.string.export_data))
