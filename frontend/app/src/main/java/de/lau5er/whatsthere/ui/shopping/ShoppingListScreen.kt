@@ -1,5 +1,8 @@
 package de.lau5er.whatsthere.ui.shopping
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import de.lau5er.whatsthere.ui.theme.OnTurquoise
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.HorizontalDivider
@@ -68,6 +71,12 @@ data class ShoppingItem(
     val storeId: String? = null,
     val isGeneric: Boolean = true
 )
+
+// After ticking item [id]: its index if everything above it is ticked too (no gaps), else null.
+internal fun autoScrollTarget(items: List<ShoppingItem>, id: String): Int? {
+    val index = items.indexOfFirst { it.id == id }
+    return index.takeIf { it >= 0 && items.take(it).all(ShoppingItem::isBought) }
+}
 
 internal fun filterShoppingItems(
     items: List<ShoppingItem>,
@@ -168,6 +177,8 @@ fun ShoppingListScreen(
 ) {
     var shoppingItems by remember(items) { mutableStateOf(items) }
     var listMenuExpanded by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
     var searchQuery by remember { mutableStateOf("") }
     var isSearching by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -361,6 +372,7 @@ fun ShoppingListScreen(
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -430,6 +442,11 @@ fun ShoppingListScreen(
                     item = item,
                     storeName = stores.firstOrNull { it.chain.id == item.storeId }?.chain?.name,
                     onBoughtChange = { checked ->
+                        // Ticking off top to bottom keeps the next open items in view.
+                        if (checked) autoScrollTarget(filteredItems, item.id)?.let { index ->
+                            val headerItems = 2 + listOf(listName == null, isSmartOrdered, isSearching && searchQuery.isNotEmpty()).count { it }
+                            scrollScope.launch { listState.animateScrollToItem(headerItems + index) }
+                        }
                         shoppingItems = shoppingItems.mapIndexed { i, current ->
                             if (current.id == item.id) current.copy(isBought = checked) else current
                         }
