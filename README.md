@@ -1,3 +1,5 @@
+<img src="docs/icon.png" alt="" width="96" align="right">
+
 # What's There?
 
 A self-hosted pantry and shopping list app for a household. The Android app works fully offline
