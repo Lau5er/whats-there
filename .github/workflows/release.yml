@@ -30,8 +30,15 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           export WHATSTHERE_KEYSTORE="$RUNNER_TEMP/release.jks"
           ./gradlew assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/whats-there-${GITHUB_REF_NAME}.apk"
+          mkdir -p "$RUNNER_TEMP/apks"
+          # app-arm64-v8a-release.apk -> whats-there-v1.0.0-arm64-v8a.apk (one APK per CPU type + universal)
+          for f in app/build/outputs/apk/release/app-*-release.apk; do
+            abi=$(basename "$f" -release.apk); abi=${abi#app-}
+            cp "$f" "$RUNNER_TEMP/apks/whats-there-${GITHUB_REF_NAME}-${abi}.apk"
+          done
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/whats-there-${GITHUB_REF_NAME}.apk" --generate-notes
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/apks/*.apk --generate-notes \
+            --notes "Most phones need the arm64-v8a APK; universal runs everywhere but is larger."

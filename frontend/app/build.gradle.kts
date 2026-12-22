@@ -50,6 +50,17 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    // One APK per CPU architecture (most of the size is MapLibre's native code), plus a universal one.
+    // Phones need arm64-v8a; x86_64 is for emulators and Chromebooks.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

@@ -1,0 +1,24 @@
+# What's There on a NAS behind a Cloudflare Tunnel: no open ports, HTTPS from Cloudflare.
+# Load the image first (docker load -i whatsthere-api-<version>-amd64.tar), then: docker compose up -d
+services:
+  api:
+    image: whatsthere-api:1.0.0
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - whatsthere-data:/data
+    # No published port: only cloudflared talks to the API. For LAN access, uncomment:
+    # ports:
+    #   - "8080:8080"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    depends_on:
+      - api
+
+volumes:
+  whatsthere-data:

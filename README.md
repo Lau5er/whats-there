@@ -47,6 +47,7 @@ docker compose up -d --build
 The API now listens on `127.0.0.1:8080`. Put a reverse proxy with HTTPS in front of it; examples
 for [Caddy](deploy/Caddyfile), [nginx](deploy/nginx.conf) and
 [Traefik](deploy/traefik.compose.yaml) are in `deploy/`.
+On a NAS without open ports, [`deploy/nas/`](deploy/nas/) runs it behind a Cloudflare Tunnel.
 
 **First account:** open the app, enter your server address and create an account. The very first
 account on a fresh server needs no invite code and becomes the admin. Until that account exists,
@@ -139,14 +140,15 @@ Release builds are minified with R8 and only talk to servers over HTTPS.
 
 2. Add these repository secrets on GitHub: `KEYSTORE_BASE64` (`base64 -w0 release.jks`),
    `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
-3. Push a tag such as `v1.0.0`. The `Release` workflow builds the signed APK and attaches it to a
-   GitHub release.
+3. Push a tag such as `v1.0.0`. The `Release` workflow builds signed APKs and attaches them to a
+   GitHub release: one per CPU type (most phones need `arm64-v8a`, about 29 MB) and a universal
+   one that runs everywhere (about 73 MB).
 
 Locally, set `WHATSTHERE_KEYSTORE`, `WHATSTHERE_KEYSTORE_PASSWORD`, `WHATSTHERE_KEY_ALIAS` and
 `WHATSTHERE_KEY_PASSWORD`, then run `./gradlew assembleRelease` in `frontend/`.
 
 ## Background
 
-The original course specification and project report are in `frontend/project-specification.md`
-and `frontend/project-report/`. [`docs/ROADMAP.md`](docs/ROADMAP.md) records the decisions made
+The original course specification, wireframes and both course reports are in
+[`docs/uni/`](docs/uni/). [`docs/ROADMAP.md`](docs/ROADMAP.md) records the decisions made
 while turning the course project into a self-hosted app.
