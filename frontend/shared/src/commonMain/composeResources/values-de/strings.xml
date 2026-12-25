@@ -372,4 +372,7 @@
     <string name="sort_by_location">Nach Ort</string>
     <string name="sort_by_name">A–Z</string>
     <string name="sort_by_quantity">Anzahl</string>
+    <string name="exit_app_title">App schließen?</string>
+    <string name="exit_app_text">Deine Listen bleiben, wie sie sind; Änderungen werden im Hintergrund synchronisiert.</string>
+    <string name="exit_app">Schließen</string>
 </resources>
