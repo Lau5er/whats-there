@@ -7,6 +7,8 @@ namespace WhatsThere.Api;
 
 // dotnet WhatsThere.Api.dll create-user <username> [--admin] [--household "<name>"]
 //   The password is read from WHATSTHERE_PASSWORD or prompted for.
+// dotnet WhatsThere.Api.dll unlock-user <username>
+//   Lifts a sign-in lock after wrong passwords, e.g. when every admin is locked out.
 // dotnet WhatsThere.Api.dll backup [<file>]
 //   Consistent copy of the database while the server keeps running (default: backups/ next to the DB).
 public static class Cli
@@ -28,6 +30,20 @@ public static class Cli
         // VACUUM INTO writes a consistent snapshot even while other connections write.
         await db.Database.ExecuteSqlRawAsync("VACUUM INTO {0}", target);
         Console.WriteLine($"Backup written to {target}");
+        return 0;
+    }
+
+    public static async Task<int> UnlockUserAsync(IServiceProvider services, string[] args)
+    {
+        if (args.Length != 1)
+        {
+            Console.Error.WriteLine("Usage: unlock-user <username>");
+            return 2;
+        }
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var released = await FailedLogins.UnlockAsync(db, FailedLogins.Key(args[0]), default);
+        Console.WriteLine($"Unlocked '{args[0]}' ({released} wrong passwords no longer count).");
         return 0;
     }
 

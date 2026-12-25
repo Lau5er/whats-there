@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using WhatsThere.Api.Data;
 using WhatsThere.Api.Models;
@@ -60,6 +61,8 @@ public class AccountController(AppDbContext db) : AccountControllerBase
         }).ToList());
     }
 
+    // Limited like the login: a stolen access token must not allow guessing the current password.
+    [EnableRateLimiting("auth")]
     public override async Task<IActionResult> ChangePassword(ChangePasswordRequest body)
     {
         var ct = HttpContext.RequestAborted;
@@ -67,11 +70,19 @@ public class AccountController(AppDbContext db) : AccountControllerBase
         if (user is null)
             return Unauthorized();
         if (!BCrypt.Net.BCrypt.Verify(body.CurrentPassword, user.PasswordHash))
-            return BadRequest(new ErrorResponse { Title = "Current password is wrong", Status = 400 });
+            return BadRequest(ApiErrors.Of("current_password_wrong", "Current password is wrong"));
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(body.NewPassword);
-        await db.RefreshTokens.Where(t => t.UserId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(t => t.IsRevoked, true), ct);
         await db.SaveChangesAsync(ct);
+        await Users.SignOutEverywhereAsync(db, user.Id, DateTime.UtcNow, ct);
+        return NoContent();
+    }
+
+    public override async Task<IActionResult> SignOutEverywhere()
+    {
+        if (User.GetUserId() is not { } id)
+            return Unauthorized();
+        await Users.SignOutEverywhereAsync(db, id, DateTime.UtcNow, HttpContext.RequestAborted);
         return NoContent();
     }
 }

@@ -38,7 +38,7 @@ public class HouseholdsController(AppDbContext db) : HouseholdsControllerBase
     {
         await using var tx = await db.Database.BeginTransactionAsync(Ct);
         if (await Invites.RedeemAsync(db, body.Code, UserId, Ct) is not { } householdId)
-            return BadRequest(new ErrorResponse { Title = "Invalid, used or expired invite code", Status = 400 });
+            return BadRequest(ApiErrors.InviteInvalid);
         await db.SaveChangesAsync(Ct);
         await tx.CommitAsync(Ct);
         return Ok(await DtoAsync(householdId));
@@ -61,7 +61,7 @@ public class HouseholdsController(AppDbContext db) : HouseholdsControllerBase
             return NotFound();
         if (body.ListId is { } listId
             && !await db.ShoppingLists.AnyAsync(l => l.Id == listId && l.HouseholdId == householdId && !l.IsDeleted, Ct))
-            return BadRequest(new ErrorResponse { Title = "The list is not shared with this household", Status = 400 });
+            return BadRequest(ApiErrors.Of("list_not_shared", "The list is not shared with this household"));
         household.RestockListId = body.ListId;
         await db.SaveChangesAsync(Ct);
         return Ok(await DtoAsync(householdId));

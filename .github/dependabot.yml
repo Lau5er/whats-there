@@ -1,0 +1,22 @@
+# Weekly pull requests for dependency updates, security fixes included.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /backend
+    schedule: { interval: weekly }
+  - package-ecosystem: gradle
+    directory: /frontend
+    schedule: { interval: weekly }
+  - package-ecosystem: npm
+    directory: /frontend/e2e
+    schedule: { interval: weekly }
+  - package-ecosystem: npm
+    directory: /frontend/shared/web
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  # Base images of the server (security fixes in the .NET runtime image).
+  - package-ecosystem: docker
+    directory: /backend/WhatsThere.Api
+    schedule: { interval: weekly }

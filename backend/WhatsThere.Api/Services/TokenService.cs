@@ -15,7 +15,8 @@ public class TokenService(IOptions<JwtOptions> options)
 
     public (string Token, DateTime ExpiresAt) GenerateAccessToken(User user)
     {
-        var expiresAt = DateTime.UtcNow.AddMinutes(_jwt.AccessTokenMinutes);
+        var now = DateTime.UtcNow;
+        var expiresAt = now.AddMinutes(_jwt.AccessTokenMinutes);
         var claims = new[]
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
@@ -28,6 +29,7 @@ public class TokenService(IOptions<JwtOptions> options)
             issuer: _jwt.Issuer,
             audience: _jwt.Audience,
             claims: claims,
+            notBefore: now, // also when it was issued: sign-out everywhere rejects older tokens
             expires: expiresAt,
             signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
 

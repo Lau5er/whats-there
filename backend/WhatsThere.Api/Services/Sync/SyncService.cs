@@ -370,7 +370,7 @@ public sealed class SyncService(AppDbContext db)
             db.HistoryEvents.Add(new HistoryEvent
             {
                 Id = Guid.NewGuid(), HouseholdId = item.HouseholdId, UserId = ctx.UserId, ItemId = item.Id,
-                Kind = HistoryEvent.Used, Name = item.CustomName, Barcode = string.IsNullOrEmpty(item.Barcode) ? null : item.Barcode,
+                Kind = HistoryEvent.Used, Name = item.CustomName ?? string.Empty, Barcode = string.IsNullOrEmpty(item.Barcode) ? null : item.Barcode,
                 Quantity = oldQuantity - item.Quantity, At = DateTime.UtcNow
             });
         await RestockAsync(item, wasBelowTarget: oldTarget is { } t && oldQuantity < t, ctx, ct);

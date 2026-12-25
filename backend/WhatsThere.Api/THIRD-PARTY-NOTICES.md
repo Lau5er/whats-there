@@ -61,11 +61,22 @@ server, including indirect ones:
 
 `SQLitePCLRaw` bundles SQLite, which is in the public domain.
 
-## Android app
+## Android app and web app
 
-The app lists every library it contains, with its license, under *About → Open source licenses*
-(generated at build time by AboutLibraries). Most are Apache-2.0 (AndroidX, Jetpack Compose,
-Kotlin, Retrofit, OkHttp, Coil, ZXing); MapLibre Native is BSD-2-Clause.
+Both apps list the Kotlin libraries they contain, with their licenses, under *About → Open source
+licenses* (generated at build time by AboutLibraries). Most are Apache-2.0 (AndroidX, Jetpack
+Compose, Compose Multiplatform, Kotlin, Ktor, OkHttp, Coil, QRose); MapLibre Native (Android) is
+BSD-2-Clause.
+
+The web app (in the server image's `wwwroot`) also bundles these JavaScript/WebAssembly packages:
+
+| Package | License |
+|---------|---------|
+| @sqlite.org/sqlite-wasm (SQLite) | Public domain |
+| barcode-detector | MIT |
+| zxing-wasm (zxing-cpp) | MIT (zxing-cpp: Apache-2.0) |
+| Skiko (Skia for Kotlin) | Apache-2.0 (Skia: BSD-3-Clause) |
+| SQLite web worker from AndroidX (`frontend/shared/web/worker.js`, modified) | Apache-2.0 |
 
 **Google ML Kit** (barcode scanning) is proprietary software by Google, used under the
 [ML Kit terms](https://developers.google.com/ml-kit/terms). It is not covered by the AGPL; see the

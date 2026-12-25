@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using WhatsThere.Api.Options;
+using WhatsThere.Api.Services;
 
 namespace WhatsThere.Api.Controllers;
 
@@ -24,7 +25,6 @@ public sealed class MapTilesController(
             return BadRequest();
 
         Response.Headers.CacheControl = "private, max-age=604800";
-        // shortcut: the cache only expires by age, never by size; fine for one family, add a size cap if it grows.
         var file = Path.Combine(environment.ContentRootPath, _options.TileCacheDir, _options.MapStyle, $"{z}", $"{x}", $"{y}.png");
         if (System.IO.File.Exists(file) && System.IO.File.GetLastWriteTimeUtc(file) > DateTime.UtcNow.AddDays(-_options.TileCacheDays))
             return PhysicalFile(file, "image/png");
@@ -48,6 +48,7 @@ public sealed class MapTilesController(
             var temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
             await System.IO.File.WriteAllBytesAsync(temp, bytes, HttpContext.RequestAborted);
             System.IO.File.Move(temp, file, overwrite: true);
+            if (Interlocked.Increment(ref _writesSinceCheck) % CheckEveryWrites == 0) TrimCache();
             return File(bytes, "image/png");
         }
         catch (HttpRequestException e)
@@ -56,4 +57,27 @@ public sealed class MapTilesController(
             return StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
     }
+
+    // Every CheckEveryWrites new tiles, one trim at a time: a member panning a lot must not fill the disk.
+    private void TrimCache()
+    {
+        if (!TrimLock.Wait(0)) return;
+        try
+        {
+            TileCache.Trim(new DirectoryInfo(Path.Combine(environment.ContentRootPath, _options.TileCacheDir)),
+                (long)_options.TileCacheMaxMegabytes * 1024 * 1024);
+        }
+        catch (IOException e)
+        {
+            logger.LogWarning(e, "Trimming the tile cache failed");
+        }
+        finally
+        {
+            TrimLock.Release();
+        }
+    }
+
+    private const int CheckEveryWrites = 200;
+    private static int _writesSinceCheck;
+    private static readonly SemaphoreSlim TrimLock = new(1, 1);
 }

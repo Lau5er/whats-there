@@ -8,7 +8,7 @@ namespace WhatsThere.Api.Controllers;
 // link: a button opens the app with server and code filled in, or Chrome falls back to the download page.
 // Not in openapi.yaml: it is a browser page, not part of the API.
 [ApiController]
-public sealed partial class InvitePageController(IConfiguration configuration) : ControllerBase
+public sealed partial class InvitePageController(IConfiguration configuration, IWebHostEnvironment environment) : ControllerBase
 {
     private const string AppPackage = "de.lau5er.whatsthere";
 
@@ -28,6 +28,10 @@ public sealed partial class InvitePageController(IConfiguration configuration) :
         var german = Request.Headers.AcceptLanguage.ToString().StartsWith("de", StringComparison.OrdinalIgnoreCase);
         string T(string en, string de) => WebUtility.HtmlEncode(german ? de : en);
         string E(string s) => WebUtility.HtmlEncode(s);
+        // When this server also hosts the web app, the invite works in the browser too.
+        var webApp = environment.WebRootFileProvider.GetFileInfo("index.html").Exists
+            ? $"""<a class="button secondary" href="{E($"{server}/?invite={Uri.EscapeDataString(code)}")}">{T("Open in the browser", "Im Browser öffnen")}</a>"""
+            : "";
 
         var html = $$"""
             <!doctype html>
@@ -43,12 +47,14 @@ public sealed partial class InvitePageController(IConfiguration configuration) :
               h1 { font-size: 1.5rem; margin: 0 0 .5rem; }
               .button { display: block; text-align: center; padding: 1rem; margin: 1.5rem 0; border-radius: 2rem;
                         background: #008577; color: #fff; font-weight: 600; text-decoration: none; }
+              .secondary { background: transparent; color: #00695E; border: 2px solid #008577; margin-top: -0.5rem; }
               .code { font-size: 1.4rem; font-weight: 700; letter-spacing: .05em; }
               .muted { color: #5B6261; }
               a { color: #00695E; }
               @media (prefers-color-scheme: dark) {
                 body { background: #121414; color: #E0E3E2; }
                 .button { background: #4DD0C4; color: #00201E; }
+                .secondary { background: transparent; color: #80E6DB; border-color: #4DD0C4; }
                 .muted { color: #BEC9C7; } a { color: #80E6DB; }
               }
             </style>
@@ -57,6 +63,7 @@ public sealed partial class InvitePageController(IConfiguration configuration) :
               <h1>{{T("You're invited to What's There?", "Du bist zu What's There? eingeladen")}}</h1>
               <p class="muted">{{T("Join a household to share its pantry and shopping lists.", "Tritt einem Haushalt bei und teile Vorrat und Einkaufslisten.")}}</p>
               <a class="button" href="{{E(intent)}}">{{T("Open in the app", "In der App öffnen")}}</a>
+              {{webApp}}
               <p>{{T("No app yet?", "Noch keine App?")}} <a href="{{E(download)}}">{{T("Download it here", "Hier herunterladen")}}</a>,
                  {{T("then open this link again.", "dann diesen Link erneut öffnen.")}}</p>
               <p class="muted">{{T("Or enter by hand:", "Oder von Hand eingeben:")}}<br>
@@ -65,6 +72,8 @@ public sealed partial class InvitePageController(IConfiguration configuration) :
             </main></body>
             </html>
             """;
+        // Its own policy: inline styles, nothing else (the default one is made for the web app).
+        Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
         return new ContentResult { Content = html, ContentType = "text/html; charset=utf-8", StatusCode = 200 };
     }
 }

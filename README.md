@@ -30,13 +30,18 @@ West), then finished into an app a family can actually run.
 - **Smart ordering:** the list learns the order you usually pick items in at each store.
 - **Invite codes:** no open sign-up. Members invite family with single-use codes; an admin
   manages users.
+- **Sign-in protection:** after 5 wrong passwords within 15 minutes a username is locked for a
+  while on new devices (plus a limit per IP address). Devices the user has signed in on before are
+  not locked out by someone else's guesses. Admins see failed sign-ins, get a notification when
+  someone keeps trying, and can lift a lock; users can log out on all devices at once.
+- **Android app and web app** with the same screens, for phones and desktops (see below).
 - English and German, light and dark mode.
 
 ## How it works
 
 | Part | Stack |
 |------|-------|
-| Android app | Kotlin, Jetpack Compose, Room, WorkManager, Retrofit, ML Kit, MapLibre |
+| App (Android and web) | Kotlin Multiplatform, Compose Multiplatform, Room 3, Ktor; Android: WorkManager, ML Kit, MapLibre; web: Kotlin/Wasm, SQLite-Wasm in OPFS, BarcodeDetector/zxing-wasm |
 | Server | ASP.NET Core 10, EF Core with SQLite, JWT + refresh tokens |
 | Contract | `backend/WhatsThere.Api/openapi.yaml` generates the server controllers and the app client |
 
@@ -70,6 +75,19 @@ All releases are signed with the same key, so updates install over the existing 
 data. A debug build from Android Studio uses a different key: sync, uninstall it, then install a
 release.
 
+## Using it in the browser
+
+Servers installed from the release image also serve the web app at their own address
+(`https://whatsthere.example.com/`): same screens and functions as the Android app, for phones and
+desktops. It works offline too: the data lives in the browser's own storage (OPFS) and syncs when the
+connection is back; the page itself is cached by a service worker. Invite links offer *Open in the
+browser* next to *Open in the app*.
+
+Differences: no background sync or notifications while the tab is closed, store detection only while
+the tab is open, no in-app updates (the web app is always the server's version). Data is kept per
+browser tab: with a second tab open at the same time, that tab only keeps its data until it is
+closed. Needs a current browser (Chrome/Edge 119+, Firefox 120+, Safari 18.2+: WebAssembly GC).
+
 ## Self-hosting
 
 You need a machine with Docker and a domain with HTTPS in front of it (release builds of the app
@@ -97,10 +115,17 @@ before opening it to the internet). Alternatively create the admin on the comman
 docker compose exec api dotnet WhatsThere.Api.dll create-user anna --admin --household "Family"
 ```
 
+If every admin is locked out after wrong passwords, lift the lock on the command line:
+
+```bash
+docker compose exec api dotnet WhatsThere.Api.dll unlock-user anna
+```
+
 Everyone else joins by invite: *Invite* shows a QR code and a link (`https://<server>/invite/<code>`)
 to share. Opening it on a phone with the app installed fills in server and code; without the app,
 the page links to the download (`App__DownloadUrl`, default: this repository's releases). The admin
-can also create accounts under *Administration*.
+can also create accounts under *Administration*, make other users admins or take the role away again
+(never their own, so one admin always remains), and see who is locked after wrong passwords and until when.
 
 ### Backups
 
@@ -134,6 +159,7 @@ backup first.
 | `Jwt__Key` | yes | Signs login tokens; at least 32 characters (`openssl rand -base64 48`) |
 | `OpenFoodFacts__UserAgent` | yes | Your contact, as Open Food Facts asks of API clients |
 | `Geoapify__ApiKey` | no | Address search and the store map; the key never leaves the server |
+| `Geoapify__TileCacheMaxMegabytes` | no | Size limit of the map tile cache (default 500); the oldest tiles go first |
 | `PORT` | no | Host port, default 8080 |
 | `BIND_ADDRESS` | no | `127.0.0.1` (default, proxy on the same machine) or `0.0.0.0` (proxy/tunnel elsewhere) |
 
@@ -157,6 +183,15 @@ cd ../..
 dotnet run --project backend/WhatsThere.Api --launch-profile http   # http://localhost:5114
 ```
 
+The code shared by both apps is in `frontend/shared` (`commonMain`; Android-only parts in `androidMain`,
+browser parts in `wasmJsMain`); `frontend/app` only hosts it on Android. The web app:
+
+```bash
+# The web app talks to the server it is loaded from, so let the local server serve it:
+cd frontend && ./gradlew :shared:wasmJsBrowserDistribution
+cp -r shared/build/dist/wasmJs/productionExecutable ../backend/WhatsThere.Api/wwwroot
+```
+
 Open `frontend` in Android Studio and run the `app` configuration. In the emulator, use the server
 address `http://10.0.2.2:5114`. On a phone connected by USB, `adb reverse tcp:5114 tcp:5114` and
 `http://localhost:5114` work without opening any firewall port. Debug builds allow plain HTTP.
@@ -164,13 +199,25 @@ address `http://10.0.2.2:5114`. On a phone connected by USB, `adb reverse tcp:51
 Tests:
 
 ```bash
-cd backend && dotnet test                          # server, incl. sync and permission tests
-cd frontend && ./gradlew testDebugUnitTest         # app logic (op rules, smart ordering, ...)
-cd frontend && ./gradlew connectedDebugAndroidTest # on an emulator: local database migrations
+cd backend && dotnet test                                    # server: sync, permissions, HTTP security (tokens, headers, login limits)
+cd frontend && ./gradlew :shared:testAndroidHostTest         # app logic (op rules, smart ordering, token refresh, ...)
+cd frontend && ./gradlew :shared:connectedAndroidDeviceTest  # on an emulator: database migrations, back navigation, barcode reading
+cd frontend && ./gradlew :shared:detekt                      # static analysis (rules in shared/detekt.yml)
 ```
 
+Browser tests of the web app (Playwright, Chromium) start their own server with a fresh database and use
+the web app in its `wwwroot`, so build that first (see above). They cover signing in with the keyboard,
+offline use, the scanner (with a fake camera showing a barcode), the desktop layout and the security headers:
+
+```bash
+cd frontend/e2e && npm ci && npx playwright install chromium && npx playwright test
+# NixOS: CHROME_PATH=$(which chromium) npx playwright test
+```
+
+CI runs all of these on every push, plus a size budget for the web app and Dependabot for dependency updates.
+
 Changing the app's local database: raise `version` in `AppDatabase`, add a `Migration` next to the
-existing ones and extend `MigrationTest`. The exported schemas in `frontend/app/schemas/` belong in
+existing ones and extend `MigrationTest`. The exported schemas in `frontend/shared/schemas/` belong in
 git. Updates must never drop local data, since the outbox may hold changes that are not synced yet.
 
 ## Releasing
@@ -191,7 +238,8 @@ Release builds are minified with R8 and only talk to servers over HTTPS.
    of everything: the app shows it, the image and the GitHub release are named after it. The `Release` workflow
    - builds signed APKs and attaches them to a GitHub release: one per CPU type (most phones need
      `arm64-v8a`, about 29 MB) and a universal one that runs everywhere (about 73 MB), and
-   - publishes the server image to `ghcr.io/<owner>/<repo>` as `1.0.0`, `1.0` and `latest`.
+   - builds the web app and publishes the server image with it to `ghcr.io/<owner>/<repo>` as
+     `1.0.0`, `1.0` and `latest`.
 4. After the first release, make the image public once: GitHub → your profile → *Packages* →
    the package → *Package settings* → *Change visibility* → Public. New packages start private.
 

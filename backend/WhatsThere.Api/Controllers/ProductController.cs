@@ -1,3 +1,4 @@
+using WhatsThere.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WhatsThere.Api.Services.Products;
@@ -7,11 +8,14 @@ namespace WhatsThere.Api.Controllers;
 
 [Authorize]
 [ApiController]
-public class ProductController(
+public partial class ProductController(
     IEnumerable<IProductLookupStrategy> lookupStrategies) : ProductsControllerBase
 {
     public override async Task<ActionResult<ProductResponse>> GetProduct(string barcode)
     {
+        // EAN/UPC only (as in openapi.yaml): anything else is not worth a request to Open Food Facts.
+        if (!BarcodePattern().IsMatch(barcode))
+            return BadRequest(ApiErrors.Of("barcode_invalid", "A barcode has 8 to 14 digits"));
         foreach (var strategy in lookupStrategies)
         {
             var product = await strategy.FindAsync(barcode, HttpContext.RequestAborted);
@@ -44,4 +48,7 @@ public class ProductController(
                 }
                 : null
         };
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[0-9]{8,14}$")]
+    private static partial System.Text.RegularExpressions.Regex BarcodePattern();
 }

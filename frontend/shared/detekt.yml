@@ -1,0 +1,24 @@
+# detekt on top of its defaults, adjusted to Compose and to this app's layering.
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable'] # composables are named like types
+  MatchingDeclarationName:
+    multiplatformTargets: ['android', 'wasmJs'] # Foo.wasmJs.kt holds Foo
+complexity:
+  CyclomaticComplexMethod:
+    ignoreSimpleWhenEntries: true # a `when` that dispatches by type is one decision, not five
+  TooManyFunctions:
+    # ViewModels and repositories are the app's façades: one small function per user action.
+    allowedFunctionsPerClass: 20
+    ignorePrivate: true
+style:
+  MaxLineLength:
+    maxLineLength: 140
+  WildcardImport:
+    excludeImports: ['de.lau5er.whatsthere.resources.*'] # generated accessors for every string
+  MagicNumber:
+    ignoreAnnotated: ['Composable'] # sizes and durations in layouts
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+  ReturnCount:
+    excludeGuardClauses: true # early returns for invalid input read better than nesting

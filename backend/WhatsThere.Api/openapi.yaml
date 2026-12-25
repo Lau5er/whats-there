@@ -56,6 +56,14 @@ components:
           type: string
           format: password
           example: "securePass123"
+        deviceKey:
+          type: string
+          nullable: true
+          minLength: 32
+          maxLength: 128
+          description: |
+            Random key the app keeps on this device. After a successful sign-in the device is known, and
+            wrong passwords from elsewhere no longer lock the user out on it.
 
     RegisterRequest:
       type: object
@@ -91,6 +99,14 @@ components:
           nullable: true
           maxLength: 100
           description: First run only. Creates a first shopping list shared with that household.
+        deviceKey:
+          type: string
+          nullable: true
+          minLength: 32
+          maxLength: 128
+          description: |
+            Random key the app keeps on this device. After a successful sign-in the device is known, and
+            wrong passwords from elsewhere no longer lock the user out on it.
 
     RefreshRequest:
       type: object
@@ -292,6 +308,31 @@ components:
           items:
             type: string
             format: uuid
+        lockedUntil:
+          type: string
+          format: date-time
+          nullable: true
+          description: Set while sign-in is locked after repeated wrong passwords (see the login's 429).
+
+    FailedLoginDto:
+      type: object
+      required: [username, knownUser, blocked, at]
+      properties:
+        username:
+          type: string
+          description: As typed (lower case).
+        ipAddress:
+          type: string
+          nullable: true
+        knownUser:
+          type: boolean
+          description: An account with this name exists.
+        blocked:
+          type: boolean
+          description: Rejected by the lockout after too many failures, password not checked.
+        at:
+          type: string
+          format: date-time
 
     AdminHouseholdDto:
       type: object
@@ -329,6 +370,13 @@ components:
           format: uuid
           nullable: true
           description: Existing household to add the user to. Null = no household.
+
+    SetAdminRequest:
+      type: object
+      required: [isAdmin]
+      properties:
+        isAdmin:
+          type: boolean
 
     ResetPasswordRequest:
       type: object
@@ -923,6 +971,13 @@ components:
     ErrorResponse:
       type: object
       properties:
+        code:
+          type: string
+          nullable: true
+          description: |
+            Stable reason for the apps to show in the user's language (the title is English, for logs):
+            username_invalid, password_invalid, username_taken, invite_invalid, current_password_wrong,
+            cannot_delete_self, cannot_change_own_role, unknown_household, list_not_shared, barcode_invalid.
         type:
           type: string
           example: "https://tools.ietf.org/html/rfc7231#section-6.5.1"
@@ -1039,6 +1094,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many attempts (from this IP, or 5 wrong passwords for this username within 15 minutes)
+          headers:
+            Retry-After:
+              description: Seconds until the next attempt can succeed
+              schema:
+                type: integer
         '400':
           description: Invalid request body
           content:
@@ -1262,13 +1324,22 @@ paths:
               $ref: '#/components/schemas/ChangePasswordRequest'
       responses:
         '204':
-          description: Password changed; all refresh tokens revoked
+          description: Password changed; every session ends (sign in again with the new password)
         '400':
           description: Current password wrong or new password invalid
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/me/sign-out-everywhere:
+    post:
+      tags: [account]
+      summary: Sign out on every device, this one too (refresh tokens revoked, access tokens rejected)
+      operationId: signOutEverywhere
+      responses:
+        '204':
+          description: All sessions ended
 
   /api/v1/households:
     post:
@@ -1424,6 +1495,23 @@ paths:
         '404':
           description: Not found or not allowed
 
+  /api/v1/admin/failed-logins:
+    get:
+      tags: [admin]
+      summary: Recent failed logins (last 30 days, newest first, at most 200)
+      operationId: listFailedLogins
+      responses:
+        '200':
+          description: Failed logins
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FailedLoginDto'
+        '403':
+          description: Not an admin
+
   /api/v1/admin/users:
     get:
       tags: [admin]
@@ -1515,6 +1603,54 @@ paths:
       responses:
         '204':
           description: Password set; the user's refresh tokens are revoked
+        '403':
+          description: Not an admin
+        '404':
+          description: Not found
+
+  /api/v1/admin/users/{userId}/admin:
+    put:
+      tags: [admin]
+      summary: Make a user an admin or take the role away (not from yourself, so one admin always remains)
+      operationId: setAdmin
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetAdminRequest'
+      responses:
+        '204':
+          description: Changed; takes effect with the user's next request
+        '400':
+          description: Cannot change your own role
+        '403':
+          description: Not an admin
+        '404':
+          description: Not found
+
+  /api/v1/admin/users/{userId}/lock:
+    delete:
+      tags: [admin]
+      summary: Lift the sign-in lock of a user (wrong passwords stay in the list but no longer count)
+      operationId: unlockUser
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Unlocked
         '403':
           description: Not an admin
         '404':
