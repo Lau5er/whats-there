@@ -1,5 +1,15 @@
 package de.lau5er.whatsthere.network
 
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import io.ktor.http.isSuccess
+import io.ktor.http.contentType
+import io.ktor.http.ContentType
+import io.ktor.client.statement.bodyAsBytes
+import io.ktor.client.statement.bodyAsText
+import io.ktor.client.request.setBody
+import io.ktor.client.request.get
+import io.ktor.client.request.post
 import de.lau5er.whatsthere.network.api.AccountApi
 import de.lau5er.whatsthere.network.api.AdminApi
 import de.lau5er.whatsthere.network.api.AuthApi
@@ -88,6 +98,22 @@ class ApiFactory(private val sessionStore: SessionStore, private val engine: Htt
     fun authApi() = AuthApi(baseUrl, baseClient)
     fun healthApi() = HealthApi(baseUrl, baseClient)
     fun syncApi() = SyncApi(baseUrl, authenticatedClient)
+
+    // Item photos are plain image bodies, outside the generated API (see PhotosController on the server).
+    suspend fun uploadPhoto(householdId: String, jpeg: ByteArray): String {
+        val response = authenticatedClient.post("$baseUrl/api/v1/households/$householdId/photos") {
+            contentType(ContentType.Image.JPEG)
+            setBody(jpeg)
+        }
+        check(response.status == HttpStatusCode.Created) { "Photo upload failed: HTTP ${response.status.value}" }
+        return Json.parseToJsonElement(response.bodyAsText()).jsonObject.getValue("url").jsonPrimitive.content
+    }
+
+    suspend fun photoBytes(path: String): ByteArray {
+        val response = authenticatedClient.get(baseUrl + path)
+        if (!response.status.isSuccess()) throw IOException("Photo failed: HTTP ${response.status.value}")
+        return response.bodyAsBytes()
+    }
     fun productApi() = ProductsApi(baseUrl, authenticatedClient)
     fun geocodingApi() = GeocodingApi(baseUrl, authenticatedClient)
     fun accountApi() = AccountApi(baseUrl, authenticatedClient)

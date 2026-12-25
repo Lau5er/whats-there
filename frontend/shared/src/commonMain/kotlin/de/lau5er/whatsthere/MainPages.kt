@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere
 
+import de.lau5er.whatsthere.ui.pantry.ItemPhotoActions
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -118,6 +119,7 @@ internal fun PantryPage(
             viewModel.updateItem(item.id, name, quantity, storeId, target, location)
         },
         onItemDelete = viewModel::deleteItem,
+        photos = ItemPhotoActions(viewModel::addPhoto, viewModel::removePhoto),
         onShowProduct = onShowProduct,
         pendingDeletes = viewModel.pendingDeletes,
         onUndoDelete = viewModel::undoDelete,

@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.data
 
+import kotlinx.coroutines.flow.combine
 import de.lau5er.whatsthere.ioDispatcher
 import kotlin.uuid.Uuid
 
@@ -19,7 +20,9 @@ class ShoppingListRepository(private val db: AppDatabase, private val outbox: Ou
     private val dao = db.shoppingListItemDao()
 
     fun observeItems(listId: String): Flow<List<ShoppingItem>> =
-        dao.observeActive(listId).map { entities -> entities.map { it.toShoppingItem() } }
+        combine(dao.observeActive(listId), db.pantryItemDao().observeWithOwnPhotos()) { entities, photos ->
+            entities.map { it.toShoppingItem(pantryPhotoFor(it, photos)) }
+        }
 
     // Adding an item that is already on the list (same name/barcode and store) raises its quantity instead.
     suspend fun add(
@@ -112,7 +115,7 @@ class ShoppingListRepository(private val db: AppDatabase, private val outbox: Ou
         )
     }
 
-    private fun ShoppingListItemEntity.toShoppingItem() = ShoppingItem(
+    private fun ShoppingListItemEntity.toShoppingItem(photo: String? = null) = ShoppingItem(
         id = id,
         name = name,
         quantity = quantity,
@@ -120,7 +123,7 @@ class ShoppingListRepository(private val db: AppDatabase, private val outbox: Ou
         barcode = barcode,
         storeId = storeId,
         isGeneric = storeId == null,
-        imageUrl = imageUrl,
+        imageUrl = photo ?: imageUrl, // the household's own photo wins over the product picture
         note = note,
         category = category,
         createdByUserId = createdByUserId,

@@ -88,6 +88,16 @@ class PantryViewModel : ViewModel() {
         _messages.send(product?.name?.let { str(Res.string.linked_to, it) } ?: str(Res.string.barcode_saved))
     }
 
+    // Uploads the photo and shows it on the item; the new picture's URL, or why it failed.
+    suspend fun addPhoto(item: PantryItem, jpeg: ByteArray): Result<String> = resultOf {
+        app.api.uploadPhoto(requireHousehold(), jpeg).also {
+            app.pantry.setImageUrl(item.id, it)
+            SyncScheduler.enqueueOneTime()
+        }
+    }
+
+    fun removePhoto(item: PantryItem) = run(Res.string.err_update_item) { app.pantry.setImageUrl(item.id, null) }
+
     suspend fun suggestNames(prefix: String): List<String> =
         if (prefix.isBlank()) emptyList() else app.db.shoppingListItemDao().suggestNames(prefix.trim())
 

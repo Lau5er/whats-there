@@ -63,6 +63,7 @@ fun PantryScreen(
     onItemQuantityChange: (PantryItem, Int) -> Unit = { _, _ -> },
     onItemEdit: (PantryItem, String, Int, Int?, String?, String?) -> Unit = { _, _, _, _, _, _ -> },
     onItemDelete: (PantryItem) -> Unit = {},
+    photos: ItemPhotoActions = ItemPhotoActions(),
     onAddToShoppingList: (PantryItem, Int) -> Unit = { _, _ -> },
     isSyncing: Boolean = false,
     onRefresh: () -> Unit = {},
@@ -161,7 +162,8 @@ fun PantryScreen(
             onScanBarcode = {
                 editingItem = null
                 onScanBarcode(item)
-            }
+            },
+            photos = photos
         )
     }
     addingToShoppingList?.let { item ->

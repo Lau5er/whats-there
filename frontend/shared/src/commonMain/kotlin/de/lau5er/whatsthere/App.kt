@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere
 
+import de.lau5er.whatsthere.data.appImageLoader
+import coil3.compose.setSingletonImageLoaderFactory
 import de.lau5er.whatsthere.resources.version_hint_server_admin
 import de.lau5er.whatsthere.resources.version_hint_server
 import de.lau5er.whatsthere.resources.version_hint_check
@@ -95,6 +97,7 @@ private class SessionState(private val authRepository: AuthRepository) {
 // The whole app; MainActivity (Android) and main() (browser) only host it.
 @Composable
 fun App() {
+    setSingletonImageLoaderFactory(::appImageLoader)
     WhatsThereTheme {
         Column(modifier = Modifier.fillMaxSize()) {
             val appContainer = remember { AppContainer.instance }

@@ -1,3 +1,4 @@
+using WhatsThere.Api.Controllers;
 using Microsoft.EntityFrameworkCore;
 using WhatsThere.Api.Data;
 using WhatsThere.Api.Models;
@@ -71,6 +72,20 @@ public sealed class SyncService(AppDbContext db)
 
     private static bool IsHttpUrl(string? value) =>
         value is null || (Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https");
+
+    // One of this household's photos (a photo of another household must not be borrowed by its id).
+    private async Task<bool> IsOwnPhotoAsync(string? url, Guid householdId, CancellationToken ct) =>
+        PhotosController.IdOf(url) is { } id && await db.ItemPhotos.AnyAsync(p => p.Id == id && p.HouseholdId == householdId, ct);
+
+    // A replaced or removed photo nobody else shows any more is deleted. Deleted items keep theirs (undo).
+    private async Task DeletePhotoIfUnusedAsync(PantryItem item, string? oldUrl, CancellationToken ct)
+    {
+        if (item.ImageUrl == oldUrl || PhotosController.IdOf(oldUrl) is not { } id)
+            return;
+        if (!await db.PantryItems.AnyAsync(p => p.Id != item.Id && p.ImageUrl == oldUrl, ct) &&
+            await db.ItemPhotos.FindAsync([id], ct) is { } photo)
+            db.ItemPhotos.Remove(photo); // saved together with the item
+    }
 
     // A bad reference would fail the whole SaveChanges on its foreign key, so check it up front.
     private async Task<bool> StoreExistsAsync(Guid? storeId, CancellationToken ct) =>
@@ -328,6 +343,7 @@ public sealed class SyncService(AppDbContext db)
 
         var oldQuantity = item.Quantity;
         var oldTarget = item.TargetQuantity;
+        var oldImageUrl = item.ImageUrl;
         if (op.Delete)
             item.IsDeleted = true;
         else
@@ -352,9 +368,10 @@ public sealed class SyncService(AppDbContext db)
                 item.Barcode = CleanOptional(op.Barcode, 64) ?? string.Empty;
             if (Has(op.Fields, "imageUrl"))
             {
-                if (!IsHttpUrl(CleanOptional(op.ImageUrl)))
+                var imageUrl = CleanOptional(op.ImageUrl);
+                if (!IsHttpUrl(imageUrl) && !await IsOwnPhotoAsync(imageUrl, item.HouseholdId, ct))
                     return Reject(item);
-                item.ImageUrl = CleanOptional(op.ImageUrl);
+                item.ImageUrl = imageUrl;
             }
             if (Has(op.Fields, "storeId"))
             {
@@ -374,6 +391,7 @@ public sealed class SyncService(AppDbContext db)
                 Quantity = oldQuantity - item.Quantity, At = DateTime.UtcNow
             });
         await RestockAsync(item, wasBelowTarget: oldTarget is { } t && oldQuantity < t, ctx, ct);
+        await DeletePhotoIfUnusedAsync(item, oldImageUrl, ct); // only now: a rejected op keeps the old photo
         return true;
     }
 
