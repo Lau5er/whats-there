@@ -1,12 +1,11 @@
 package de.lau5er.whatsthere.ui
 
-import de.lau5er.whatsthere.R
-import androidx.compose.ui.res.stringResource
-import androidx.compose.material3.AlertDialog
+import de.lau5er.whatsthere.resources.*
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import de.lau5er.whatsthere.data.StoreWithLocations
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun GeofencePermissionDialog(
@@ -16,19 +15,19 @@ fun GeofencePermissionDialog(
 ) {
     if (!visible) return
 
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.store_alerts)) },
+        title = { Text(stringResource(Res.string.store_alerts)) },
         text = {
             Text(
-                stringResource(R.string.store_alerts_text)
+                stringResource(Res.string.store_alerts_text)
             )
         },
         confirmButton = {
-            TextButton(onClick = onEnable) { Text(stringResource(R.string.enable)) }
+            TextButton(onClick = onEnable) { Text(stringResource(Res.string.enable)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.not_now)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.not_now)) }
         }
     )
 }
@@ -42,14 +41,14 @@ fun LogoutConfirmationDialog(
 ) {
     if (!visible) return
 
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = {
             if (!isLoggingOut) onDismiss()
         },
-        title = { Text(stringResource(R.string.log_out_title)) },
+        title = { Text(stringResource(Res.string.log_out_title)) },
         text = {
             Text(
-                stringResource(R.string.log_out_text)
+                stringResource(Res.string.log_out_text)
             )
         },
         confirmButton = {
@@ -57,14 +56,14 @@ fun LogoutConfirmationDialog(
                 enabled = !isLoggingOut,
                 onClick = onConfirm
             ) {
-                Text(stringResource(if (isLoggingOut) R.string.logging_out else R.string.log_out))
+                Text(stringResource(if (isLoggingOut) Res.string.logging_out else Res.string.log_out))
             }
         },
         dismissButton = {
             TextButton(
                 enabled = !isLoggingOut,
                 onClick = onDismiss
-            ) { Text(stringResource(R.string.cancel)) }
+            ) { Text(stringResource(Res.string.cancel)) }
         }
     )
 }
@@ -76,12 +75,12 @@ fun LogoutErrorDialog(
 ) {
     if (message == null) return
 
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.logout_incomplete)) },
+        title = { Text(stringResource(Res.string.logout_incomplete)) },
         text = { Text(message) },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.ok)) }
         }
     )
 }
@@ -94,15 +93,15 @@ fun NearbyStoreDialog(
 ) {
     if (store == null) return
 
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.near_store, store.chain.name)) },
-        text = { Text(stringResource(R.string.filter_to_store)) },
+        title = { Text(stringResource(Res.string.near_store, store.chain.name)) },
+        text = { Text(stringResource(Res.string.filter_to_store)) },
         confirmButton = {
-            TextButton(onClick = { onFilterList(store) }) { Text(stringResource(R.string.filter_list)) }
+            TextButton(onClick = { onFilterList(store) }) { Text(stringResource(Res.string.filter_list)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.not_now)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.not_now)) }
         }
     )
 }

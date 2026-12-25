@@ -1,18 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.androidx.room)
-    // Collects the licenses of all dependencies at build time for the About page.
-    alias(libs.plugins.aboutlibraries)
-
-    id("org.openapi.generator") version "7.26.0"
-}
-
-// Exported Room schemas: the base for migration tests, so app updates keep unsynced local changes.
-room {
-    schemaDirectory("$projectDir/schemas")
 }
 
 val gitDescribe: String = runCatching {
@@ -25,7 +13,8 @@ val gitDescribe: String = runCatching {
 android {
     namespace = "de.lau5er.whatsthere"
     compileSdk {
-        version = release(37)
+        // 37.1: needed by Compose 1.13 (from Compose Multiplatform); targetSdk stays 37.
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
@@ -36,9 +25,6 @@ android {
         versionCode = providers.gradleProperty("appVersionCode").orNull?.toInt() ?: 1
         // Releases pass the tag; local builds show where they come from, e.g. "dev-1.0.0-3-gc8216d7" or "dev-c8216d7".
         versionName = providers.gradleProperty("appVersionName").orNull ?: "dev-$gitDescribe"
-        // GitHub repository whose releases the opt-in update check looks at; forks set their own.
-        val updateRepo = providers.gradleProperty("updateRepo").orNull ?: "Lau5er/whats-there"
-        buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -83,85 +69,24 @@ android {
 
     buildFeatures {
         compose = true
-        buildConfig = true
     }
 
 }
 
 dependencies {
+    implementation(project(":shared"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.navigation.compose)
-    implementation(libs.mlkit.barcode.scanning)
-    implementation(libs.androidx.camera.core)
-    implementation(libs.androidx.camera.camera2)
-    implementation(libs.androidx.camera.lifecycle)
-    implementation(libs.androidx.camera.view)
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
-    implementation(libs.aboutlibraries.compose.m3)
-    implementation(libs.retrofit)
-    implementation(libs.okhttp)
-    implementation(libs.kotlinx.serialization.json)
-    implementation(libs.jakewharton.retrofit.kotlinx.serialization.converter)
-    implementation(libs.androidx.work.runtime.ktx)
-    implementation(libs.volley)
-    implementation(libs.coil.compose)
-    implementation(libs.coil.network.okhttp)
-    implementation(libs.maplibre.android)
-    implementation(libs.zxing.core) // QR codes for invite links
-    ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.room.testing)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
-    implementation(libs.logging.interceptor)
-    implementation(libs.converter.scalars)
-    implementation(libs.converter.kotlinx.serialization)
-}
-
-
-val generatedCodeDir = layout.buildDirectory.dir("generated/openapi").get().asFile.path
-
-openApiGenerate {
-    generatorName.set("kotlin")
-    inputSpec.set(rootProject.file("../backend/WhatsThere.Api/openapi.yaml").absolutePath)
-    outputDir.set(generatedCodeDir)
-    packageName.set("de.lau5er.whatsthere.network")
-    apiPackage.set("de.lau5er.whatsthere.network.api")
-    modelPackage.set("de.lau5er.whatsthere.network.model")
-    configOptions.set(
-        mapOf(
-            "library" to "jvm-retrofit2",
-            "dateLibrary" to "java8",
-            "serializationLibrary" to "kotlinx_serialization",
-            "useCoroutines" to "true"
-        )
-    )
-}
-
-android {
-    sourceSets {
-        named("main") {
-            kotlin.directories.add("$generatedCodeDir/src/main/kotlin")
-        }
-    }
-}
-
-// 4. DER ENTSCHEIDENDE SCHRITT: Vor jedem Compile ausführen!
-tasks.named("preBuild") {
-    dependsOn("openApiGenerate")
 }

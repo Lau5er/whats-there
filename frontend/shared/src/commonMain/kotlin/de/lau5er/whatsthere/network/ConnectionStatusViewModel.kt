@@ -1,20 +1,18 @@
 package de.lau5er.whatsthere.network
 
-import android.app.Application
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
-import androidx.lifecycle.AndroidViewModel
+import kotlin.time.Duration.Companion.seconds
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Job
+import de.lau5er.whatsthere.data.AppContainer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 enum class ConnectionStatus {
@@ -25,49 +23,35 @@ enum class ConnectionStatus {
     ONLINE
 }
 
-class ConnectionStatusViewModel(application: Application) : AndroidViewModel(application) {
-    private val sessionStore = SessionStore(application.applicationContext)
-    private val apiFactory = ApiFactory(sessionStore)
-    private val connectivityManager =
-        application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+// Whether the device has a network at all: now, and again on every change.
+expect fun networkAvailability(): Flow<Boolean>
+
+class ConnectionStatusViewModel : ViewModel() {
+    private val sessionStore = AppContainer.instance.session
+    private val apiFactory = AppContainer.instance.api
     private val _status = MutableStateFlow(ConnectionStatus.CHECKING)
     val status: StateFlow<ConnectionStatus> = _status
     val syncError: StateFlow<String?> = sessionStore.observeLastSyncError()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), sessionStore.lastSyncError)
     private var refreshJob: Job? = null
-
-    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) {
-            refreshStatus()
-        }
-
-        override fun onLost(network: Network) {
-            refreshStatus()
-        }
-
-        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-            refreshStatus()
-        }
-    }
+    private var hasNetwork = true
 
     init {
-        connectivityManager.registerDefaultNetworkCallback(networkCallback)
-        refreshStatus()
+        viewModelScope.launch {
+            networkAvailability().collect {
+                hasNetwork = it
+                refreshStatus()
+            }
+        }
         viewModelScope.launch {
             while (isActive) {
-                delay(30_000)
+                delay(RECHECK_INTERVAL)
                 refreshStatus()
             }
         }
     }
 
-    private fun hasNetwork(): Boolean {
-        val network = connectivityManager.activeNetwork ?: return false
-        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
-        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-    }
-
-    @Synchronized
+    // Always called on the main thread.
     private fun refreshStatus() {
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
@@ -75,7 +59,7 @@ class ConnectionStatusViewModel(application: Application) : AndroidViewModel(app
                 _status.value = ConnectionStatus.HIDDEN
                 return@launch
             }
-            if (!hasNetwork()) {
+            if (!hasNetwork) {
                 _status.value = ConnectionStatus.OFFLINE
                 return@launch
             }
@@ -90,9 +74,6 @@ class ConnectionStatusViewModel(application: Application) : AndroidViewModel(app
             }
         }
     }
-
-    override fun onCleared() {
-        connectivityManager.unregisterNetworkCallback(networkCallback)
-        super.onCleared()
-    }
 }
+
+private val RECHECK_INTERVAL = 30.seconds

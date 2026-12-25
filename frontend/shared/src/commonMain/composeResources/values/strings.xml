@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">What\'s There</string>
+    <string name="app_name">What's There</string>
 
     <!-- Common -->
     <string name="ok">OK</string>
@@ -50,7 +50,7 @@
     <string name="leave_household_title">Leave %1$s?</string>
     <string name="leave_household_text">You lose access to its pantry and shared lists. If you are the last member, the household and its data are deleted.</string>
     <string name="invite_hint">Single use, valid until %1$s. The code is shown only once.</string>
-    <string name="invite_share_text">Join my household in What\'s There: %1$s (invite code %2$s)</string>
+    <string name="invite_share_text">Join my household in What's There: %1$s (invite code %2$s)</string>
     <string name="new_list">New list</string>
     <string name="private_list">Private (only you)</string>
     <string name="shared_with">Shared with %1$s</string>
@@ -90,11 +90,11 @@
     <string name="not_now">Not now</string>
     <string name="clear">Clear</string>
     <string name="done">Done</string>
-    <string name="app_tagline">WHAT\'S THERE?</string>
+    <string name="app_tagline">WHAT'S THERE?</string>
     <string name="shopping">Shopping</string>
     <string name="product_image">Product image</string>
     <string name="barcode_value">Barcode: %1$s</string>
-    <string name="search_match">%1$d of %2$d items match \"%3$s\"</string>
+    <string name="search_match">%1$d of %2$d items match "%3$s"</string>
     <string name="search_pantry">Search pantry items…</string>
     <string name="pantry_items">Pantry items</string>
     <string name="image_unavailable">Image\nunavailable</string>
@@ -153,17 +153,15 @@
     <string name="coordinates">Coordinates: %1$s</string>
     <string name="geofence_radius">Geofence radius (m)</string>
     <string name="save_location">Save location</string>
-    <string name="map_init">Starting map…</string>
     <string name="map_loading">Loading map…</string>
-    <string name="map_loaded">Map loaded</string>
     <string name="map_error">Error: %1$s</string>
     <string name="selected_location">Selected location</string>
     <string name="add_item">Add item</string>
     <string name="url_scheme">URL must start with http:// or https://</string>
     <string name="server_unreachable">Server not reachable: %1$s</string>
-    <string name="local_network_required">Local network access is required to reach the server. Allow it for What\'s There in the app settings.</string>
+    <string name="local_network_required">Local network access is required to reach the server. Allow it for What's There in the app settings.</string>
     <string name="connect_title">Connect to server</string>
-    <string name="connect_subtitle">Enter the address of your What\'s There server</string>
+    <string name="connect_subtitle">Enter the address of your What's There server</string>
     <string name="server_url">Server URL</string>
     <string name="connect">Connect</string>
     <string name="product_lookup_failed">Product details could not be loaded. Enter the name manually.</string>
@@ -197,28 +195,28 @@
     <string name="err_store">Could not save the store</string>
     <string name="err_location">Could not save the location</string>
     <plurals name="items_count">
-        <item quantity="one">%d item</item>
-        <item quantity="other">%d items</item>
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
     </plurals>
     <plurals name="move_checked">
-        <item quantity="one">Move %d checked item to your pantry?</item>
-        <item quantity="other">Move all %d checked items to your pantry?</item>
+        <item quantity="one">Move %1$d checked item to your pantry?</item>
+        <item quantity="other">Move all %1$d checked items to your pantry?</item>
     </plurals>
     <plurals name="store_specific_items">
-        <item quantity="one">%d store-specific item</item>
-        <item quantity="other">%d store-specific items</item>
+        <item quantity="one">%1$d store-specific item</item>
+        <item quantity="other">%1$d store-specific items</item>
     </plurals>
     <plurals name="delete_store_text">
-        <item quantity="one">This also deletes its %d location. Items assigned to this store keep their store.</item>
-        <item quantity="other">This also deletes all %d locations. Items assigned to this store keep their store.</item>
+        <item quantity="one">This also deletes its %1$d location. Items assigned to this store keep their store.</item>
+        <item quantity="other">This also deletes all %1$d locations. Items assigned to this store keep their store.</item>
     </plurals>
     <plurals name="locations_count">
-        <item quantity="one">%d location</item>
-        <item quantity="other">%d locations</item>
+        <item quantity="one">%1$d location</item>
+        <item quantity="other">%1$d locations</item>
     </plurals>
     <plurals name="moved_to_pantry">
-        <item quantity="one">%d item moved to the pantry</item>
-        <item quantity="other">%d items moved to the pantry</item>
+        <item quantity="one">%1$d item moved to the pantry</item>
+        <item quantity="other">%1$d items moved to the pantry</item>
     </plurals>
     <string name="setup_title">Create admin account</string>
     <string name="setup_subtitle">This server is new. The first account becomes its administrator.</string>
@@ -226,7 +224,7 @@
     <string name="err_wrong_credentials">Wrong username or password.</string>
     <string name="err_username_taken">This username is already taken.</string>
     <string name="err_invite_invalid">The invite code is invalid, already used or expired.</string>
-    <string name="err_too_many_attempts">Too many attempts. Please wait a minute.</string>
+    <string name="err_too_many_attempts">Too many attempts. Please try again in a moment.</string>
     <string name="err_server_unreachable">The server did not answer as expected. Check the address and try again.</string>
     <string name="invite_title">Invite to your household</string>
     <string name="invite_scan_hint">Scan with the phone camera, or share the link.</string>
@@ -245,7 +243,7 @@
     <string name="linked_to">Linked to %1$s</string>
     <string name="barcode_saved">Barcode saved (product not found)</string>
     <string name="password_repeat">Repeat password</string>
-    <string name="passwords_differ">The passwords don\'t match</string>
+    <string name="passwords_differ">The passwords don't match</string>
     <string name="show_password">Show password</string>
     <string name="hide_password">Hide password</string>
     <string name="target_quantity">Always keep (optional)</string>
@@ -311,7 +309,7 @@
     <string name="history_someone">Someone</string>
     <plurals name="history_every_days">
         <item quantity="one">every day</item>
-        <item quantity="other">about every %d days</item>
+        <item quantity="other">about every %1$d days</item>
     </plurals>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>
@@ -336,7 +334,7 @@
     <string name="update_available">Version %1$s is available</string>
     <string name="update_later">Later</string>
     <string name="update_install">Install</string>
-    <string name="update_downloading">Downloading update … %1$d %%</string>
+    <string name="update_downloading">Downloading update … %1$d %</string>
     <string name="update_failed">Update failed: %1$s</string>
     <string name="update_permission_title">Allow installing updates</string>
     <string name="update_permission_text">To install the new version, Android needs your permission for this app to install apps. You only grant it once; Android still asks you to confirm every update, and only accepts updates signed like the installed app.</string>
@@ -350,4 +348,20 @@
     <string name="update_prompt_later">Not now</string>
     <string name="update_prompt_obtainium">More about Obtainium</string>
     <string name="update_prompt_privacy">Once a day; GitHub sees your IP address. You can change this any time under About.</string>
+    <string name="failed_logins_none">No failed sign-ins in the last 30 days.</string>
+    <string name="failed_login_unknown_user">no such user</string>
+    <string name="failed_login_blocked">blocked: too many attempts</string>
+    <string name="security_channel">Security</string>
+    <string name="security_alert_title">Repeated failed sign-ins</string>
+    <string name="security_alert_text">Several wrong sign-ins in a short time: %1$s. Usernames with 5 failures are locked for 15 minutes.</string>
+    <string name="security_alert_show">Show</string>
+    <string name="camera_needs_https">The camera only works when the page is opened via HTTPS. You can still add items without a barcode.</string>
+    <string name="copy">Copy</string>
+    <string name="insecure_connection">Not a secure connection (HTTP): this browser keeps no offline copy, so changes made without a connection are lost when the tab closes; the camera is unavailable. Open the page via HTTPS.</string>
+    <string name="failed_login_invalid_name">invalid name (e.g. a password)</string>
+    <string name="sign_ins_tab">Sign-ins</string>
+    <string name="you">you</string>
+    <string name="admin_role_of">Admin: %1$s</string>
+    <string name="locked_until">Locked until %1$s after repeated wrong passwords</string>
+    <string name="err_try_again_at">Too many attempts. Please try again from %1$s.</string>
 </resources>

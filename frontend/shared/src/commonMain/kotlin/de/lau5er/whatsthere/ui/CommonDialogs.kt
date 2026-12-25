@@ -1,10 +1,10 @@
 package de.lau5er.whatsthere.ui
 
-import androidx.compose.ui.text.input.ImeAction
+import de.lau5er.whatsthere.resources.*
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -14,10 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import de.lau5er.whatsthere.R
+import androidx.compose.ui.text.input.ImeAction
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun TextInputDialog(
@@ -29,35 +27,40 @@ fun TextInputDialog(
     onConfirm: (String) -> Unit
 ) {
     var value by remember { mutableStateOf(initial) }
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                label = { Text(label) },
-                singleLine = true,
-                visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-                keyboardOptions = KeyboardOptions(keyboardType = if (isPassword) KeyboardType.Password else KeyboardType.Text),
-                modifier = Modifier.fillMaxWidth()
-            )
+            val submit = Modifier.fillMaxWidth().submitOnEnter(value.isNotBlank()) { onConfirm(value) }
+            if (isPassword) {
+                PasswordField(value, { value = it }, label, submit, onDone = { if (value.isNotBlank()) onConfirm(value) })
+            } else {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    label = { Text(label) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (value.isNotBlank()) onConfirm(value) }),
+                    modifier = submit
+                )
+            }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(value) }, enabled = value.isNotBlank()) { Text(stringResource(R.string.ok)) }
+            TextButton(onClick = { onConfirm(value) }, enabled = value.isNotBlank()) { Text(stringResource(Res.string.ok)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }
     )
 }
 
 @Composable
 fun ConfirmDialog(title: String, text: String, confirmLabel: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }
     )
 }
 
@@ -67,27 +70,33 @@ fun ChangePasswordDialog(onDismiss: () -> Unit, onConfirm: (current: String, new
     var new by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
     val mismatch = passwordsMismatch(new, repeat)
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.change_password)) },
+        title = { Text(stringResource(Res.string.change_password)) },
         text = {
             Column {
-                PasswordField(current, { current = it }, stringResource(R.string.current_password), Modifier.fillMaxWidth(), imeAction = ImeAction.Next)
                 PasswordField(
-                    new, { new = it }, stringResource(R.string.new_password), Modifier.fillMaxWidth(),
-                    supportingText = stringResource(R.string.password_rules), imeAction = ImeAction.Next
+                    current,
+                    { current = it },
+                    stringResource(Res.string.current_password),
+                    Modifier.fillMaxWidth(),
+                    imeAction = ImeAction.Next
                 )
                 PasswordField(
-                    repeat, { repeat = it }, stringResource(R.string.password_repeat), Modifier.fillMaxWidth(),
-                    supportingText = if (mismatch) stringResource(R.string.passwords_differ) else null, isError = mismatch
+                    new, { new = it }, stringResource(Res.string.new_password), Modifier.fillMaxWidth(),
+                    supportingText = stringResource(Res.string.password_rules), imeAction = ImeAction.Next
+                )
+                PasswordField(
+                    repeat, { repeat = it }, stringResource(Res.string.password_repeat), Modifier.fillMaxWidth(),
+                    supportingText = if (mismatch) stringResource(Res.string.passwords_differ) else null, isError = mismatch
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(current, new) }, enabled = current.isNotBlank() && new.length >= 8 && repeat == new) {
-                Text(stringResource(R.string.ok))
+                Text(stringResource(Res.string.ok))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }
     )
 }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Only for the launcher and manifest; the app's own texts are in shared/src/commonMain/composeResources. -->
+    <string name="app_name" translatable="false">What\'s There</string>
+</resources>

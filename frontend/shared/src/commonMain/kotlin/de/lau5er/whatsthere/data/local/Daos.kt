@@ -1,10 +1,10 @@
 package de.lau5er.whatsthere.data.local
 
-import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.Query
-import androidx.room.Upsert
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
+import androidx.room3.Query
+import androidx.room3.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -129,7 +129,10 @@ interface PantryItemDao {
     @Query("SELECT * FROM pantry_items WHERE isDeleted = 0 ORDER BY customName COLLATE NOCASE")
     suspend fun allActive(): List<PantryItemEntity>
 
-    @Query("SELECT * FROM pantry_items WHERE isDeleted = 0 AND householdId = :householdId AND barcode = :barcode ORDER BY quantity DESC LIMIT 1")
+    @Query(
+        "SELECT * FROM pantry_items WHERE isDeleted = 0 AND householdId = :householdId AND barcode = :barcode " +
+            "ORDER BY quantity DESC LIMIT 1"
+    )
     suspend fun findByBarcode(householdId: String, barcode: String): PantryItemEntity?
 
     @Upsert
@@ -231,4 +234,29 @@ interface ProductCacheDao {
         """
     )
     suspend fun prune(cutoff: Long)
+}
+
+@Dao
+interface MaintenanceDao {
+    @Query("DELETE FROM shopping_list_items") suspend fun deleteItems()
+    @Query("DELETE FROM shopping_lists") suspend fun deleteLists()
+    @Query("DELETE FROM pantry_items") suspend fun deletePantryItems()
+    @Query("DELETE FROM store_locations") suspend fun deleteLocations()
+    @Query("DELETE FROM store_chains") suspend fun deleteChains()
+    @Query("DELETE FROM households") suspend fun deleteHouseholds()
+    @Query("DELETE FROM household_members") suspend fun deleteMembers()
+    @Query("DELETE FROM checkoff_events") suspend fun deleteCheckoffs()
+    @Query("DELETE FROM pending_ops") suspend fun deletePendingOps()
+    @Query("DELETE FROM sync_meta") suspend fun deleteSyncMeta()
+    @Query("DELETE FROM product_cache") suspend fun deleteProductCache()
+}
+
+// What the server sends again on a full sync.
+suspend fun MaintenanceDao.clearSyncedData() {
+    deleteItems(); deleteLists(); deletePantryItems(); deleteLocations(); deleteChains()
+}
+
+suspend fun MaintenanceDao.clearAll() {
+    clearSyncedData()
+    deleteHouseholds(); deleteMembers(); deleteCheckoffs(); deletePendingOps(); deleteSyncMeta(); deleteProductCache()
 }

@@ -1,7 +1,11 @@
 package de.lau5er.whatsthere.ui.onboarding
 
-import de.lau5er.whatsthere.R
-import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
+import de.lau5er.whatsthere.resources.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -23,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.lau5er.whatsthere.ui.readableWidth
 import de.lau5er.whatsthere.ui.theme.BackgroundLight
 import de.lau5er.whatsthere.ui.theme.SurfaceWhite
 import de.lau5er.whatsthere.ui.theme.TextDark
@@ -30,11 +35,13 @@ import de.lau5er.whatsthere.ui.theme.TextLight
 import de.lau5er.whatsthere.ui.theme.TextMedium
 import de.lau5er.whatsthere.ui.theme.Turquoise
 import de.lau5er.whatsthere.ui.theme.TurquoiseDark
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnboardingScaffold(
     title: String,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Scaffold(
@@ -50,9 +57,10 @@ fun OnboardingScaffold(
         }
     ) { innerPadding ->
         Column(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .readableWidth(480.dp)
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             content = content
@@ -64,7 +72,7 @@ fun OnboardingScaffold(
 fun OnboardingHeader(headline: String, subtitle: String) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = stringResource(R.string.app_tagline),
+            text = stringResource(Res.string.app_tagline),
             style = MaterialTheme.typography.labelLarge,
             color = Turquoise,
             fontWeight = FontWeight.Bold,
@@ -95,3 +103,25 @@ fun onboardingFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = SurfaceWhite,
     unfocusedContainerColor = SurfaceWhite
 )
+
+// The main action of an onboarding page, with a spinner while it runs.
+@Composable
+internal fun OnboardingButton(text: String, enabled: Boolean, isLoading: Boolean, onClick: () -> Unit) = Button(
+    onClick = onClick,
+    enabled = enabled,
+    modifier = Modifier.fillMaxWidth().height(48.dp),
+    shape = RoundedCornerShape(50),
+    colors = ButtonDefaults.buttonColors(
+        containerColor = Turquoise,
+        contentColor = SurfaceWhite,
+        disabledContainerColor = TextLight,
+        disabledContentColor = SurfaceWhite
+    )
+) {
+    if (isLoading) CircularProgressIndicator(Modifier.size(20.dp), color = SurfaceWhite, strokeWidth = 2.dp)
+    else Text(text = text, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+internal fun OnboardingError(message: String) =
+    Text(text = message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)

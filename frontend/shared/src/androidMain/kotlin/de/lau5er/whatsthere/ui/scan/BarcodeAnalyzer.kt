@@ -12,20 +12,11 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.atomic.AtomicBoolean
 
-class BarcodeAnalyzer(
+actual class BarcodeAnalyzer actual constructor(
     private val onBarcodeDetected: (String) -> Unit
 ) : ImageAnalysis.Analyzer {
 
-    private val scanner: BarcodeScanner = BarcodeScanning.getClient(
-        BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(
-                Barcode.FORMAT_EAN_13,
-                Barcode.FORMAT_EAN_8,
-                Barcode.FORMAT_UPC_A,
-                Barcode.FORMAT_UPC_E
-            )
-            .build()
-    )
+    private val scanner: BarcodeScanner = BarcodeScanning.getClient(scannerOptions)
 
     private val detected = AtomicBoolean(false)
 
@@ -57,11 +48,16 @@ class BarcodeAnalyzer(
     }
 
     /** Allows detection again (e.g. after the pending dialog was dismissed). */
-    fun reset() {
+    actual fun reset() {
         detected.set(false)
     }
 
-    fun close() {
+    actual fun close() {
         scanner.close()
     }
 }
+
+// Product codes only (EAN/UPC); also used by the scanner's device test.
+internal val scannerOptions: BarcodeScannerOptions = BarcodeScannerOptions.Builder()
+    .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E)
+    .build()

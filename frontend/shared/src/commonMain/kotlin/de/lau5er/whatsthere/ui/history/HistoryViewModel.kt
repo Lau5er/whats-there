@@ -1,7 +1,10 @@
 package de.lau5er.whatsthere.ui.history
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import de.lau5er.whatsthere.network.isSuccessful
+
+import de.lau5er.whatsthere.network.bodyOrNull
+
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.lau5er.whatsthere.data.AppContainer
 import de.lau5er.whatsthere.data.HistoryEntry
@@ -18,8 +21,8 @@ sealed interface HistoryState {
 }
 
 // History lives on the server only (it is read, never edited), so this page needs a connection.
-class HistoryViewModel(application: Application) : AndroidViewModel(application) {
-    private val app = AppContainer.get(application)
+class HistoryViewModel : ViewModel() {
+    private val app = AppContainer.instance
     private val _state = MutableStateFlow<HistoryState>(HistoryState.Loading)
     val state: StateFlow<HistoryState> = _state
 
@@ -29,10 +32,10 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
         _state.value = HistoryState.Loading
         _state.value = try {
             val response = app.api.accountApi().getHistory(DAYS)
-            val body = response.body()
+            val body = response.bodyOrNull()
             if (!response.isSuccessful || body == null) HistoryState.Offline
             else HistoryState.Loaded(body.map {
-                HistoryEntry(it.kind == HistoryEventDto.Kind.bought, it.name, it.quantity, it.at.toInstant(), it.username)
+                HistoryEntry(it.kind == HistoryEventDto.Kind.bought, it.name, it.quantity, it.at, it.username)
             })
         } catch (e: CancellationException) {
             throw e

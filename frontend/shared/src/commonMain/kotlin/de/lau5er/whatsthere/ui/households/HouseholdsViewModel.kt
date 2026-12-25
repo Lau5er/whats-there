@@ -1,10 +1,9 @@
 package de.lau5er.whatsthere.ui.households
 
-import de.lau5er.whatsthere.data.CsvExport
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import de.lau5er.whatsthere.data.resultOf
+import de.lau5er.whatsthere.resources.*
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import de.lau5er.whatsthere.R
 import de.lau5er.whatsthere.data.AppContainer
 import de.lau5er.whatsthere.data.local.HouseholdEntity
 import de.lau5er.whatsthere.data.local.HouseholdMemberEntity
@@ -12,7 +11,6 @@ import de.lau5er.whatsthere.data.local.ShoppingListEntity
 import de.lau5er.whatsthere.network.AuthRepository
 import de.lau5er.whatsthere.network.model.InviteResponse
 import de.lau5er.whatsthere.sync.SyncScheduler
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,13 +20,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 
 data class HouseholdWithMembers(val household: HouseholdEntity, val members: List<HouseholdMemberEntity>)
 
 data class Profile(val userId: String?, val username: String?, val isAdmin: Boolean)
 
-class HouseholdsViewModel(application: Application) : AndroidViewModel(application) {
-    private val app = AppContainer.get(application)
+class HouseholdsViewModel : ViewModel() {
+    private val app = AppContainer.instance
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
@@ -53,8 +52,8 @@ class HouseholdsViewModel(application: Application) : AndroidViewModel(applicati
     val invite = MutableStateFlow<InviteResponse?>(null)
 
     init {
-        viewModelScope.launch { runCatching { AuthRepository(app.session, app.api).refreshProfile() } }
-        SyncScheduler.enqueueOneTime(application) // members and lists as they are now
+        viewModelScope.launch { resultOf { AuthRepository(app.session, app.api).refreshProfile() } }
+        SyncScheduler.enqueueOneTime() // members and lists as they are now
     }
 
     fun createHousehold(name: String) = online { app.households.create(name).getOrThrow() }
@@ -63,50 +62,28 @@ class HouseholdsViewModel(application: Application) : AndroidViewModel(applicati
     fun leave(id: String) = online { app.households.leave(id).getOrThrow() }
     fun setRestockList(householdId: String, listId: String?) = online { app.households.setRestockList(householdId, listId).getOrThrow() }
     fun createInvite(id: String) = online(syncAfter = false) { invite.value = app.households.invite(id).getOrThrow() }
-    fun changePassword(current: String, new: String) = online(syncAfter = false) {
-        app.households.changePassword(current, new).getOrThrow()
-        _messages.send(getApplication<Application>().getString(R.string.password_changed))
-    }
-
     fun createList(name: String, householdId: String?) = offline { app.lists.create(name, householdId) }
 
-    fun export(uri: android.net.Uri) = viewModelScope.launch {
-        try {
-            val csv = CsvExport.build(app.db)
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray()) }
-            }
-            _messages.send(getApplication<Application>().getString(R.string.export_done))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            _messages.send(e.message ?: getApplication<Application>().getString(R.string.try_again_later))
-        }
-    }
     fun renameList(id: String, name: String) = offline { app.lists.rename(id, name) }
     fun shareList(id: String, householdId: String?) = offline { app.lists.share(id, householdId) }
     fun deleteList(id: String) = offline { app.lists.delete(id) }
 
     // Household changes alter what the server lets us see, so pull right away.
     private fun online(syncAfter: Boolean = true, action: suspend () -> Unit) = viewModelScope.launch {
-        try {
+        resultOf {
             action()
             if (syncAfter) app.sync.sync()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            _messages.send(e.message ?: getApplication<Application>().getString(R.string.try_again_later))
+        }.onFailure { e ->
+            _messages.send(e.message ?: getString(Res.string.try_again_later))
         }
     }
 
     private fun offline(action: suspend () -> Unit) = viewModelScope.launch {
-        try {
+        resultOf {
             action()
-            SyncScheduler.enqueueOneTime(getApplication<Application>())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            _messages.send(e.message ?: getApplication<Application>().getString(R.string.try_again_later))
+            SyncScheduler.enqueueOneTime()
+        }.onFailure { e ->
+            _messages.send(e.message ?: getString(Res.string.try_again_later))
         }
     }
 }

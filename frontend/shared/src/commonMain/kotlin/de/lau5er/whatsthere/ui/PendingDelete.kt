@@ -1,14 +1,14 @@
 package de.lau5er.whatsthere.ui
 
+import de.lau5er.whatsthere.resources.*
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
-import de.lau5er.whatsthere.R
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import org.jetbrains.compose.resources.getString
 
 // A delete that only reaches the server once the "Undo" snackbar is gone: server deletes can't be undone.
 data class PendingDelete(val id: String, val name: String)
@@ -20,14 +20,13 @@ fun UndoDeleteSnackbars(
     onUndo: (String) -> Unit,
     onCommit: (String) -> Unit
 ) {
-    val context = LocalContext.current
     LaunchedEffect(deletes) {
         deletes.collect { pending ->
             offerUndo(
                 show = {
                     snackbar.showSnackbar(
-                        context.getString(R.string.deleted_item, pending.name),
-                        actionLabel = context.getString(R.string.undo),
+                        getString(Res.string.deleted_item, pending.name),
+                        actionLabel = getString(Res.string.undo),
                         duration = SnackbarDuration.Long
                     ) == SnackbarResult.ActionPerformed
                 },

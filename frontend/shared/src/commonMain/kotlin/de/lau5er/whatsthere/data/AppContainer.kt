@@ -1,6 +1,5 @@
 package de.lau5er.whatsthere.data
 
-import android.content.Context
 import de.lau5er.whatsthere.data.local.AppDatabase
 import de.lau5er.whatsthere.data.local.CheckoffEventEntity
 import de.lau5er.whatsthere.data.local.HouseholdEntity
@@ -12,14 +11,15 @@ import de.lau5er.whatsthere.ui.pantry.PantryRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import java.util.UUID
+import kotlin.concurrent.Volatile
+import kotlin.uuid.Uuid
 
 // One place that wires the app's repositories; screens and the sync worker share it.
 data class PendingInvite(val server: String, val code: String)
 
-class AppContainer private constructor(context: Context) {
-    val session = SessionStore(context.applicationContext)
-    val db = AppDatabase.getInstance(context)
+class AppContainer private constructor() {
+    val session = SessionStore()
+    val db = AppDatabase.create()
     val api = ApiFactory(session)
     val outbox = Outbox(db) { session.userId }
     val shopping = ShoppingListRepository(db, outbox)
@@ -28,7 +28,9 @@ class AppContainer private constructor(context: Context) {
     val stores = StoreRepository(db, outbox)
     val households = HouseholdRepository(api, session)
     val sync = SyncRepository(db, session, api)
-    val updates = AppUpdater(context.applicationContext, session)
+
+    // Admins: usernames with repeated wrong passwords not looked at yet (filled by each sync).
+    val securityAlerts = MutableStateFlow<List<SecurityAlerts.Alert>>(emptyList())
 
     // Invite link the app was opened with, until a screen uses it.
     val pendingInvite = MutableStateFlow<PendingInvite?>(null)
@@ -50,13 +52,26 @@ class AppContainer private constructor(context: Context) {
             all.firstOrNull { it.id == session.currentListId } ?: all.firstOrNull()
         }
 
+    // The admin looked at the alerts (or dismissed them): only newer bursts alert again.
+    fun markSecurityAlertsSeen() {
+        securityAlerts.value.maxOfOrNull { it.last }?.let { session.securityAlertSeen = it.toString() }
+        securityAlerts.value = emptyList()
+    }
+
+    // Admins only; errors (offline, older server) just mean no alerts this time.
+    suspend fun refreshSecurityAlerts() {
+        if (!session.isAdmin) return
+        val failures = households.failedLogins().getOrNull() ?: return
+        securityAlerts.value = SecurityAlerts.find(failures, session.securityAlertSeen?.let(kotlin.time.Instant::parse))
+    }
+
     suspend fun recordCheckoff(locationId: String, name: String, barcode: String?) {
         val trip = SmartOrder.tripId(locationId)
         val dao = db.checkoffEventDao()
         dao.insert(
             listOf(
                 CheckoffEventEntity(
-                    id = UUID.randomUUID().toString(), storeLocationId = locationId,
+                    id = Uuid.random().toString(), storeLocationId = locationId,
                     itemKey = SmartOrder.itemKey(name, barcode), tripId = trip, position = dao.countInTrip(trip),
                     isSent = false
                 )
@@ -65,10 +80,7 @@ class AppContainer private constructor(context: Context) {
     }
 
     companion object {
-        @Volatile
-        private var instance: AppContainer? = null
-
-        fun get(context: Context): AppContainer =
-            instance ?: synchronized(this) { instance ?: AppContainer(context).also { instance = it } }
+        // Created on first use; on Android only after appContext is set (see AppContainer.get(context)).
+        val instance: AppContainer by lazy { AppContainer() }
     }
 }

@@ -1,10 +1,12 @@
 package de.lau5er.whatsthere.network
 
-import android.util.Log
+import de.lau5er.whatsthere.ioDispatcher
+import de.lau5er.whatsthere.data.resultOf
+import io.ktor.http.HttpStatusCode
+
 import de.lau5er.whatsthere.network.model.LoginRequest
 import de.lau5er.whatsthere.network.model.LogoutRequest
 import de.lau5er.whatsthere.network.model.RegisterRequest
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class AuthRepository(
@@ -26,37 +28,30 @@ class AuthRepository(
         sessionStore.setServerConfigured(true)
     }
 
-    suspend fun checkServer(): Result<Unit> = withContext(Dispatchers.IO) {
-        val error: Exception = try {
-            // Heißt durch die operationId in der OpenAPI 'getHealth()'
+    suspend fun checkServer(): Result<Unit> = withContext(ioDispatcher) {
+        resultOf {
             val response = apiFactory.healthApi().getHealth()
-            if (response.isSuccessful) {
-                return@withContext Result.success(Unit)
-            }
-            IllegalStateException("HTTP ${response.code()}")
-        } catch (e: Exception) {
-            e
-        }
-        Log.e("AuthRepository", "Health check failed for ${sessionStore.getServerUrl()}", error)
-        Result.failure(error)
+            check(response.isSuccessful) { "HTTP ${response.code()}" }
+        }.onFailure { println("Health check failed for ${sessionStore.getServerUrl()}: $it") }
     }
 
     // True on a fresh server: the first registration needs no invite code and becomes admin.
-    suspend fun isSetupRequired(): Boolean = withContext(Dispatchers.IO) {
-        runCatching { apiFactory.healthApi().getHealth().body()?.setupRequired == true }.getOrDefault(false)
+    suspend fun isSetupRequired(): Boolean = withContext(ioDispatcher) {
+        resultOf { apiFactory.healthApi().getHealth().bodyOrNull()?.setupRequired == true }.getOrDefault(false)
     }
 
     suspend fun login(username: String, password: String): Result<Unit> =
-        withContext(Dispatchers.IO) {
-            runCatching {
+        withContext(ioDispatcher) {
+            resultOf {
                 val response = apiFactory.authApi().login(LoginRequest(username, password))
-                val tokens = response.body()
+                val tokens = response.bodyOrNull()
                 if (!response.isSuccessful || tokens == null) throw AuthException(
                     when (response.code()) {
-                        401 -> AuthException.Reason.WRONG_CREDENTIALS
-                        429 -> AuthException.Reason.TOO_MANY_ATTEMPTS
+                        HttpStatusCode.Unauthorized.value -> AuthException.Reason.WRONG_CREDENTIALS
+                        HttpStatusCode.TooManyRequests.value -> AuthException.Reason.TOO_MANY_ATTEMPTS
                         else -> AuthException.Reason.SERVER
-                    }
+                    },
+                    retryAfterSeconds = response.retryAfterSeconds()
                 )
                 sessionStore.saveTokens(tokens.accessToken, tokens.refreshToken)
                 refreshProfile()
@@ -69,17 +64,24 @@ class AuthRepository(
     suspend fun register(
         username: String, password: String, inviteCode: String, householdName: String? = null, listName: String? = null
     ): Result<Unit> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val response = apiFactory.authApi().register(RegisterRequest(username, password, inviteCode.trim().ifEmpty { null }, householdName?.trim()?.ifEmpty { null }, listName))
-                val tokens = response.body()
+        withContext(ioDispatcher) {
+            resultOf {
+                val response = apiFactory.authApi().register(RegisterRequest(
+                    username,
+                    password,
+                    inviteCode.trim().ifEmpty { null },
+                    householdName?.trim()?.ifEmpty { null },
+                    listName
+                ))
+                val tokens = response.bodyOrNull()
                 if (!response.isSuccessful || tokens == null) throw AuthException(
                     when (response.code()) {
-                        409 -> AuthException.Reason.USERNAME_TAKEN
-                        429 -> AuthException.Reason.TOO_MANY_ATTEMPTS
-                        400 -> registrationProblem(response.errorBody()?.string().orEmpty())
+                        HttpStatusCode.Conflict.value -> AuthException.Reason.USERNAME_TAKEN
+                        HttpStatusCode.TooManyRequests.value -> AuthException.Reason.TOO_MANY_ATTEMPTS
+                        HttpStatusCode.BadRequest.value -> registrationProblem(response.errorText().orEmpty())
                         else -> AuthException.Reason.SERVER
-                    }
+                    },
+                    retryAfterSeconds = response.retryAfterSeconds()
                 )
                 sessionStore.saveTokens(tokens.accessToken, tokens.refreshToken)
                 refreshProfile()
@@ -104,27 +106,24 @@ class AuthRepository(
     }
 
     // Caches who we are (id, admin flag) for offline use.
-    suspend fun refreshProfile() = withContext(Dispatchers.IO) {
-        val me = apiFactory.accountApi().getMe().body() ?: return@withContext
-        sessionStore.userId = me.id.toString()
+    suspend fun refreshProfile() = withContext(ioDispatcher) {
+        val me = apiFactory.accountApi().getMe().bodyOrNull() ?: return@withContext
+        sessionStore.userId = me.id
         sessionStore.username = me.username
         sessionStore.isAdmin = me.isAdmin
     }
 
-    suspend fun logout() = withContext(Dispatchers.IO) {
+    suspend fun logout() = withContext(ioDispatcher) {
         val refresh = sessionStore.getRefreshToken()
         if (refresh != null) {
-            try {
-                apiFactory.authApi().logout(LogoutRequest(refresh))
-            } catch (e: Exception) {
-                // Fehler beim Server ignorieren: Lokal wird die Session in jedem Fall gelöscht
-                Log.w("AuthRepository", "Logout auf dem Server fehlgeschlagen", e)
-            }
+            // The session ends locally either way; the server forgets the token on its own later.
+            resultOf { apiFactory.authApi().logout(LogoutRequest(refresh)) }
         }
         sessionStore.clearTokens()
     }
 }
 
-class AuthException(val reason: Reason) : Exception(reason.name) {
+// [retryAfterSeconds]: with TOO_MANY_ATTEMPTS, when the server accepts the next try.
+class AuthException(val reason: Reason, val retryAfterSeconds: Long? = null) : Exception(reason.name) {
     enum class Reason { WRONG_CREDENTIALS, USERNAME_INVALID, PASSWORD_INVALID, USERNAME_TAKEN, INVITE_INVALID, TOO_MANY_ATTEMPTS, SERVER }
 }

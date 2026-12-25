@@ -1,47 +1,69 @@
 package de.lau5er.whatsthere.ui.pantry
 
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.ContentScale
+import org.jetbrains.compose.resources.StringResource
+import androidx.compose.runtime.Stable
+import de.lau5er.whatsthere.resources.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
-import de.lau5er.whatsthere.ui.LocationPicker
-import de.lau5er.whatsthere.ui.NameSuggestions
-import de.lau5er.whatsthere.ui.theme.OnTurquoise
-import de.lau5er.whatsthere.R
-import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.lau5er.whatsthere.ui.theme.Turquoise
-import de.lau5er.whatsthere.ui.theme.TextMedium
-import de.lau5er.whatsthere.ui.theme.TextDark
-import de.lau5er.whatsthere.ui.theme.SurfaceWhite
-import de.lau5er.whatsthere.data.StoreWithLocations
-import de.lau5er.whatsthere.ui.stores.StorePicker
-import de.lau5er.whatsthere.ui.pantry.PantryItem
-import java.time.LocalDate
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import de.lau5er.whatsthere.data.StoreWithLocations
+import de.lau5er.whatsthere.ui.AppAlertDialog
+import de.lau5er.whatsthere.ui.LocationPicker
+import de.lau5er.whatsthere.ui.NameSuggestions
+import de.lau5er.whatsthere.ui.pantry.PantryItem
+import de.lau5er.whatsthere.ui.stores.StorePicker
+import de.lau5er.whatsthere.ui.submitOnEnter
+import de.lau5er.whatsthere.ui.theme.OnTurquoise
+import de.lau5er.whatsthere.ui.theme.TextMedium
+import de.lau5er.whatsthere.ui.theme.Turquoise
+import org.jetbrains.compose.resources.stringResource
 
+// What the add and edit dialogs hold while typing.
+@Stable
+private class PantryItemForm(name: String, quantity: String, target: String, storeId: String?, location: String?) {
+    var name by mutableStateOf(TextFieldValue(name))
+    var quantity by mutableStateOf(TextFieldValue(quantity))
+    var target by mutableStateOf(target)
+    var storeId by mutableStateOf(storeId)
+    var location by mutableStateOf(location)
+
+    private val quantityValue get() = quantity.text.toIntOrNull()?.takeIf { it >= 0 }
+    val isValid get() = name.text.isNotBlank() && quantityValue != null
+
+    fun confirm(onConfirm: (name: String, quantity: Int, targetQuantity: Int?, storeId: String?, location: String?) -> Unit) {
+        quantityValue?.let { onConfirm(name.text.trim(), it, target.toIntOrNull()?.takeIf { t -> t > 0 }, storeId, location) }
+    }
+}
 
 @Composable
 fun AddPantryItemDialog(
@@ -56,126 +78,17 @@ fun AddPantryItemDialog(
     onConfirm: (name: String, quantity: Int, targetQuantity: Int?, storeId: String?, location: String?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var nameValue by remember(barcode) {
-        mutableStateOf(TextFieldValue(suggestedName?.takeIf { it.isNotBlank() }.orEmpty()))
-    }
-    var quantityValue by remember(barcode) { mutableStateOf(TextFieldValue("0")) }
-    var targetText by remember(barcode) { mutableStateOf("") }
-    var location by remember(barcode, suggestedLocation) { mutableStateOf(suggestedLocation) }
-    var selectedStoreId by remember { mutableStateOf<String?>(null) }
+    // Quantity 1: you are holding it.
+    val form = remember(barcode) { PantryItemForm(suggestedName?.takeIf { it.isNotBlank() }.orEmpty(), "1", "", null, suggestedLocation) }
     LaunchedEffect(barcode, suggestedName) {
-        suggestedName?.takeIf { it.isNotBlank() }?.let { nameValue = nameValue.copy(text = it) }
+        suggestedName?.takeIf { it.isNotBlank() }?.let { form.name = form.name.copy(text = it) }
     }
-    val name = nameValue.text
-    val quantityText = quantityValue.text
-    val quantity = quantityText.toIntOrNull()?.takeIf { it >= 0 }
-    val isValid = name.isNotBlank() && quantity != null
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add_to_pantry)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                // Product info preview
-                if (suggestedImageUrl != null && suggestedImageUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(suggestedImageUrl)
-                            .crossfade(true)
-                            .build(),
-                        contentDescription = stringResource(R.string.product_image),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(120.dp)
-                            .clip(RoundedCornerShape(8.dp)),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-                if (suggestedBrand != null && suggestedBrand.isNotBlank()) {
-                    Text(
-                        text = stringResource(R.string.brand_value, suggestedBrand),
-                        color = TextMedium,
-                        fontSize = 12.sp,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-                if (barcode != null) Text(
-                    text = stringResource(R.string.barcode_value, barcode),
-                    color = TextMedium,
-                    fontSize = 12.sp
-                )
-                lookupMessage?.let {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = nameValue,
-                    onValueChange = { nameValue = it },
-                    label = { Text(stringResource(R.string.name)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { focusState ->
-                            if (focusState.isFocused) {
-                                nameValue = nameValue.copy(
-                                    selection = TextRange(0, nameValue.text.length)
-                                )
-                            }
-                        }
-                )
-                if (barcode == null) NameSuggestions(nameValue.text, suggestNames) { nameValue = TextFieldValue(it) }
-                Spacer(modifier = Modifier.height(8.dp))
-                StorePicker(
-                    stores = stores,
-                    selectedStoreId = selectedStoreId,
-                    onStoreSelected = { selectedStoreId = it }
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = quantityValue,
-                    onValueChange = { quantityValue = it },
-                    label = { Text(stringResource(R.string.quantity)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { focusState ->
-                            if (focusState.isFocused) {
-                                quantityValue = quantityValue.copy(
-                                    selection = TextRange(0, quantityValue.text.length)
-                                )
-                            }
-                        }
-                )
-                TargetQuantityField(targetText) { targetText = it }
-                LocationPicker(location, { location = it })
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    quantity?.let {
-                        onConfirm(nameValue.text.trim(), it, targetText.toIntOrNull()?.takeIf { t -> t > 0 }, selectedStoreId, location)
-                    }
-                },
-                enabled = isValid,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Turquoise,
-                    contentColor = OnTurquoise
-                )
-            ) {
-                Text(stringResource(R.string.confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
-    )
+    LaunchedEffect(suggestedLocation) { form.location = suggestedLocation }
+    PantryItemDialog(Res.string.add_to_pantry, Res.string.confirm, form, stores, { form.confirm(onConfirm) }, onDismiss) {
+        ProductPreview(suggestedImageUrl, suggestedBrand, barcode, lookupMessage)
+        if (barcode == null) PantryNameField(form) { NameSuggestions(form.name.text, suggestNames) { form.name = TextFieldValue(it) } }
+        else PantryNameField(form)
+    }
 }
 
 @Composable
@@ -186,80 +99,97 @@ fun EditPantryItemDialog(
     onDismiss: () -> Unit,
     onScanBarcode: () -> Unit = {}
 ) {
-    var nameValue by remember(item.id) { mutableStateOf(TextFieldValue(item.name)) }
-    var quantityValue by remember(item.id) { mutableStateOf(TextFieldValue(item.quantity.toString())) }
-    var targetText by remember(item.id) { mutableStateOf(item.targetQuantity?.toString().orEmpty()) }
-    var selectedStoreId by remember(item.id) { mutableStateOf(item.storeId) }
-    var location by remember(item.id) { mutableStateOf(item.location) }
-    val quantity = quantityValue.text.toIntOrNull()?.takeIf { it >= 0 }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.edit_pantry_item)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = nameValue,
-                    onValueChange = { nameValue = it },
-                    label = { Text(stringResource(R.string.name)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { focusState ->
-                            if (focusState.isFocused) {
-                                nameValue = nameValue.copy(
-                                    selection = TextRange(0, nameValue.text.length)
-                                )
-                            }
-                        }
-                )
-                StorePicker(
-                    stores = stores,
-                    selectedStoreId = selectedStoreId,
-                    onStoreSelected = { selectedStoreId = it }
-                )
-                OutlinedTextField(
-                    value = quantityValue,
-                    onValueChange = { quantityValue = it },
-                    label = { Text(stringResource(R.string.quantity)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { focusState ->
-                            if (focusState.isFocused) {
-                                quantityValue = quantityValue.copy(
-                                    selection = TextRange(0, quantityValue.text.length)
-                                )
-                            }
-                        }
-                )
-                TargetQuantityField(targetText) { targetText = it }
-                LocationPicker(location, { location = it })
-                TextButton(onClick = onScanBarcode) {
-                    Text(stringResource(if (item.barcode == null) R.string.scan_to_link else R.string.scan_to_replace))
-                }
+    val form = remember(item.id) {
+        PantryItemForm(item.name, item.quantity.toString(), item.targetQuantity?.toString().orEmpty(), item.storeId, item.location)
+    }
+    PantryItemDialog(
+        Res.string.edit_pantry_item, Res.string.save, form, stores, { form.confirm(onConfirm) }, onDismiss,
+        footer = {
+            TextButton(onClick = onScanBarcode) {
+                Text(stringResource(if (item.barcode == null) Res.string.scan_to_link else Res.string.scan_to_replace))
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    quantity?.let {
-                        onConfirm(nameValue.text.trim(), it, targetText.toIntOrNull()?.takeIf { t -> t > 0 }, selectedStoreId, location)
-                    }
-                },
-                enabled = nameValue.text.isNotBlank() && quantity != null,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Turquoise,
-                    contentColor = OnTurquoise
-                )
-            ) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
-    )
+        }
+    ) { PantryNameField(form) }
 }
+
+// The fields both dialogs share, below [header] (what is known about the product, the name).
+@Composable
+private fun PantryItemDialog(
+    title: StringResource,
+    confirmLabel: StringResource,
+    form: PantryItemForm,
+    stores: List<StoreWithLocations>,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    footer: @Composable () -> Unit = {},
+    header: @Composable () -> Unit
+) = AppAlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(title)) },
+    text = {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).submitOnEnter(form.isValid, onConfirm),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            header()
+            StorePicker(stores = stores, selectedStoreId = form.storeId, onStoreSelected = { form.storeId = it })
+            SelectAllTextField(form.quantity, { form.quantity = it }, stringResource(Res.string.quantity), KeyboardType.Number)
+            TargetQuantityField(form.target) { form.target = it }
+            LocationPicker(form.location, { form.location = it })
+            footer()
+        }
+    },
+    confirmButton = {
+        Button(
+            onClick = onConfirm,
+            enabled = form.isValid,
+            colors = ButtonDefaults.buttonColors(containerColor = Turquoise, contentColor = OnTurquoise)
+        ) { Text(stringResource(confirmLabel)) }
+    },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }
+)
+
+@Composable
+private fun PantryNameField(form: PantryItemForm, below: @Composable () -> Unit = {}) {
+    SelectAllTextField(form.name, { form.name = it }, stringResource(Res.string.name))
+    below()
+}
+
+// What the scan found: picture, brand, code, or why nothing was found.
+@Composable
+private fun ProductPreview(imageUrl: String?, brand: String?, barcode: String?, lookupMessage: String?) {
+    if (!imageUrl.isNullOrBlank()) {
+        AsyncImage(
+            model = ImageRequest.Builder(LocalPlatformContext.current).data(imageUrl).crossfade(true).build(),
+            contentDescription = stringResource(Res.string.product_image),
+            modifier = Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(8.dp)),
+            contentScale = ContentScale.Crop
+        )
+    }
+    if (!brand.isNullOrBlank()) {
+        Text(stringResource(Res.string.brand_value, brand), color = TextMedium, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
+    }
+    if (barcode != null) Text(stringResource(Res.string.barcode_value, barcode), color = TextMedium, fontSize = 12.sp)
+    lookupMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+}
+
+// A text field that selects its content when focused, so a suggestion or default is replaced by typing.
+@Composable
+private fun SelectAllTextField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    label: String,
+    keyboardType: KeyboardType = KeyboardType.Text
+) = OutlinedTextField(
+    value = value,
+    onValueChange = onValueChange,
+    label = { Text(label) },
+    singleLine = true,
+    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+    modifier = Modifier.fillMaxWidth().onFocusChanged {
+        if (it.isFocused) onValueChange(value.copy(selection = TextRange(0, value.text.length)))
+    }
+)
 
 // Optional target quantity: below it, the server puts the shortfall on the shopping list.
 @Composable
@@ -267,8 +197,8 @@ private fun TargetQuantityField(value: String, onValueChange: (String) -> Unit) 
     OutlinedTextField(
         value = value,
         onValueChange = { text -> onValueChange(text.filter(Char::isDigit).take(4)) },
-        label = { Text(stringResource(R.string.target_quantity)) },
-        supportingText = { Text(stringResource(R.string.target_quantity_hint)) },
+        label = { Text(stringResource(Res.string.target_quantity)) },
+        supportingText = { Text(stringResource(Res.string.target_quantity_hint)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.fillMaxWidth()

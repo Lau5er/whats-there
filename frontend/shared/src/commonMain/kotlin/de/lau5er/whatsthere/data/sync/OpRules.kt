@@ -15,75 +15,76 @@ import de.lau5er.whatsthere.network.model.StoreLocationOp
 // written, quantities change by delta, deletes win. Returns the new row, or null when nothing changes.
 object OpRules {
     private fun List<String>?.has(field: String) = this?.contains(field) == true
+    private fun List<String>?.hasAll(vararg fields: String) = fields.all { has(it) }
+
+    // The op's value for a field it names, else the row's.
+    private fun <T> List<String>?.pick(field: String, new: T, old: T): T = if (has(field)) new else old
+
+    // The row an op builds on: null when it changes nothing (row deleted, delete of an unknown row,
+    // or a create without its required fields).
+    private inline fun <T : Any> baseRow(row: T?, delete: Boolean, creatable: Boolean, isDeleted: (T) -> Boolean, create: () -> T): T? =
+        when {
+            row == null -> if (!delete && creatable) create() else null
+            isDeleted(row) -> null
+            else -> row
+        }
 
     fun apply(row: StoreChainEntity?, op: StoreChainOp): StoreChainEntity? {
         val f = op.fields
-        val base = when {
-            row == null && (op.delete == true || !f.has("name")) -> return null
-            row == null -> StoreChainEntity(id = op.id.toString(), name = "")
-            row.isDeleted -> return null
-            else -> row
-        }
+        val base = baseRow(row, op.delete == true, f.hasAll("name"), { it.isDeleted }) {
+            StoreChainEntity(id = op.id, name = "")
+        } ?: return null
         if (op.delete == true) return base.copy(isDeleted = true)
         return base.copy(
-            name = if (f.has("name")) op.name.orEmpty() else base.name,
-            brandColor = if (f.has("brandColor")) op.brandColor else base.brandColor,
-            logoUrl = if (f.has("logoUrl")) op.logoUrl else base.logoUrl
+            name = f.pick("name", op.name.orEmpty(), base.name),
+            brandColor = f.pick("brandColor", op.brandColor, base.brandColor),
+            logoUrl = f.pick("logoUrl", op.logoUrl, base.logoUrl)
         )
     }
 
     fun apply(row: StoreLocationEntity?, op: StoreLocationOp): StoreLocationEntity? {
         val f = op.fields
-        val base = when {
-            row == null && (op.delete == true || !f.has("storeId") || !f.has("name")) -> return null
-            row == null -> StoreLocationEntity(
-                id = op.id.toString(), storeId = "", name = "", latitude = 0.0, longitude = 0.0, radiusMeters = 200
+        val base = baseRow(row, op.delete == true, f.hasAll("storeId", "name"), { it.isDeleted }) {
+            StoreLocationEntity(
+                id = op.id, storeId = "", name = "", latitude = 0.0, longitude = 0.0, radiusMeters = DEFAULT_RADIUS_METERS
             )
-            row.isDeleted -> return null
-            else -> row
-        }
+        } ?: return null
         if (op.delete == true) return base.copy(isDeleted = true)
         return base.copy(
-            storeId = if (f.has("storeId")) op.storeId.toString() else base.storeId,
-            name = if (f.has("name")) op.name.orEmpty() else base.name,
-            latitude = if (f.has("latitude")) op.latitude ?: base.latitude else base.latitude,
-            longitude = if (f.has("longitude")) op.longitude ?: base.longitude else base.longitude,
-            radiusMeters = if (f.has("radiusMeters")) op.radiusMeters ?: base.radiusMeters else base.radiusMeters
+            storeId = f.pick("storeId", op.storeId.toString(), base.storeId),
+            name = f.pick("name", op.name.orEmpty(), base.name),
+            latitude = f.pick("latitude", op.latitude ?: base.latitude, base.latitude),
+            longitude = f.pick("longitude", op.longitude ?: base.longitude, base.longitude),
+            radiusMeters = f.pick("radiusMeters", op.radiusMeters ?: base.radiusMeters, base.radiusMeters)
         )
     }
 
     fun apply(row: ShoppingListEntity?, op: ShoppingListOp, userId: String?): ShoppingListEntity? {
         val f = op.fields
-        val base = when {
-            row == null && (op.delete == true || !f.has("name")) -> return null
-            row == null -> ShoppingListEntity(id = op.id.toString(), name = "", ownerUserId = userId, householdId = null)
-            row.isDeleted -> return null
-            else -> row
-        }
+        val base = baseRow(row, op.delete == true, f.hasAll("name"), { it.isDeleted }) {
+            ShoppingListEntity(id = op.id, name = "", ownerUserId = userId, householdId = null)
+        } ?: return null
         if (op.delete == true) return base.copy(isDeleted = true)
         return base.copy(
-            name = if (f.has("name")) op.name.orEmpty() else base.name,
-            householdId = if (f.has("householdId")) op.householdId?.toString() else base.householdId
+            name = f.pick("name", op.name.orEmpty(), base.name),
+            householdId = f.pick("householdId", op.householdId, base.householdId)
         )
     }
 
     fun apply(row: ShoppingListItemEntity?, op: ShoppingItemOp, now: Long): ShoppingListItemEntity? {
         val f = op.fields
-        val base = when {
-            row == null && (op.delete == true || !f.has("listId") || !f.has("name")) -> return null
-            row == null -> ShoppingListItemEntity(id = op.id.toString(), listId = "", name = "", quantity = 0, createdAt = now)
-            row.isDeleted -> return null
-            else -> row
-        }
+        val base = baseRow(row, op.delete == true, f.hasAll("listId", "name"), { it.isDeleted }) {
+            ShoppingListItemEntity(id = op.id, listId = "", name = "", quantity = 0, createdAt = now)
+        } ?: return null
         if (op.delete == true) return base.copy(isDeleted = true, updatedAt = now)
         return base.copy(
-            listId = if (f.has("listId")) op.listId.toString() else base.listId,
-            name = if (f.has("name")) op.name.orEmpty() else base.name,
-            barcode = if (f.has("barcode")) op.barcode else base.barcode,
-            note = if (f.has("note")) op.note else base.note,
-            category = if (f.has("category")) op.category else base.category,
-            isBought = if (f.has("isBought")) op.isBought == true else base.isBought,
-            storeId = if (f.has("storeId")) op.storeId?.toString() else base.storeId,
+            listId = f.pick("listId", op.listId.toString(), base.listId),
+            name = f.pick("name", op.name.orEmpty(), base.name),
+            barcode = f.pick("barcode", op.barcode, base.barcode),
+            note = f.pick("note", op.note, base.note),
+            category = f.pick("category", op.category, base.category),
+            isBought = f.pick("isBought", op.isBought == true, base.isBought),
+            storeId = f.pick("storeId", op.storeId, base.storeId),
             quantity = (base.quantity + (op.quantityDelta ?: 0)).coerceAtLeast(0),
             updatedAt = now
         )
@@ -91,23 +92,22 @@ object OpRules {
 
     fun apply(row: PantryItemEntity?, op: PantryItemOp, now: Long): PantryItemEntity? {
         val f = op.fields
-        val base = when {
-            row == null && (op.delete == true || !f.has("householdId") || !f.has("name")) -> return null
-            row == null -> PantryItemEntity(id = op.id.toString(), householdId = "", customName = "", quantity = 0)
-            row.isDeleted -> return null
-            else -> row
-        }
+        val base = baseRow(row, op.delete == true, f.hasAll("householdId", "name"), { it.isDeleted }) {
+            PantryItemEntity(id = op.id, householdId = "", customName = "", quantity = 0)
+        } ?: return null
         if (op.delete == true) return base.copy(isDeleted = true, updatedAt = now)
         return base.copy(
-            householdId = if (f.has("householdId")) op.householdId.toString() else base.householdId,
-            customName = if (f.has("name")) op.name.orEmpty() else base.customName,
-            targetQuantity = if (f.has("targetQuantity")) op.targetQuantity else base.targetQuantity,
-            location = if (f.has("location")) op.location else base.location,
-            barcode = if (f.has("barcode")) op.barcode else base.barcode,
-            imageUrl = if (f.has("imageUrl")) op.imageUrl else base.imageUrl,
-            storeId = if (f.has("storeId")) op.storeId?.toString() else base.storeId,
+            householdId = f.pick("householdId", op.householdId.toString(), base.householdId),
+            customName = f.pick("name", op.name.orEmpty(), base.customName),
+            targetQuantity = f.pick("targetQuantity", op.targetQuantity, base.targetQuantity),
+            location = f.pick("location", op.location, base.location),
+            barcode = f.pick("barcode", op.barcode, base.barcode),
+            imageUrl = f.pick("imageUrl", op.imageUrl, base.imageUrl),
+            storeId = f.pick("storeId", op.storeId, base.storeId),
             quantity = (base.quantity + (op.quantityDelta ?: 0)).coerceAtLeast(0),
             updatedAt = now
         )
     }
+
+    private const val DEFAULT_RADIUS_METERS = 200
 }

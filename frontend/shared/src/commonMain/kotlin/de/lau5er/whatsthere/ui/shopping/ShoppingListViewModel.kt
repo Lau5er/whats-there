@@ -1,36 +1,36 @@
 package de.lau5er.whatsthere.ui.shopping
 
-import de.lau5er.whatsthere.ui.PendingDelete
-import de.lau5er.whatsthere.network.model.InviteResponse
-import kotlinx.coroutines.flow.MutableStateFlow
-import de.lau5er.whatsthere.R
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import de.lau5er.whatsthere.data.resultOf
+import de.lau5er.whatsthere.resources.*
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
 import de.lau5er.whatsthere.data.AppContainer
 import de.lau5er.whatsthere.data.SmartOrder
 import de.lau5er.whatsthere.data.local.HouseholdEntity
 import de.lau5er.whatsthere.data.local.ShoppingListEntity
+import de.lau5er.whatsthere.network.model.InviteResponse
 import de.lau5er.whatsthere.sync.SyncScheduler
+import de.lau5er.whatsthere.ui.PendingDelete
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class ShoppingListViewModel(application: Application) : AndroidViewModel(application) {
-    private val app = AppContainer.get(application)
+class ShoppingListViewModel : ViewModel() {
+    private val app = AppContainer.instance
     private val hidden = MutableStateFlow(emptySet<String>())
 
     private val _messages = Channel<String>(Channel.BUFFERED)
@@ -66,7 +66,7 @@ class ShoppingListViewModel(application: Application) : AndroidViewModel(applica
         app.session.inviteHintDismissed = true
     }
 
-    fun inviteFamily() = run(R.string.err_invite) {
+    fun inviteFamily() = run(Res.string.err_invite) {
         val household = app.currentHousehold.first() ?: return@run
         invite.value = app.households.invite(household.id).getOrThrow()
     }
@@ -74,45 +74,50 @@ class ShoppingListViewModel(application: Application) : AndroidViewModel(applica
     suspend fun suggestNames(prefix: String): List<String> =
         if (prefix.isBlank()) emptyList() else app.db.shoppingListItemDao().suggestNames(prefix.trim())
 
-    val isSyncing: StateFlow<Boolean> = WorkManager.getInstance(application)
-        .getWorkInfosForUniqueWorkFlow(SyncScheduler.MANUAL_WORK_NAME)
-        .map { infos -> infos.any { it.state in setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED) } }
+    val isSyncing: StateFlow<Boolean> = SyncScheduler.isManualSyncRunning
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+    private suspend fun str(id: StringResource, vararg args: Any): String = getString(id, *args)
 
     fun refresh(fullSync: Boolean = false) {
-        SyncScheduler.enqueueManual(getApplication<Application>(), fullSync)
+        SyncScheduler.enqueueManual(fullSync)
     }
 
     fun selectList(id: String) {
         app.session.currentListId = id
     }
 
-    fun createList(name: String, householdId: String?) = run(R.string.err_create_list) {
+    fun createList(name: String, householdId: String?) = run(Res.string.err_create_list) {
         app.session.currentListId = app.lists.create(name, householdId)
     }
 
     fun addItem(
         name: String, quantity: Int, barcode: String?, storeId: String? = null, note: String? = null, category: String? = null
-    ) = run(R.string.err_add_item) {
-        val list = currentList.value ?: app.currentList.first() ?: error(str(R.string.need_list))
+    ) = run(Res.string.err_add_item) {
+        val list = currentList.value ?: app.currentList.first() ?: error(str(Res.string.need_list))
         app.shopping.add(list.id, name, quantity, barcode, storeId, note, category)
     }
 
-    fun toggleBought(item: ShoppingItem, checked: Boolean) = run(R.string.err_update_item) {
+    fun toggleBought(item: ShoppingItem, checked: Boolean) = run(Res.string.err_update_item) {
         app.shopping.setBought(item.id, checked)
         val location = app.currentLocationId.value
         if (checked && location != null) app.recordCheckoff(location, item.name, item.barcode)
     }
 
-    fun updateItem(id: String, name: String, quantity: Int, storeId: String?, note: String?, category: String?) = run(R.string.err_update_item) {
+    fun updateItem(
+        id: String,
+        name: String,
+        quantity: Int,
+        storeId: String?,
+        note: String?,
+        category: String?
+    ) = run(Res.string.err_update_item) {
         app.shopping.update(id, name, quantity, storeId, note, category)
     }
 
-    fun linkBarcode(id: String, barcode: String, product: de.lau5er.whatsthere.data.ProductInfo?) = run(R.string.err_update_item) {
+    fun linkBarcode(id: String, barcode: String, product: de.lau5er.whatsthere.data.ProductInfo?) = run(Res.string.err_update_item) {
         app.shopping.linkBarcode(id, barcode, product?.name, product?.category)
-        _messages.send(product?.name?.let { str(R.string.linked_to, it) } ?: str(R.string.barcode_saved))
+        _messages.send(product?.name?.let { str(Res.string.linked_to, it) } ?: str(Res.string.barcode_saved))
     }
 
     // Deleting hides the item and offers "Undo"; the delete is only sent once that chance is gone.
@@ -128,34 +133,32 @@ class ShoppingListViewModel(application: Application) : AndroidViewModel(applica
         hidden.value -= id
     }
 
-    fun commitDelete(id: String) = run(R.string.err_delete_item) {
+    fun commitDelete(id: String) = run(Res.string.err_delete_item) {
         app.shopping.delete(id)
         hidden.value -= id
     }
 
-    fun addBoughtItemToPantry(id: String, name: String) = run(R.string.err_move_to_pantry) {
+    fun addBoughtItemToPantry(id: String, name: String) = run(Res.string.err_move_to_pantry) {
         app.shopping.moveToPantry(id, requireHousehold())
-        _messages.send(str(R.string.added_to_pantry, name))
+        _messages.send(str(Res.string.added_to_pantry, name))
     }
 
-    fun finishShopping() = run(R.string.err_finish_shopping) {
+    fun finishShopping() = run(Res.string.err_finish_shopping) {
         val list = currentList.value ?: return@run
         val count = app.shopping.moveBoughtToPantry(list.id, requireHousehold())
-        _messages.send(if (count > 0) getApplication<Application>().resources.getQuantityString(R.plurals.moved_to_pantry, count, count) else str(R.string.nothing_to_move))
+        _messages.send(if (count > 0) getPluralString(Res.plurals.moved_to_pantry, count, count) else str(Res.string.nothing_to_move))
     }
 
     private suspend fun requireHousehold(): String =
-        app.currentHousehold.first()?.id ?: error(str(R.string.need_household))
+        app.currentHousehold.first()?.id ?: error(str(Res.string.need_household))
 
-    private fun run(failure: Int, operation: suspend () -> Unit) {
+    private fun run(failure: StringResource, operation: suspend () -> Unit) {
         viewModelScope.launch {
-            try {
+            resultOf {
                 operation()
-                SyncScheduler.enqueueOneTime(getApplication<Application>())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _messages.send(str(R.string.error_with_reason, str(failure), e.message ?: str(R.string.try_again_later)))
+                SyncScheduler.enqueueOneTime()
+            }.onFailure { e ->
+                _messages.send(str(Res.string.error_with_reason, str(failure), e.message ?: str(Res.string.try_again_later)))
             }
         }
     }

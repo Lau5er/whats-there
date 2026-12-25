@@ -1,8 +1,10 @@
 package de.lau5er.whatsthere.data.local
 
-import androidx.room.Entity
-import androidx.room.Index
-import androidx.room.PrimaryKey
+import de.lau5er.whatsthere.nowMillis
+
+import androidx.room3.Entity
+import androidx.room3.Index
+import androidx.room3.PrimaryKey
 
 // Local mirror of the server state plus pending local ops (see docs/SYNC.md).
 
@@ -44,8 +46,8 @@ data class ShoppingListItemEntity(
     val category: String? = null,
     val createdByUserId: String? = null,
     val isDeleted: Boolean = false,
-    val createdAt: Long = System.currentTimeMillis(), // list order; edits don't move an item
-    val updatedAt: Long = System.currentTimeMillis()
+    val createdAt: Long = nowMillis(), // list order; edits don't move an item
+    val updatedAt: Long = nowMillis()
 )
 
 @Entity(tableName = "pantry_items", indices = [Index("householdId")])
@@ -59,7 +61,7 @@ data class PantryItemEntity(
     val imageUrl: String? = null,
     val storeId: String? = null,
     val isDeleted: Boolean = false,
-    val updatedAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = nowMillis(),
     val location: String? = null
 )
 

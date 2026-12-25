@@ -1,6 +1,7 @@
 package de.lau5er.whatsthere.ui
 
-import android.content.Intent
+import de.lau5er.whatsthere.network.model.NutritionDto
+import de.lau5er.whatsthere.resources.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -30,44 +30,43 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import coil3.compose.AsyncImage
-import de.lau5er.whatsthere.R
 import de.lau5er.whatsthere.data.ProductInfo
 import de.lau5er.whatsthere.data.ProductRepository
+import de.lau5er.whatsthere.ui.formatDecimal
 import de.lau5er.whatsthere.ui.theme.TextMedium
+import org.jetbrains.compose.resources.stringResource
 
 // Product details from Open Food Facts (ODbL: attribution and a link to the product page are required).
 @Composable
 fun ProductInfoDialog(barcode: String, productRepository: ProductRepository, onDismiss: () -> Unit) {
-    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     var loading by remember { mutableStateOf(true) }
     var product by remember { mutableStateOf<ProductInfo?>(null) }
     LaunchedEffect(barcode) {
         product = productRepository.lookupByBarcode(barcode).getOrNull()
         loading = false
     }
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(product?.name ?: stringResource(R.string.product_info)) },
+        title = { Text(product?.name ?: stringResource(Res.string.product_info)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val p = product
                 when {
                     loading -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-                    p == null -> Text(stringResource(R.string.product_info_unavailable), color = TextMedium)
+                    p == null -> Text(stringResource(Res.string.product_info_unavailable), color = TextMedium)
                     else -> ProductDetails(p)
                 }
                 TextButton(onClick = {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, "https://world.openfoodfacts.org/product/$barcode".toUri()))
-                }) { Text(stringResource(R.string.off_attribution), style = MaterialTheme.typography.bodySmall) }
+                    uriHandler.openUri("https://world.openfoodfacts.org/product/$barcode")
+                }) { Text(stringResource(Res.string.off_attribution), style = MaterialTheme.typography.bodySmall) }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } }
     )
 }
 
@@ -83,35 +82,17 @@ private fun ProductDetails(p: ProductInfo) {
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        p.nutriScore?.let { Grade(stringResource(R.string.nutri_score), it) }
-        p.novaGroup?.let { Grade(stringResource(R.string.nova_group), it.toString()) }
-        p.environmentalScore?.let { Grade(stringResource(R.string.environmental_score), it) }
+        p.nutriScore?.let { Grade(stringResource(Res.string.nutri_score), it) }
+        p.novaGroup?.let { Grade(stringResource(Res.string.nova_group), it.toString()) }
+        p.environmentalScore?.let { Grade(stringResource(Res.string.environmental_score), it) }
     }
     if (p.allergens.isNotEmpty()) {
-        Text(stringResource(R.string.allergens), fontWeight = FontWeight.Bold)
+        Text(stringResource(Res.string.allergens), fontWeight = FontWeight.Bold)
         Text(p.allergens.joinToString { it.replace('-', ' ') })
     }
-    p.nutrition?.let { n ->
-        Text(stringResource(R.string.nutrition_per_100g), fontWeight = FontWeight.Bold)
-        listOfNotNull(
-            n.energyKcal?.let { stringResource(R.string.nutrient_energy) to "%.0f kcal".format(it) },
-            n.fat?.let { stringResource(R.string.nutrient_fat) to "%.1f g".format(it) },
-            n.saturatedFat?.let { stringResource(R.string.nutrient_saturated_fat) to "%.1f g".format(it) },
-            n.carbohydrates?.let { stringResource(R.string.nutrient_carbohydrates) to "%.1f g".format(it) },
-            n.sugars?.let { stringResource(R.string.nutrient_sugars) to "%.1f g".format(it) },
-            n.fiber?.let { stringResource(R.string.nutrient_fiber) to "%.1f g".format(it) },
-            n.proteins?.let { stringResource(R.string.nutrient_proteins) to "%.1f g".format(it) },
-            n.salt?.let { stringResource(R.string.nutrient_salt) to "%.2f g".format(it) }
-        ).forEach { (label, value) ->
-            Row(Modifier.fillMaxWidth()) {
-                Text(label, Modifier.weight(1f))
-                Text(value)
-            }
-            HorizontalDivider()
-        }
-    }
+    p.nutrition?.let { NutritionTable(it) }
     p.ingredients?.let {
-        Text(stringResource(R.string.ingredients), fontWeight = FontWeight.Bold)
+        Text(stringResource(Res.string.ingredients), fontWeight = FontWeight.Bold)
         Text(it, style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -132,5 +113,26 @@ private fun Grade(label: String, grade: String) {
             contentAlignment = Alignment.Center
         ) { Text(grade.uppercase(), color = Color.White, fontWeight = FontWeight.Bold) }
         Text(label, style = MaterialTheme.typography.labelSmall, color = TextMedium, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+@Composable
+private fun NutritionTable(n: NutritionDto) {
+    Text(stringResource(Res.string.nutrition_per_100g), fontWeight = FontWeight.Bold)
+    listOfNotNull(
+        n.energyKcal?.let { stringResource(Res.string.nutrient_energy) to formatDecimal(it, 0) + " kcal" },
+        n.fat?.let { stringResource(Res.string.nutrient_fat) to formatDecimal(it, 1) + " g" },
+        n.saturatedFat?.let { stringResource(Res.string.nutrient_saturated_fat) to formatDecimal(it, 1) + " g" },
+        n.carbohydrates?.let { stringResource(Res.string.nutrient_carbohydrates) to formatDecimal(it, 1) + " g" },
+        n.sugars?.let { stringResource(Res.string.nutrient_sugars) to formatDecimal(it, 1) + " g" },
+        n.fiber?.let { stringResource(Res.string.nutrient_fiber) to formatDecimal(it, 1) + " g" },
+        n.proteins?.let { stringResource(Res.string.nutrient_proteins) to formatDecimal(it, 1) + " g" },
+        n.salt?.let { stringResource(Res.string.nutrient_salt) to formatDecimal(it, 2) + " g" }
+    ).forEach { (label, value) ->
+        Row(Modifier.fillMaxWidth()) {
+            Text(label, Modifier.weight(1f))
+            Text(value)
+        }
+        HorizontalDivider()
     }
 }

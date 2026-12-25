@@ -1,35 +1,21 @@
 package de.lau5er.whatsthere.network
 
-import android.content.Context
-import android.content.SharedPreferences
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
-import android.util.Base64
-import androidx.core.content.edit
-import java.nio.ByteBuffer
-import java.nio.charset.StandardCharsets
-import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.onStart
 
-/**
- * Stores session values encrypted with an AES key held in Android Keystore.
- * Provides both synchronous API for interceptors and suspend wrappers for repository compatibility.
- */
-class SessionStore(private val context: Context) {
+// Small persistent string map: encrypted SharedPreferences on Android, localStorage in the browser.
+interface KeyValueStore {
+    fun get(key: String): String?
+    fun put(key: String, value: String?) = putAll(mapOf(key to value))
+    fun putAll(values: Map<String, String?>)
+    val changes: Flow<String> // keys as they change
+}
 
-    private val appContext = context.applicationContext
-    private val prefs: SharedPreferences =
-        appContext.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
-    private val encryptionKey: SecretKey by lazy(::getOrCreateEncryptionKey)
+expect fun createKeyValueStore(): KeyValueStore
+
+class SessionStore(private val store: KeyValueStore = createKeyValueStore()) {
 
     private companion object {
         const val PREFS_FILE = "whatsthere_session_v2"
@@ -52,208 +38,138 @@ class SessionStore(private val context: Context) {
         const val KEY_UPDATE_DISMISSED = "update_dismissed"
         const val KEY_UPDATE_PROMPT_SHOWN = "update_prompt_shown"
         const val KEY_LAST_SYNC_ERROR = "last_sync_error"
+        const val KEY_SECURITY_ALERT_SEEN = "security_alert_seen"
+        const val KEY_NEARBY_PROMPTED = "nearby_prompted"
+        const val KEY_SECURITY_ALERT_NOTIFIED = "security_alert_notified"
         const val DEFAULT_SERVER_URL = ""
-        const val GCM_IV_LENGTH = 12
-        const val GCM_TAG_LENGTH_BITS = 128
     }
 
     // Synchronous properties (for interceptors and direct access)
     var serverUrl: String
-        get() = getEncryptedString(KEY_SERVER_URL) ?: DEFAULT_SERVER_URL
-        set(value) = putEncryptedString(KEY_SERVER_URL, value)
+        get() = store.get(KEY_SERVER_URL) ?: DEFAULT_SERVER_URL
+        set(value) = store.put(KEY_SERVER_URL, value)
 
     var serverConfigured: Boolean
-        get() = when (getEncryptedString(KEY_SERVER_CONFIGURED)) {
+        get() = when (store.get(KEY_SERVER_CONFIGURED)) {
             "true" -> true
             else -> false // Sicherer Fallback (verhindert Abstürze bei korrupten Daten)
         }
-        set(value) = putEncryptedString(KEY_SERVER_CONFIGURED, value.toString())
+        set(value) = store.put(KEY_SERVER_CONFIGURED, value.toString())
 
     val accessToken: String?
-        get() = getEncryptedString(KEY_ACCESS_TOKEN)
+        get() = store.get(KEY_ACCESS_TOKEN)
 
     val refreshToken: String?
-        get() = getEncryptedString(KEY_REFRESH_TOKEN)
+        get() = store.get(KEY_REFRESH_TOKEN)
 
     var userId: String?
-        get() = getEncryptedString(KEY_USER_ID)
-        set(value) = putEncryptedString(KEY_USER_ID, value)
+        get() = store.get(KEY_USER_ID)
+        set(value) = store.put(KEY_USER_ID, value)
 
     var username: String?
-        get() = getEncryptedString(KEY_USERNAME)
-        set(value) = putEncryptedString(KEY_USERNAME, value)
+        get() = store.get(KEY_USERNAME)
+        set(value) = store.put(KEY_USERNAME, value)
 
     var isAdmin: Boolean
-        get() = getEncryptedString(KEY_IS_ADMIN) == "true"
-        set(value) = putEncryptedString(KEY_IS_ADMIN, value.toString())
+        get() = store.get(KEY_IS_ADMIN) == "true"
+        set(value) = store.put(KEY_IS_ADMIN, value.toString())
 
     var currentHouseholdId: String?
-        get() = getEncryptedString(KEY_CURRENT_HOUSEHOLD)
-        set(value) = putEncryptedString(KEY_CURRENT_HOUSEHOLD, value)
+        get() = store.get(KEY_CURRENT_HOUSEHOLD)
+        set(value) = store.put(KEY_CURRENT_HOUSEHOLD, value)
 
     // "<server>|<user id>" the local database belongs to. Survives clearTokens on purpose: logging in
     // again as the same user keeps unsynced offline changes, anyone else starts from a clean database.
     var localDataOwner: String?
-        get() = getEncryptedString(KEY_LOCAL_DATA_OWNER)
-        set(value) = putEncryptedString(KEY_LOCAL_DATA_OWNER, value)
+        get() = store.get(KEY_LOCAL_DATA_OWNER)
+        set(value) = store.put(KEY_LOCAL_DATA_OWNER, value)
 
     var currentListId: String?
-        get() = getEncryptedString(KEY_CURRENT_LIST)
-        set(value) = putEncryptedString(KEY_CURRENT_LIST, value)
+        get() = store.get(KEY_CURRENT_LIST)
+        set(value) = store.put(KEY_CURRENT_LIST, value)
 
     // Emits whenever one of the given keys changes (and once at start).
-    fun observe(vararg keys: String): Flow<Unit> = callbackFlow {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key in keys) trySend(Unit)
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        trySend(Unit)
-        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
+    fun observe(vararg keys: String): Flow<Unit> =
+        store.changes.filter { it in keys }.map { }.onStart { emit(Unit) }
 
     // False as soon as the tokens are gone, e.g. when the refresh token expired.
     fun observeLoggedIn(): Flow<Boolean> = observe(KEY_ACCESS_TOKEN).map { accessToken != null }
 
     // Opt-in: asks GitHub once a day for a newer release.
     var updateChecksEnabled: Boolean
-        get() = getEncryptedString(KEY_UPDATE_CHECKS) == "true"
-        set(value) = putEncryptedString(KEY_UPDATE_CHECKS, value.toString())
+        get() = store.get(KEY_UPDATE_CHECKS) == "true"
+        set(value) = store.put(KEY_UPDATE_CHECKS, value.toString())
 
     var updateLastCheck: Long
-        get() = getEncryptedString(KEY_UPDATE_LAST_CHECK)?.toLongOrNull() ?: 0L
-        set(value) = putEncryptedString(KEY_UPDATE_LAST_CHECK, value.toString())
+        get() = store.get(KEY_UPDATE_LAST_CHECK)?.toLongOrNull() ?: 0L
+        set(value) = store.put(KEY_UPDATE_LAST_CHECK, value.toString())
 
     var updateLatest: String? // "<version> <apk url>" of the newest release seen
-        get() = getEncryptedString(KEY_UPDATE_LATEST)
-        set(value) = putEncryptedString(KEY_UPDATE_LATEST, value)
+        get() = store.get(KEY_UPDATE_LATEST)
+        set(value) = store.put(KEY_UPDATE_LATEST, value)
 
     var updatePromptShown: Boolean // the one-time "how do you want updates?" question
-        get() = getEncryptedString(KEY_UPDATE_PROMPT_SHOWN) == "true"
-        set(value) = putEncryptedString(KEY_UPDATE_PROMPT_SHOWN, value.toString())
+        get() = store.get(KEY_UPDATE_PROMPT_SHOWN) == "true"
+        set(value) = store.put(KEY_UPDATE_PROMPT_SHOWN, value.toString())
 
     var updateDismissed: String? // version the user said "later" to
-        get() = getEncryptedString(KEY_UPDATE_DISMISSED)
-        set(value) = putEncryptedString(KEY_UPDATE_DISMISSED, value)
+        get() = store.get(KEY_UPDATE_DISMISSED)
+        set(value) = store.put(KEY_UPDATE_DISMISSED, value)
 
     var notificationsAsked: Boolean
-        get() = getEncryptedString(KEY_NOTIFICATIONS_ASKED) == "true"
-        set(value) = putEncryptedString(KEY_NOTIFICATIONS_ASKED, value.toString())
+        get() = store.get(KEY_NOTIFICATIONS_ASKED) == "true"
+        set(value) = store.put(KEY_NOTIFICATIONS_ASKED, value.toString())
 
     var inviteHintDismissed: Boolean
-        get() = getEncryptedString(KEY_INVITE_HINT_DISMISSED) == "true"
-        set(value) = putEncryptedString(KEY_INVITE_HINT_DISMISSED, value.toString())
+        get() = store.get(KEY_INVITE_HINT_DISMISSED) == "true"
+        set(value) = store.put(KEY_INVITE_HINT_DISMISSED, value.toString())
 
     fun observeInviteHintDismissed(): Flow<Boolean> = observe(KEY_INVITE_HINT_DISMISSED).map { inviteHintDismissed }
 
     fun observeSelection(): Flow<Unit> = observe(KEY_CURRENT_HOUSEHOLD, KEY_CURRENT_LIST, KEY_IS_ADMIN, KEY_USER_ID)
 
-    var lastSyncError: String?
-        get() = getEncryptedString(KEY_LAST_SYNC_ERROR)
-        set(value) = putEncryptedString(KEY_LAST_SYNC_ERROR, value)
+    // Admins: newest repeated-failed-login burst the user has looked at / been notified about (ISO instant).
+    // "<store location id>|<date>" of the last "you are near ..." question, so it comes once a day per store.
+    var nearbyPrompted: String?
+        get() = store.get(KEY_NEARBY_PROMPTED)
+        set(value) = store.put(KEY_NEARBY_PROMPTED, value)
 
-    fun observeLastSyncError(): Flow<String?> = callbackFlow {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == KEY_LAST_SYNC_ERROR) trySend(lastSyncError)
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        trySend(lastSyncError)
-        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
+    var securityAlertSeen: String?
+        get() = store.get(KEY_SECURITY_ALERT_SEEN)
+        set(value) = store.put(KEY_SECURITY_ALERT_SEEN, value)
+
+    var securityAlertNotified: String?
+        get() = store.get(KEY_SECURITY_ALERT_NOTIFIED)
+        set(value) = store.put(KEY_SECURITY_ALERT_NOTIFIED, value)
+
+    var lastSyncError: String?
+        get() = store.get(KEY_LAST_SYNC_ERROR)
+        set(value) = store.put(KEY_LAST_SYNC_ERROR, value)
+
+    fun observeLastSyncError(): Flow<String?> = observe(KEY_LAST_SYNC_ERROR).map { lastSyncError }
 
     fun saveTokens(access: String, refresh: String) {
-        prefs.edit {
-            putString(KEY_ACCESS_TOKEN, encrypt(access))
-                .putString(KEY_REFRESH_TOKEN, encrypt(refresh))
-        }
+        store.putAll(mapOf(KEY_ACCESS_TOKEN to access, KEY_REFRESH_TOKEN to refresh))
     }
 
     fun clearTokens() {
-        prefs.edit {
-            remove(KEY_ACCESS_TOKEN)
-                .remove(KEY_REFRESH_TOKEN)
-                .remove(KEY_USER_ID)
-                .remove(KEY_USERNAME)
-                .remove(KEY_IS_ADMIN)
-                .remove(KEY_CURRENT_HOUSEHOLD)
-                .remove(KEY_CURRENT_LIST)
-                .remove(KEY_LAST_SYNC_ERROR)
-        }
-    }
-
-    private fun getEncryptedString(key: String): String? =
-        prefs.getString(key, null)?.let(::decrypt)
-
-    private fun putEncryptedString(key: String, value: String?) {
-        prefs.edit {
-            if (value == null) remove(key) else putString(key, encrypt(value))
-        }
-    }
-
-    private fun encrypt(value: String): String {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey)
-        val encrypted = cipher.doFinal(value.toByteArray(StandardCharsets.UTF_8))
-        val payload = ByteBuffer.allocate(cipher.iv.size + encrypted.size)
-            .put(cipher.iv)
-            .put(encrypted)
-            .array()
-        return Base64.encodeToString(payload, Base64.NO_WRAP)
-    }
-
-    private fun decrypt(value: String): String? {
-        return try {
-            val payload = Base64.decode(value, Base64.NO_WRAP)
-            if (payload.size <= GCM_IV_LENGTH) return null
-
-            val buffer = ByteBuffer.wrap(payload)
-            val iv = ByteArray(GCM_IV_LENGTH).also(buffer::get)
-            val encrypted = ByteArray(buffer.remaining()).also(buffer::get)
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(
-                Cipher.DECRYPT_MODE,
-                encryptionKey,
-                GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv)
-            )
-            String(cipher.doFinal(encrypted), StandardCharsets.UTF_8)
-        } catch (e: Exception) {
-            // Falls der Keystore-Schlüssel ungültig wird (z. B. nach Android-Sicherheitsupdate),
-            // Session leeren statt App-Absturz. Der Nutzer landet sauber auf dem Login-Screen.
-            clearTokens()
-            null
-        }
-    }
-
-    private fun getOrCreateEncryptionKey(): SecretKey {
-        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-
-        val generator = KeyGenerator.getInstance(
-            KeyProperties.KEY_ALGORITHM_AES,
-            "AndroidKeyStore"
+        store.putAll(
+            listOf(
+                KEY_ACCESS_TOKEN, KEY_REFRESH_TOKEN, KEY_USER_ID, KEY_USERNAME, KEY_IS_ADMIN,
+                KEY_CURRENT_HOUSEHOLD, KEY_CURRENT_LIST, KEY_LAST_SYNC_ERROR
+            ).associateWith { null }
         )
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setRandomizedEncryptionRequired(true)
-                .build()
-        )
-        return generator.generateKey()
     }
 
     // Suspend wrappers for repository compatibility
-    suspend fun getServerUrl(): String = withContext(Dispatchers.IO) { serverUrl }
-    suspend fun isServerConfigured(): Boolean = withContext(Dispatchers.IO) { serverConfigured }
-    suspend fun getAccessToken(): String? = withContext(Dispatchers.IO) { accessToken }
-    suspend fun getRefreshToken(): String? = withContext(Dispatchers.IO) { refreshToken }
+    suspend fun getServerUrl(): String = serverUrl
+    suspend fun isServerConfigured(): Boolean = serverConfigured
+    suspend fun getAccessToken(): String? = accessToken
+    suspend fun getRefreshToken(): String? = refreshToken
 
-    suspend fun setServerUrl(url: String) = withContext(Dispatchers.IO) { serverUrl = url }
-    suspend fun setServerConfigured(configured: Boolean) = withContext(Dispatchers.IO) { serverConfigured = configured }
+    suspend fun setServerUrl(url: String) { serverUrl = url }
+    suspend fun setServerConfigured(configured: Boolean) { serverConfigured = configured }
 
-    // Direkte synchrone Getter für OkHttp-Interceptoren (ohne runBlocking-Overhead!)
     fun getAccessTokenBlocking(): String? = accessToken
     fun getRefreshTokenBlocking(): String? = refreshToken
     fun getServerUrlBlocking(): String = serverUrl

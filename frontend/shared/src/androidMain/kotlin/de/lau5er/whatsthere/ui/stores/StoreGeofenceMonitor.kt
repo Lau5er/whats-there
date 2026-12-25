@@ -1,5 +1,21 @@
 package de.lau5er.whatsthere.ui.stores
 
+import de.lau5er.whatsthere.ui.GeofencePermissionDialog
+
+import androidx.compose.ui.platform.LocalContext
+
+import androidx.compose.runtime.mutableStateOf
+
+import androidx.compose.runtime.setValue
+
+import androidx.compose.runtime.getValue
+
+import androidx.compose.runtime.LaunchedEffect
+
+import androidx.activity.result.contract.ActivityResultContracts
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -16,7 +32,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.lau5er.whatsthere.data.StoreWithLocations
 
 @Composable
-fun StoreGeofenceMonitor(
+private fun StoreGeofenceMonitor(
     stores: List<StoreWithLocations>,
     enabled: Boolean,
     selectedStoreId: String?,
@@ -25,36 +41,15 @@ fun StoreGeofenceMonitor(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val insideStoreIds = remember { mutableSetOf<String>() }
+    val detector = remember { StoreEntryDetector() }
 
     DisposableEffect(context, lifecycleOwner, stores, enabled) {
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         var updatesStarted = false
 
         fun processLocation(location: Location) {
-            val nearby = stores.mapNotNull { store ->
-                val nearest = store.locations.mapNotNull { locationEntity ->
-                    val target = Location("store").apply {
-                        latitude = locationEntity.latitude
-                        longitude = locationEntity.longitude
-                    }
-                    val distanceMeters = location.distanceTo(target)
-                    if (distanceMeters <= locationEntity.radiusMeters) {
-                        locationEntity.id to distanceMeters / locationEntity.radiusMeters.toFloat()
-                    } else {
-                        null
-                    }
-                }.minByOrNull { it.second }
-                nearest?.let { Triple(store, it.second, it.first) }
-            }
-            val currentInside = nearby.mapTo(mutableSetOf()) { it.first.chain.id }
-            val entered = currentInside - insideStoreIds
-            insideStoreIds.clear()
-            insideStoreIds.addAll(currentInside)
-            nearby
-                .filter { it.first.chain.id in entered && it.first.chain.id != selectedStoreId }
-                .minByOrNull { it.second }
-                ?.let { onStoreEntered(it.first, it.third) }
+            detector.update(location.latitude, location.longitude, stores, selectedStoreId)
+                ?.let { (store, locationId) -> onStoreEntered(store, locationId) }
         }
         val listener = LocationListener { location -> processLocation(location) }
 
@@ -107,4 +102,47 @@ fun StoreGeofenceMonitor(
             stopUpdates()
         }
     }
+}
+
+@Composable
+actual fun StoreProximity(
+    stores: List<StoreWithLocations>,
+    selectedStoreId: String?,
+    onStoreEntered: (StoreWithLocations, locationId: String) -> Unit
+) {
+    val context = LocalContext.current
+    var hasLocationPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var promptHandled by remember { mutableStateOf(false) }
+    var showPrompt by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+        hasLocationPermission = permissions.values.any { it }
+        promptHandled = true
+    }
+    LaunchedEffect(stores, hasLocationPermission, promptHandled) {
+        if (!hasLocationPermission && !promptHandled && stores.any { it.locations.isNotEmpty() }) showPrompt = true
+    }
+    StoreGeofenceMonitor(
+        stores = stores,
+        enabled = hasLocationPermission,
+        selectedStoreId = selectedStoreId,
+        onPermissionLost = { hasLocationPermission = false },
+        onStoreEntered = onStoreEntered
+    )
+    GeofencePermissionDialog(
+        visible = showPrompt,
+        onDismiss = {
+            showPrompt = false
+            promptHandled = true
+        },
+        onEnable = {
+            showPrompt = false
+            promptHandled = true
+            launcher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+        }
+    )
 }

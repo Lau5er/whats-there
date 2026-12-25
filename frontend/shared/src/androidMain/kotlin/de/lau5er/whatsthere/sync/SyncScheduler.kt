@@ -1,6 +1,5 @@
 package de.lau5er.whatsthere.sync
 
-import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.Data
@@ -11,10 +10,13 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import java.util.UUID
+import androidx.work.WorkInfo
+import de.lau5er.whatsthere.appContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.util.concurrent.TimeUnit
 
-object SyncScheduler {
+actual object SyncScheduler {
 
     private const val ONE_TIME_WORK_NAME = "sync-now"
     private const val PERIODIC_WORK_NAME = "sync-periodic"
@@ -24,7 +26,11 @@ object SyncScheduler {
         .setRequiredNetworkType(NetworkType.CONNECTED)
         .build()
 
-    fun enqueueManual(context: Context, fullSync: Boolean): UUID {
+    actual val isManualSyncRunning: Flow<Boolean>
+        get() = WorkManager.getInstance(appContext).getWorkInfosForUniqueWorkFlow(MANUAL_WORK_NAME)
+            .map { infos -> infos.any { it.state in setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED) } }
+
+    actual fun enqueueManual(fullSync: Boolean) {
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
             .setConstraints(networkConstraints)
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
@@ -34,39 +40,38 @@ object SyncScheduler {
                     .build()
             )
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
+        WorkManager.getInstance(appContext).enqueueUniqueWork(
             MANUAL_WORK_NAME,
             ExistingWorkPolicy.REPLACE,
             request
         )
-        return request.id
     }
 
-    fun enqueueOneTime(context: Context) {
+    actual fun enqueueOneTime() {
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
             .setConstraints(networkConstraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
+        WorkManager.getInstance(appContext).enqueueUniqueWork(
             ONE_TIME_WORK_NAME,
             ExistingWorkPolicy.REPLACE,
             request
         )
     }
 
-    fun schedulePeriodic(context: Context) {
+    actual fun schedulePeriodic() {
         val request = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
             .setConstraints(networkConstraints)
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        WorkManager.getInstance(appContext).enqueueUniquePeriodicWork(
             PERIODIC_WORK_NAME,
             ExistingPeriodicWorkPolicy.KEEP,
             request
         )
     }
 
-    fun cancelSyncWork(context: Context) {
-        val workManager = WorkManager.getInstance(context)
+    actual fun cancelSyncWork() {
+        val workManager = WorkManager.getInstance(appContext)
         workManager.cancelUniqueWork(ONE_TIME_WORK_NAME)
         workManager.cancelUniqueWork(MANUAL_WORK_NAME)
         workManager.cancelUniqueWork(PERIODIC_WORK_NAME)

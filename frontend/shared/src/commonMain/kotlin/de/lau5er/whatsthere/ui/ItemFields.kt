@@ -1,6 +1,6 @@
 package de.lau5er.whatsthere.ui
 
-import de.lau5er.whatsthere.data.Locations
+import de.lau5er.whatsthere.resources.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,25 +19,31 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import de.lau5er.whatsthere.R
 import de.lau5er.whatsthere.data.Categories
+import de.lau5er.whatsthere.data.Locations
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 // Store aisle picker; null = no category.
 @Composable
 fun CategoryPicker(selected: String?, onSelected: (String?) -> Unit, modifier: Modifier = Modifier) =
-    OptionPicker(R.string.category, Categories.all, Categories::label, selected, onSelected, modifier)
+    OptionPicker(Res.string.category, Categories.all, Categories::label, selected, onSelected, modifier)
 
 // Where it is kept at home; null = not set.
 @Composable
 fun LocationPicker(selected: String?, onSelected: (String?) -> Unit, modifier: Modifier = Modifier) =
-    OptionPicker(R.string.location, Locations.all, Locations::label, selected, onSelected, modifier)
+    OptionPicker(Res.string.location, Locations.all, Locations::label, selected, onSelected, modifier)
 
 @Composable
 private fun OptionPicker(
-    title: Int, options: List<String>, label: (String?) -> Int, selected: String?, onSelected: (String?) -> Unit, modifier: Modifier
+    title: StringResource,
+    options: List<String>,
+    label: (String?) -> StringResource,
+    selected: String?,
+    onSelected: (String?) -> Unit,
+    modifier: Modifier
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -62,11 +68,17 @@ sealed interface GroupedRow<out T> {
 }
 
 // Group headers in the given order (ungrouped last); a flat list when nothing has a group or grouping is off.
-fun <T> groupedRows(items: List<T>, order: List<String>, grouped: Boolean, keyOf: (T) -> String, groupOf: (T) -> String?): List<GroupedRow<T>> {
+fun <T> groupedRows(
+    items: List<T>,
+    order: List<String>,
+    grouped: Boolean,
+    keyOf: (T) -> String,
+    groupOf: (T) -> String?
+): List<GroupedRow<T>> {
     if (!grouped || items.none { groupOf(it) != null }) return items.map { GroupedRow.Item(it, keyOf(it)) }
     val rank = order + listOf<String?>(null)
     return items.groupBy { groupOf(it).takeIf { g -> g in order } }
-        .toSortedMap(compareBy { rank.indexOf(it) })
+        .entries.sortedBy { rank.indexOf(it.key) }
         .flatMap { (group, list) -> listOf(GroupedRow.Header(group)) + list.map { GroupedRow.Item(it, keyOf(it)) } }
 }
 

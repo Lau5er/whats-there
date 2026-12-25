@@ -1,6 +1,6 @@
 package de.lau5er.whatsthere.ui
 
-import de.lau5er.whatsthere.BuildConfig
+import de.lau5er.whatsthere.resources.*
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
@@ -24,13 +24,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.lau5er.whatsthere.R
+import de.lau5er.whatsthere.AppBuild
 import de.lau5er.whatsthere.data.AppContainer
+import de.lau5er.whatsthere.data.updates
+import de.lau5er.whatsthere.get
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 // Same place and shape as the connection banner, in a calm colour and with actions.
 @Composable
@@ -49,23 +52,26 @@ fun UpdateBanner() {
         Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)) {
             val percent = progress
             if (percent != null) {
-                Text(stringResource(R.string.update_downloading, percent), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(Res.string.update_downloading, percent), style = MaterialTheme.typography.bodySmall)
                 LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        error ?: stringResource(R.string.update_available, current.version),
+                        error ?: stringResource(Res.string.update_available, current.version),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.weight(1f)
                     )
-                    TextButton(onClick = { updater.dismiss(current) }) { Text(stringResource(R.string.update_later)) }
+                    TextButton(onClick = { updater.dismiss(current) }) { Text(stringResource(Res.string.update_later)) }
                     TextButton(onClick = {
                         if (!updater.canInstall()) askPermission = true
                         else scope.launch {
-                            error = updater.install(current).exceptionOrNull()?.let { context.getString(R.string.update_failed, it.message.orEmpty()) }
+                            error = updater.install(current).exceptionOrNull()?.let { getString(
+                                Res.string.update_failed,
+                                it.message.orEmpty()
+                            ) }
                         }
-                    }) { Text(stringResource(R.string.update_install)) }
+                    }) { Text(stringResource(Res.string.update_install)) }
                 }
             }
         }
@@ -73,15 +79,15 @@ fun UpdateBanner() {
 
     if (askPermission) AlertDialog(
         onDismissRequest = { askPermission = false },
-        title = { Text(stringResource(R.string.update_permission_title)) },
-        text = { Text(stringResource(R.string.update_permission_text)) },
+        title = { Text(stringResource(Res.string.update_permission_title)) },
+        text = { Text(stringResource(Res.string.update_permission_text)) },
         confirmButton = {
             TextButton(onClick = {
                 askPermission = false
                 context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()))
-            }) { Text(stringResource(R.string.update_permission_open)) }
+            }) { Text(stringResource(Res.string.update_permission_open)) }
         },
-        dismissButton = { TextButton(onClick = { askPermission = false }) { Text(stringResource(R.string.cancel)) } }
+        dismissButton = { TextButton(onClick = { askPermission = false }) { Text(stringResource(Res.string.cancel)) } }
     )
 }
 
@@ -100,17 +106,20 @@ fun UpdatePrompt() {
     }
     AlertDialog(
         onDismissRequest = { answer(false) },
-        title = { Text(stringResource(R.string.update_prompt_title)) },
+        title = { Text(stringResource(Res.string.update_prompt_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.update_prompt_text))
-                Text(stringResource(R.string.update_prompt_privacy), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(Res.string.update_prompt_text))
+                Text(stringResource(Res.string.update_prompt_privacy), style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, "https://github.com/${BuildConfig.UPDATE_REPO}#installing-the-app".toUri()))
-                }) { Text(stringResource(R.string.update_prompt_obtainium)) }
+                    context.startActivity(Intent(
+                        Intent.ACTION_VIEW,
+                        "https://github.com/${AppBuild.UPDATE_REPO}#installing-the-app".toUri()
+                    ))
+                }) { Text(stringResource(Res.string.update_prompt_obtainium)) }
             }
         },
-        confirmButton = { TextButton(onClick = { answer(true) }) { Text(stringResource(R.string.update_prompt_enable)) } },
-        dismissButton = { TextButton(onClick = { answer(false) }) { Text(stringResource(R.string.update_prompt_later)) } }
+        confirmButton = { TextButton(onClick = { answer(true) }) { Text(stringResource(Res.string.update_prompt_enable)) } },
+        dismissButton = { TextButton(onClick = { answer(false) }) { Text(stringResource(Res.string.update_prompt_later)) } }
     )
 }

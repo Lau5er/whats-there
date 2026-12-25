@@ -1,60 +1,95 @@
 package de.lau5er.whatsthere.network
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
-import de.lau5er.whatsthere.network.api.AuthApi
 import de.lau5er.whatsthere.network.api.AccountApi
 import de.lau5er.whatsthere.network.api.AdminApi
+import de.lau5er.whatsthere.network.api.AuthApi
 import de.lau5er.whatsthere.network.api.GeocodingApi
-import de.lau5er.whatsthere.network.api.HouseholdsApi
 import de.lau5er.whatsthere.network.api.HealthApi
+import de.lau5er.whatsthere.network.api.HouseholdsApi
 import de.lau5er.whatsthere.network.api.ProductsApi
 import de.lau5er.whatsthere.network.api.SyncApi
-import de.lau5er.whatsthere.network.infrastructure.Serializer
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import retrofit2.Retrofit
+import de.lau5er.whatsthere.network.model.RefreshRequest
+import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.HttpSend
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.plugin
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.io.IOException
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
 
-class ApiFactory(private val sessionStore: SessionStore) {
+// Same settings the generated client always used; the outbox stores ops with it, so keep them stable.
+val ApiJson = Json {
+    encodeDefaults = true
+    ignoreUnknownKeys = true
+    isLenient = true
+}
 
-    // 1. Nutzt den vom OpenAPI-Generator vorkonfigurierten JSON-Parser (kennt UUIDs & Datum)
-    private val json = Serializer.kotlinxSerializationJson
+// engine: only for tests (Ktor MockEngine); the platform default otherwise.
+class ApiFactory(private val sessionStore: SessionStore, private val engine: HttpClientEngine? = null) {
 
-    // 2. Unauthentifizierter Basis-Client (für Login, Register, Health)
-    private val baseClient = OkHttpClient()
+    // Unauthenticated client (login, register, health, token refresh).
+    private val baseClient = newClient()
 
-    // Öffentliche APIs (nutzen baseClient, um Endlosschleifen beim Login zu verhindern)
-    fun authApi(): AuthApi = createApi(baseClient, AuthApi::class.java)
+    private val refreshMutex = Mutex()
 
-    fun healthApi(): HealthApi = createApi(baseClient, HealthApi::class.java)
-
-    // Geschützte APIs (hängen Access-Token an und machen Silent-Refresh bei 401)
-    fun syncApi(): SyncApi = createApi(authenticatedClient(), SyncApi::class.java)
-
-    fun productApi(): ProductsApi = createApi(authenticatedClient(), ProductsApi::class.java)
-
-    fun geocodingApi(): GeocodingApi =
-        createApi(authenticatedClient(), GeocodingApi::class.java)
-
-    fun accountApi(): AccountApi = createApi(authenticatedClient(), AccountApi::class.java)
-
-    fun householdsApi(): HouseholdsApi = createApi(authenticatedClient(), HouseholdsApi::class.java)
-
-    fun adminApi(): AdminApi = createApi(authenticatedClient(), AdminApi::class.java)
-
-    // Also used by MapLibre for map tiles from our server.
-    fun authenticatedClient(): OkHttpClient {
-        val plainAuthApi = createApi(baseClient, AuthApi::class.java)
-        return baseClient.newBuilder()
-            .addInterceptor(AuthInterceptor(sessionStore))
-            .authenticator(TokenAuthenticator(sessionStore, plainAuthApi))
-            .build()
+    // Sends the access token and, on 401, refreshes it once and retries. Also used for map tiles and images.
+    val authenticatedClient: HttpClient = newClient().also { client ->
+        client.plugin(HttpSend).intercept { request ->
+            val sent = sessionStore.accessToken
+            if (sent != null) request.headers[HttpHeaders.Authorization] = "Bearer $sent"
+            val call = execute(request)
+            if (sent == null || call.response.status != HttpStatusCode.Unauthorized) return@intercept call
+            val fresh = refreshMutex.withLock {
+                // Another request may have refreshed the token meanwhile.
+                sessionStore.accessToken?.takeIf { it != sent } ?: refreshTokens()
+            } ?: return@intercept call
+            request.headers[HttpHeaders.Authorization] = "Bearer $fresh"
+            execute(request)
+        }
     }
 
-    private fun <T : Any> createApi(client: OkHttpClient, type: Class<T>): T =
-        Retrofit.Builder()
-            .baseUrl(sessionStore.getServerUrlBlocking().trimEnd('/') + "/")
-            .client(client)
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-            .build()
-            .create(type)
+    private suspend fun refreshTokens(): String? {
+        val refresh = sessionStore.refreshToken ?: run {
+            sessionStore.clearTokens()
+            return null
+        }
+        // Network errors propagate; only a rejected refresh token signs the user out.
+        val tokens = authApi().refreshToken(RefreshRequest(refresh)).bodyOrNull() ?: run {
+            sessionStore.clearTokens()
+            return null
+        }
+        sessionStore.saveTokens(tokens.accessToken, tokens.refreshToken)
+        return tokens.accessToken
+    }
+
+    private val baseUrl get() = sessionStore.serverUrl.trimEnd('/')
+
+    fun authApi() = AuthApi(baseUrl, baseClient)
+    fun healthApi() = HealthApi(baseUrl, baseClient)
+    fun syncApi() = SyncApi(baseUrl, authenticatedClient)
+    fun productApi() = ProductsApi(baseUrl, authenticatedClient)
+    fun geocodingApi() = GeocodingApi(baseUrl, authenticatedClient)
+    fun accountApi() = AccountApi(baseUrl, authenticatedClient)
+    fun householdsApi() = HouseholdsApi(baseUrl, authenticatedClient)
+    fun adminApi() = AdminApi(baseUrl, authenticatedClient)
+
+    private fun newClient(): HttpClient {
+        val config: HttpClientConfig<*>.() -> Unit = { install(ContentNegotiation) { json(ApiJson) } }
+        return (engine?.let { HttpClient(it, config) } ?: HttpClient(config)).also { client ->
+            // The browser engine reports a failed fetch (offline) as an Error; callers handle IOExceptions.
+            client.plugin(HttpSend).intercept { request ->
+                try {
+                    execute(request)
+                } catch (@Suppress("TooGenericExceptionCaught") e: Error) {
+                    throw IOException(e.message ?: "Network error", e)
+                }
+            }
+        }
+    }
 }

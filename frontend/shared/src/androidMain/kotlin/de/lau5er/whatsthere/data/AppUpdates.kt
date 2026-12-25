@@ -1,18 +1,23 @@
 package de.lau5er.whatsthere.data
 
+import de.lau5er.whatsthere.resources.*
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInstaller
 import android.os.Build
 import android.widget.Toast
-import de.lau5er.whatsthere.BuildConfig
-import de.lau5er.whatsthere.R
+import de.lau5er.whatsthere.AppBuild
+import de.lau5er.whatsthere.appContext
 import de.lau5er.whatsthere.network.SessionStore
+import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -20,8 +25,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.File
-import java.util.concurrent.TimeUnit
+import org.jetbrains.compose.resources.getString
 
 data class AppUpdate(val version: String, val apkUrl: String)
 
@@ -34,7 +38,7 @@ object UpdateRules {
         return l.zip(c).firstOrNull { (a, b) -> a != b }?.let { (a, b) -> a > b } ?: (l.size > c.size)
     }
 
-    private fun parse(version: String) = version.removePrefix("v").split('.')
+    private fun parse(version: String): List<Int>? = version.removePrefix("v").split('.')
         .map { it.toIntOrNull() ?: return null }.takeIf { it.isNotEmpty() }
 
     // The APK for the phone's preferred CPU type, else the universal one.
@@ -51,7 +55,7 @@ object UpdateRules {
     }
 }
 
-// Opt-in update check against the GitHub releases of BuildConfig.UPDATE_REPO, and installing the APK.
+// Opt-in update check against the GitHub releases of AppBuild.UPDATE_REPO, and installing the APK.
 // Android only accepts the update when it is signed with the same key as the installed app.
 class AppUpdater(private val context: Context, private val session: SessionStore) {
     private val http = OkHttpClient()
@@ -61,7 +65,7 @@ class AppUpdater(private val context: Context, private val session: SessionStore
     val progress: StateFlow<Int?> = _progress
 
     // Debug builds carry no release number and a different signing key: they never update this way.
-    val isSupported = !BuildConfig.DEBUG
+    val isSupported = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0
 
     suspend fun checkIfDue(force: Boolean = false) = withContext(Dispatchers.IO) {
         if (!isSupported || !session.updateChecksEnabled) {
@@ -69,9 +73,9 @@ class AppUpdater(private val context: Context, private val session: SessionStore
             return@withContext
         }
         val due = force || System.currentTimeMillis() - session.updateLastCheck > TimeUnit.HOURS.toMillis(24)
-        if (due) runCatching {
+        if (due) resultOf {
             val request = Request.Builder()
-                .url("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/latest")
+                .url("https://api.github.com/repos/${AppBuild.UPDATE_REPO}/releases/latest")
                 .header("Accept", "application/vnd.github+json")
                 .header("User-Agent", "WhatsThere-App")
                 .build()
@@ -85,7 +89,7 @@ class AppUpdater(private val context: Context, private val session: SessionStore
         }
         _available.value = session.updateLatest?.split(' ')?.takeIf { it.size == 2 }
             ?.let { (version, url) -> AppUpdate(version, url) }
-            ?.takeIf { UpdateRules.isNewer(it.version, BuildConfig.VERSION_NAME) && it.version != session.updateDismissed }
+            ?.takeIf { UpdateRules.isNewer(it.version, AppBuild.VERSION_NAME) && it.version != session.updateDismissed }
     }
 
     fun dismiss(update: AppUpdate) {
@@ -118,20 +122,20 @@ class AppUpdater(private val context: Context, private val session: SessionStore
     // Downloads the APK and hands it to Android's installer, which asks the user to confirm.
     suspend fun install(update: AppUpdate): Result<Unit> = withContext(Dispatchers.IO) {
         val file = File(context.cacheDir, "update.apk")
-        try {
+        try { resultOf {
             _progress.value = 0
             http.newCall(Request.Builder().url(update.apkUrl).header("User-Agent", "WhatsThere-App").build()).execute().use { response ->
                 check(response.isSuccessful) { "HTTP ${response.code}" }
                 val total = response.body.contentLength()
                 response.body.byteStream().use { input ->
                     file.outputStream().use { output ->
-                        val buffer = ByteArray(64 * 1024)
+                        val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
                         var done = 0L
                         while (true) {
                             val read = input.read(buffer).takeIf { it >= 0 } ?: break
                             output.write(buffer, 0, read)
                             done += read
-                            if (total > 0) _progress.value = (done * 100 / total).toInt()
+                            if (total > 0) _progress.value = (done * PERCENT / total).toInt()
                         }
                     }
                 }
@@ -151,12 +155,7 @@ class AppUpdater(private val context: Context, private val session: SessionStore
                 )
                 s.commit(callback.intentSender)
             }
-            Result.success(Unit)
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
-        } finally {
+        } } finally {
             file.delete()
             _progress.value = null
         }
@@ -174,9 +173,17 @@ class UpdateInstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_FAILURE_ABORTED -> Unit // the user said no
             else -> Toast.makeText(
                 context,
-                context.getString(R.string.update_failed, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()),
+                runBlocking { getString(Res.string.update_failed, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()) },
                 Toast.LENGTH_LONG
             ).show()
         }
     }
 }
+
+// One updater for the app (the container itself is shared with the browser, which has no updates).
+private val updater by lazy { AppUpdater(appContext, AppContainer.instance.session) }
+val AppContainer.updates: AppUpdater get() = updater
+
+private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
+
+private const val PERCENT = 100

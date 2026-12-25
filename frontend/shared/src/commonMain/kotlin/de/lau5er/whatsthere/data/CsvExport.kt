@@ -8,7 +8,18 @@ object CsvExport {
         val households = db.householdDao().all().associateBy { it.id }
         val lists = db.shoppingListDao().allActive().associateBy { it.id }
         suspend fun store(id: String?) = id?.let { db.storeDao().getChainById(it)?.name }
-        val rows = mutableListOf(listOf("type", "household_or_list", "name", "quantity", "target", "bought", "barcode", "category", "note", "store"))
+        val rows = mutableListOf(listOf(
+            "type",
+            "household_or_list",
+            "name",
+            "quantity",
+            "target",
+            "bought",
+            "barcode",
+            "category",
+            "note",
+            "store"
+        ))
         db.pantryItemDao().allActive().forEach {
             rows += listOf("pantry", households[it.householdId]?.name, it.customName, it.quantity.toString(), it.targetQuantity?.toString(),
                 null, it.barcode, null, null, store(it.storeId)).map { v -> v.orEmpty() }
@@ -22,5 +33,7 @@ object CsvExport {
     }
 
     fun escape(value: String): String =
-        if (value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + value.replace("\"", "\"\"") + "\"" else value
+        if (value.any { it in NEEDS_QUOTES }) "\"" + value.replace("\"", "\"\"") + "\"" else value
+
+    private const val NEEDS_QUOTES = ",\"\n\r"
 }

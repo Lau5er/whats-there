@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">What\'s There</string>
+    <string name="app_name">What's There</string>
 
     <!-- Allgemein -->
     <string name="ok">OK</string>
@@ -50,7 +50,7 @@
     <string name="leave_household_title">%1$s verlassen?</string>
     <string name="leave_household_text">Du verlierst den Zugriff auf den Vorrat und die geteilten Listen. Bist du das letzte Mitglied, werden der Haushalt und seine Daten gelöscht.</string>
     <string name="invite_hint">Einmal nutzbar, gültig bis %1$s. Der Code wird nur jetzt angezeigt.</string>
-    <string name="invite_share_text">Tritt meinem Haushalt in What\'s There bei: %1$s (Einladungscode %2$s)</string>
+    <string name="invite_share_text">Tritt meinem Haushalt in What's There bei: %1$s (Einladungscode %2$s)</string>
     <string name="new_list">Neue Liste</string>
     <string name="private_list">Privat (nur du)</string>
     <string name="shared_with">Geteilt mit %1$s</string>
@@ -90,7 +90,7 @@
     <string name="not_now">Nicht jetzt</string>
     <string name="clear">Zurücksetzen</string>
     <string name="done">Fertig</string>
-    <string name="app_tagline">WHAT\'S THERE?</string>
+    <string name="app_tagline">WHAT'S THERE?</string>
     <string name="shopping">Einkauf</string>
     <string name="product_image">Produktbild</string>
     <string name="barcode_value">Barcode: %1$s</string>
@@ -153,17 +153,15 @@
     <string name="coordinates">Koordinaten: %1$s</string>
     <string name="geofence_radius">Geofence-Radius (m)</string>
     <string name="save_location">Filiale speichern</string>
-    <string name="map_init">Karte wird gestartet…</string>
     <string name="map_loading">Karte wird geladen…</string>
-    <string name="map_loaded">Karte geladen</string>
     <string name="map_error">Fehler: %1$s</string>
     <string name="selected_location">Gewählter Standort</string>
     <string name="add_item">Eintrag hinzufügen</string>
     <string name="url_scheme">Die URL muss mit http:// oder https:// beginnen</string>
     <string name="server_unreachable">Server nicht erreichbar: %1$s</string>
-    <string name="local_network_required">Zugriff aufs lokale Netzwerk ist nötig, um den Server zu erreichen. Erlaube ihn in den App-Einstellungen von What\'s There.</string>
+    <string name="local_network_required">Zugriff aufs lokale Netzwerk ist nötig, um den Server zu erreichen. Erlaube ihn in den App-Einstellungen von What's There.</string>
     <string name="connect_title">Mit Server verbinden</string>
-    <string name="connect_subtitle">Gib die Adresse deines What\'s-There-Servers ein</string>
+    <string name="connect_subtitle">Gib die Adresse deines What's-There-Servers ein</string>
     <string name="server_url">Server-URL</string>
     <string name="connect">Verbinden</string>
     <string name="product_lookup_failed">Produktdaten konnten nicht geladen werden. Gib den Namen selbst ein.</string>
@@ -197,28 +195,28 @@
     <string name="err_store">Laden konnte nicht gespeichert werden</string>
     <string name="err_location">Filiale konnte nicht gespeichert werden</string>
     <plurals name="items_count">
-        <item quantity="one">%d Eintrag</item>
-        <item quantity="other">%d Einträge</item>
+        <item quantity="one">%1$d Eintrag</item>
+        <item quantity="other">%1$d Einträge</item>
     </plurals>
     <plurals name="move_checked">
-        <item quantity="one">%d abgehakten Eintrag in den Vorrat verschieben?</item>
-        <item quantity="other">Alle %d abgehakten Einträge in den Vorrat verschieben?</item>
+        <item quantity="one">%1$d abgehakten Eintrag in den Vorrat verschieben?</item>
+        <item quantity="other">Alle %1$d abgehakten Einträge in den Vorrat verschieben?</item>
     </plurals>
     <plurals name="store_specific_items">
-        <item quantity="one">%d ladenspezifischer Eintrag</item>
-        <item quantity="other">%d ladenspezifische Einträge</item>
+        <item quantity="one">%1$d ladenspezifischer Eintrag</item>
+        <item quantity="other">%1$d ladenspezifische Einträge</item>
     </plurals>
     <plurals name="delete_store_text">
-        <item quantity="one">Damit wird auch seine %d Filiale gelöscht. Einträge mit diesem Laden behalten ihn.</item>
-        <item quantity="other">Damit werden auch alle %d Filialen gelöscht. Einträge mit diesem Laden behalten ihn.</item>
+        <item quantity="one">Damit wird auch seine %1$d Filiale gelöscht. Einträge mit diesem Laden behalten ihn.</item>
+        <item quantity="other">Damit werden auch alle %1$d Filialen gelöscht. Einträge mit diesem Laden behalten ihn.</item>
     </plurals>
     <plurals name="locations_count">
-        <item quantity="one">%d Filiale</item>
-        <item quantity="other">%d Filialen</item>
+        <item quantity="one">%1$d Filiale</item>
+        <item quantity="other">%1$d Filialen</item>
     </plurals>
     <plurals name="moved_to_pantry">
-        <item quantity="one">%d Eintrag in den Vorrat verschoben</item>
-        <item quantity="other">%d Einträge in den Vorrat verschoben</item>
+        <item quantity="one">%1$d Eintrag in den Vorrat verschoben</item>
+        <item quantity="other">%1$d Einträge in den Vorrat verschoben</item>
     </plurals>
     <string name="setup_title">Admin-Konto anlegen</string>
     <string name="setup_subtitle">Dieser Server ist neu. Das erste Konto wird sein Administrator.</string>
@@ -226,7 +224,7 @@
     <string name="err_wrong_credentials">Benutzername oder Passwort falsch.</string>
     <string name="err_username_taken">Dieser Benutzername ist schon vergeben.</string>
     <string name="err_invite_invalid">Der Einladungscode ist ungültig, schon benutzt oder abgelaufen.</string>
-    <string name="err_too_many_attempts">Zu viele Versuche. Bitte warte eine Minute.</string>
+    <string name="err_too_many_attempts">Zu viele Versuche. Bitte versuche es gleich noch einmal.</string>
     <string name="err_server_unreachable">Der Server hat nicht wie erwartet geantwortet. Prüfe die Adresse und versuch es erneut.</string>
     <string name="invite_title">In deinen Haushalt einladen</string>
     <string name="invite_scan_hint">Mit der Handykamera scannen oder den Link teilen.</string>
@@ -311,7 +309,7 @@
     <string name="history_someone">Jemand</string>
     <plurals name="history_every_days">
         <item quantity="one">jeden Tag</item>
-        <item quantity="other">etwa alle %d Tage</item>
+        <item quantity="other">etwa alle %1$d Tage</item>
     </plurals>
     <string name="today">Heute</string>
     <string name="yesterday">Gestern</string>
@@ -336,7 +334,7 @@
     <string name="update_available">Version %1$s ist verfügbar</string>
     <string name="update_later">Später</string>
     <string name="update_install">Installieren</string>
-    <string name="update_downloading">Lade Update herunter … %1$d %%</string>
+    <string name="update_downloading">Lade Update herunter … %1$d %</string>
     <string name="update_failed">Update fehlgeschlagen: %1$s</string>
     <string name="update_permission_title">Updates installieren erlauben</string>
     <string name="update_permission_text">Damit die App die neue Version installieren kann, braucht sie von Android die Erlaubnis, Apps zu installieren. Das erlaubst du nur einmal; jedes Update bestätigst du trotzdem selbst, und Android akzeptiert nur Updates mit derselben Signatur wie die installierte App.</string>
@@ -350,4 +348,20 @@
     <string name="update_prompt_later">Nicht jetzt</string>
     <string name="update_prompt_obtainium">Mehr zu Obtainium</string>
     <string name="update_prompt_privacy">Einmal am Tag; GitHub sieht dabei deine IP-Adresse. Du kannst das jederzeit unter „Über die App“ ändern.</string>
+    <string name="failed_logins_none">Keine fehlgeschlagenen Anmeldungen in den letzten 30 Tagen.</string>
+    <string name="failed_login_unknown_user">unbekannter Benutzer</string>
+    <string name="failed_login_blocked">gesperrt: zu viele Versuche</string>
+    <string name="security_channel">Sicherheit</string>
+    <string name="security_alert_title">Wiederholte Fehlanmeldungen</string>
+    <string name="security_alert_text">Mehrere falsche Anmeldungen kurz hintereinander: %1$s. Benutzernamen mit 5 Fehlversuchen sind 15 Minuten gesperrt.</string>
+    <string name="security_alert_show">Ansehen</string>
+    <string name="camera_needs_https">Die Kamera geht nur, wenn die Seite über HTTPS geöffnet ist. Ohne Barcode eintragen geht trotzdem.</string>
+    <string name="copy">Kopieren</string>
+    <string name="insecure_connection">Keine sichere Verbindung (HTTP): Der Browser speichert hier nichts offline. Ohne Verbindung gemachte Änderungen gehen beim Schließen des Tabs verloren, und die Kamera ist nicht verfügbar. Seite über HTTPS öffnen.</string>
+    <string name="failed_login_invalid_name">ungültiger Name (z. B. ein Passwort)</string>
+    <string name="sign_ins_tab">Fehlversuche</string>
+    <string name="you">du</string>
+    <string name="admin_role_of">Admin: %1$s</string>
+    <string name="locked_until">Nach mehreren falschen Passwörtern gesperrt bis %1$s</string>
+    <string name="err_try_again_at">Zu viele Versuche. Bitte versuche es ab %1$s wieder.</string>
 </resources>

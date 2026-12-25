@@ -1,24 +1,32 @@
 package de.lau5er.whatsthere.data
 
+import de.lau5er.whatsthere.network.model.SetAdminRequest
+import de.lau5er.whatsthere.ioDispatcher
+import io.ktor.http.HttpStatusCode
+import de.lau5er.whatsthere.network.code
+
+import de.lau5er.whatsthere.network.isSuccessful
+
+import de.lau5er.whatsthere.network.errorText
+
 import de.lau5er.whatsthere.network.ApiFactory
 import de.lau5er.whatsthere.network.SessionStore
-import de.lau5er.whatsthere.network.infrastructure.Serializer
+import de.lau5er.whatsthere.network.ApiJson
 import de.lau5er.whatsthere.network.model.AdminHouseholdDto
 import de.lau5er.whatsthere.network.model.AdminUserDto
 import de.lau5er.whatsthere.network.model.ChangePasswordRequest
 import de.lau5er.whatsthere.network.model.CreateInviteRequest
 import de.lau5er.whatsthere.network.model.CreateUserRequest
 import de.lau5er.whatsthere.network.model.ErrorResponse
+import de.lau5er.whatsthere.network.model.FailedLoginDto
 import de.lau5er.whatsthere.network.model.HouseholdDto
 import de.lau5er.whatsthere.network.model.HouseholdNameRequest
 import de.lau5er.whatsthere.network.model.InviteResponse
 import de.lau5er.whatsthere.network.model.JoinHouseholdRequest
 import de.lau5er.whatsthere.network.model.ResetPasswordRequest
 import de.lau5er.whatsthere.network.model.RestockListRequest
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import retrofit2.Response
+import de.lau5er.whatsthere.network.infrastructure.HttpResponse
 
 // Household and admin actions need the server (no offline queue): they change who sees what.
 class HouseholdRepository(private val api: ApiFactory, private val session: SessionStore) {
@@ -26,45 +34,43 @@ class HouseholdRepository(private val api: ApiFactory, private val session: Sess
     suspend fun create(name: String): Result<HouseholdDto> = call { api.householdsApi().createHousehold(HouseholdNameRequest(name.trim())) }
     suspend fun join(code: String): Result<HouseholdDto> = call { api.householdsApi().joinHousehold(JoinHouseholdRequest(code.trim())) }
     suspend fun rename(id: String, name: String): Result<HouseholdDto> =
-        call { api.householdsApi().renameHousehold(id.uuid(), HouseholdNameRequest(name.trim())) }
+        call { api.householdsApi().renameHousehold(id, HouseholdNameRequest(name.trim())) }
     suspend fun setRestockList(householdId: String, listId: String?): Result<HouseholdDto> =
-        call { api.householdsApi().setRestockList(householdId.uuid(), RestockListRequest(listId?.uuid())) }
-    suspend fun invite(id: String): Result<InviteResponse> = call { api.householdsApi().createInvite(id.uuid(), CreateInviteRequest()) }
+        call { api.householdsApi().setRestockList(householdId, RestockListRequest(listId)) }
+    suspend fun invite(id: String): Result<InviteResponse> = call { api.householdsApi().createInvite(id, CreateInviteRequest()) }
     suspend fun leave(id: String): Result<Unit> =
-        call { api.householdsApi().removeMember(id.uuid(), (session.userId ?: error("Not logged in")).uuid()) }
+        call { api.householdsApi().removeMember(id, (session.userId ?: error("Not logged in"))) }
     suspend fun removeMember(householdId: String, userId: String): Result<Unit> =
-        call { api.householdsApi().removeMember(householdId.uuid(), userId.uuid()) }
+        call { api.householdsApi().removeMember(householdId, userId) }
     suspend fun changePassword(current: String, new: String): Result<Unit> =
         call { api.accountApi().changePassword(ChangePasswordRequest(current, new)) }
 
     suspend fun users(): Result<List<AdminUserDto>> = call { api.adminApi().listUsers() }
+    suspend fun failedLogins(): Result<List<FailedLoginDto>> = call { api.adminApi().listFailedLogins() }
     suspend fun allHouseholds(): Result<List<AdminHouseholdDto>> = call { api.adminApi().listHouseholds() }
     suspend fun createUser(username: String, password: String, isAdmin: Boolean, householdId: String?): Result<AdminUserDto> =
-        call { api.adminApi().createUser(CreateUserRequest(username.trim(), password, isAdmin, householdId?.uuid())) }
-    suspend fun deleteUser(id: String): Result<Unit> = call { api.adminApi().deleteUser(id.uuid()) }
+        call { api.adminApi().createUser(CreateUserRequest(username.trim(), password, isAdmin, householdId)) }
+    suspend fun deleteUser(id: String): Result<Unit> = call { api.adminApi().deleteUser(id) }
     suspend fun resetPassword(id: String, password: String): Result<Unit> =
-        call { api.adminApi().resetPassword(id.uuid(), ResetPasswordRequest(password)) }
+        call { api.adminApi().resetPassword(id, ResetPasswordRequest(password)) }
 
-    @Suppress("UNCHECKED_CAST")
-    private suspend fun <T> call(request: suspend () -> Response<T>): Result<T> = withContext(Dispatchers.IO) {
-        try {
+    suspend fun setAdmin(id: String, isAdmin: Boolean): Result<Unit> = call { api.adminApi().setAdmin(id, SetAdminRequest(isAdmin)) }
+
+    private suspend fun <T : Any> call(request: suspend () -> HttpResponse<T>): Result<T> = withContext(ioDispatcher) {
+        resultOf {
             val response = request()
-            if (response.isSuccessful) Result.success(response.body() ?: Unit as T)
-            else Result.failure(IllegalStateException(errorMessage(response)))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
+            check(response.isSuccessful) { errorMessage(response) }
+            response.body()
         }
     }
 
-    private fun errorMessage(response: Response<*>): String {
-        val title = runCatching {
-            Serializer.kotlinxSerializationJson.decodeFromString(ErrorResponse.serializer(), response.errorBody()!!.string()).title
+    private suspend fun errorMessage(response: HttpResponse<*>): String {
+        val title = resultOf {
+            ApiJson.decodeFromString(ErrorResponse.serializer(), response.errorText()).title
         }.getOrNull()
         return title ?: when (response.code()) {
-            403 -> "Only admins can do that"
-            404 -> "Not found or not allowed"
+            HttpStatusCode.Forbidden.value -> "Only admins can do that"
+            HttpStatusCode.NotFound.value -> "Not found or not allowed"
             else -> "Request failed: HTTP ${response.code()}"
         }
     }

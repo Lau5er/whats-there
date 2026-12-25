@@ -1,0 +1,10 @@
+{
+  "name": "@whatsthere/web",
+  "version": "1.0.0",
+  "description": "Browser helpers for the web app: SQLite web worker for Room, barcode detection",
+  "license": "(AGPL-3.0-only AND Apache-2.0)",
+  "dependencies": {
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
+    "barcode-detector": "3.2.6"
+  }
+}
