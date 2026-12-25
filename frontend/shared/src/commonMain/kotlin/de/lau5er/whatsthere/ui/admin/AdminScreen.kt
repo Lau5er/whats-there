@@ -146,6 +146,8 @@ private val AdminTab.label: StringResource
 
 // Wrong usernames or passwords (also the ones the lockout rejected), newest first.
 private fun LazyListScope.failedLoginItems(failedLogins: List<FailedLoginDto>) {
+    // How the lock works (the alert banner only names who keeps failing).
+    item { Text(stringResource(Res.string.failed_logins_info), color = TextMedium, style = MaterialTheme.typography.bodySmall) }
     if (failedLogins.isEmpty()) item { Text(stringResource(Res.string.failed_logins_none), color = TextMedium) }
     items(failedLogins) { attempt ->
         AdminCard {

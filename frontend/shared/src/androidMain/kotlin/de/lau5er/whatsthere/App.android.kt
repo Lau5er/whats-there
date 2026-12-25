@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere
 
+import de.lau5er.whatsthere.ui.StartupPrompts
 import de.lau5er.whatsthere.resources.exit_app_title
 import de.lau5er.whatsthere.resources.exit_app_text
 import de.lau5er.whatsthere.resources.exit_app
@@ -28,7 +29,8 @@ actual fun PlatformExtras(isLoggedIn: Boolean, route: String?) {
     // Ask once for notifications ("Ben added bread"), after signing in.
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(isLoggedIn) {
-        if (isLoggedIn && Build.VERSION.SDK_INT >= 33 && !session.notificationsAsked) {
+        val due = isLoggedIn && Build.VERSION.SDK_INT >= 33 && !session.notificationsAsked
+        if (due && StartupPrompts.mayAsk("notifications")) {
             session.notificationsAsked = true
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }

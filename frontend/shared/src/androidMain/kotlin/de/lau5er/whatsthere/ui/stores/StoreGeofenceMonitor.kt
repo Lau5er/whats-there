@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.stores
 
+import de.lau5er.whatsthere.ui.StartupPrompts
 import de.lau5er.whatsthere.ui.GeofencePermissionDialog
 
 import androidx.compose.ui.platform.LocalContext
@@ -124,7 +125,8 @@ actual fun StoreProximity(
         promptHandled = true
     }
     LaunchedEffect(stores, hasLocationPermission, promptHandled) {
-        if (!hasLocationPermission && !promptHandled && stores.any { it.locations.isNotEmpty() }) showPrompt = true
+        val wanted = !hasLocationPermission && !promptHandled && stores.any { it.locations.isNotEmpty() }
+        if (wanted && StartupPrompts.mayAsk("store-alerts")) showPrompt = true
     }
     StoreGeofenceMonitor(
         stores = stores,

@@ -386,4 +386,6 @@
     <string name="err_forbidden">Only admins can do that.</string>
     <string name="err_not_found">Not found, or no longer accessible to you.</string>
     <string name="err_request_failed">That did not work (error %1$d). Please try again.</string>
+    <string name="security_alert_banner">Repeated failed sign-ins: %1$s</string>
+    <string name="failed_logins_info">After 5 wrong passwords within 15 minutes a username is locked for 15 minutes on devices it has not been used on. Devices that signed in before still get in.</string>
 </resources>

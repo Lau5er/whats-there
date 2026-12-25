@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere
 
+import androidx.compose.ui.text.style.TextOverflow
 import de.lau5er.whatsthere.resources.failed_login_invalid_name
 
 import androidx.compose.ui.unit.dp
@@ -51,7 +52,7 @@ import de.lau5er.whatsthere.resources.invite_other_server_text
 import de.lau5er.whatsthere.resources.invite_other_server_title
 import de.lau5er.whatsthere.resources.ok
 import de.lau5er.whatsthere.resources.security_alert_show
-import de.lau5er.whatsthere.resources.security_alert_text
+import de.lau5er.whatsthere.resources.security_alert_banner
 import de.lau5er.whatsthere.sync.SyncScheduler
 import de.lau5er.whatsthere.ui.ConnectionStatusBanner
 import de.lau5er.whatsthere.ui.LogoutConfirmationDialog
@@ -294,13 +295,16 @@ private fun SecurityAlertBanner(alerts: List<SecurityAlerts.Alert>, onShow: () -
     val invalidName = stringResource(Res.string.failed_login_invalid_name)
     Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Short: the details (and how the lock works) are on the failed sign-ins page.
             Text(
                 stringResource(
-                    Res.string.security_alert_text,
-                    alerts.joinToString { "${it.label.ifEmpty { invalidName }} (${it.attempts}×)" }
+                    Res.string.security_alert_banner,
+                    alerts.joinToString(limit = MAX_ALERT_NAMES) { "${it.label.ifEmpty { invalidName }} (${it.attempts}×)" }
                 ),
                 color = MaterialTheme.colorScheme.onErrorContainer,
                 style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = onShow) { Text(stringResource(Res.string.security_alert_show)) }
@@ -316,3 +320,5 @@ private fun ConnectionStatus() {
     val syncError by viewModel.syncError.collectAsStateWithLifecycle()
     ConnectionStatusBanner(status = status, syncError = syncError)
 }
+
+private const val MAX_ALERT_NAMES = 3

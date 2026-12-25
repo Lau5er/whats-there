@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui
 
+import de.lau5er.whatsthere.ui.StartupPrompts
 import de.lau5er.whatsthere.resources.*
 import android.content.Intent
 import android.provider.Settings
@@ -96,7 +97,7 @@ fun UpdateBanner() {
 fun UpdatePrompt() {
     val context = LocalContext.current
     val updater = remember { AppContainer.get(context).updates }
-    var show by remember { mutableStateOf(updater.shouldAskOnce) }
+    var show by remember { mutableStateOf(updater.shouldAskOnce && StartupPrompts.mayAsk("updates")) }
     val scope = rememberCoroutineScope()
     if (!show) return
     fun answer(enable: Boolean) {

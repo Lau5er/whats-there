@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.stores
 
+import de.lau5er.whatsthere.ui.StartupPrompts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -65,7 +66,7 @@ actual fun StoreProximity(
         }
     }
     GeofencePermissionDialog(
-        visible = hasLocations && permission == "prompt" && !promptHandled && !watching,
+        visible = hasLocations && permission == "prompt" && !promptHandled && !watching && StartupPrompts.mayAsk("store-alerts"),
         onDismiss = { promptHandled = true },
         onEnable = {
             promptHandled = true

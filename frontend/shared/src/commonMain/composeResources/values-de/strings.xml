@@ -386,4 +386,6 @@
     <string name="err_forbidden">Das dürfen nur Admins.</string>
     <string name="err_not_found">Nicht gefunden oder für dich nicht mehr zugänglich.</string>
     <string name="err_request_failed">Das hat nicht geklappt (Fehler %1$d). Bitte versuch es erneut.</string>
+    <string name="security_alert_banner">Wiederholte Fehlanmeldungen: %1$s</string>
+    <string name="failed_logins_info">Nach 5 falschen Passwörtern in 15 Minuten ist ein Benutzername auf noch nicht genutzten Geräten 15 Minuten gesperrt. Geräte, die schon angemeldet waren, kommen weiter hinein.</string>
 </resources>
