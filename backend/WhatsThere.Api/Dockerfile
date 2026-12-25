@@ -1,6 +1,6 @@
 # Build on the runner's own architecture (fast, no emulation); the output is portable .NET plus
 # SQLite native libraries for all platforms, so it runs on amd64 and arm64 alike.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 # The release tag (e.g. 1.2.0); shown to the app on its About page.
 ARG VERSION=0.0.0-dev
