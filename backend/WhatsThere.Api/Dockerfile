@@ -9,7 +9,7 @@ RUN dotnet restore
 COPY . .
 RUN dotnet publish -c Release -o /app /p:UseAppHost=false /p:Version=$VERSION
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build /app .
 COPY THIRD-PARTY-NOTICES.md /app/
