@@ -4,6 +4,10 @@ updates:
   - package-ecosystem: nuget
     directory: /backend
     schedule: { interval: weekly }
+    # The server stays on the .NET LTS line; moving to the next major is a deliberate step.
+    ignore:
+      - dependency-name: "Microsoft.*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: gradle
     directory: /frontend
     schedule: { interval: weekly }
@@ -20,3 +24,6 @@ updates:
   - package-ecosystem: docker
     directory: /backend/WhatsThere.Api
     schedule: { interval: weekly }
+    ignore:
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
