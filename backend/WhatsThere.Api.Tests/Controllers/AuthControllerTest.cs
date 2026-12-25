@@ -29,13 +29,15 @@ public sealed class AuthControllerTest : IAsyncLifetime
         await _connection.DisposeAsync();
     }
 
+    private static readonly Microsoft.Extensions.Options.IOptions<JwtOptions> Jwt = Microsoft.Extensions.Options.Options.Create(new JwtOptions
+    {
+        Key = "test-signing-key-that-is-long-enough-for-hmac", Issuer = "t", Audience = "t",
+        AccessTokenMinutes = 15, RefreshTokenDays = 30
+    });
+
     private AuthController Controller()
     {
-        var jwt = Microsoft.Extensions.Options.Options.Create(new JwtOptions
-        {
-            Key = "test-signing-key-that-is-long-enough-for-hmac", Issuer = "t", Audience = "t",
-            AccessTokenMinutes = 15, RefreshTokenDays = 30
-        });
+        var jwt = Jwt;
         return new AuthController(_db, new TokenService(jwt), jwt)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
@@ -55,6 +57,55 @@ public sealed class AuthControllerTest : IAsyncLifetime
         var second = await Controller().Register(new RegisterRequest { Username = "mallory", Password = "password123" });
         Assert.IsType<BadRequestObjectResult>(second.Result);
         Assert.Equal(1, await _db.Users.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task ReusedRefreshTokenEndsAllSessionsExceptRightAfterARefresh()
+    {
+        await Controller().Register(new RegisterRequest { Username = "anna", Password = "password123" });
+        var first = (TokenResponse)((OkObjectResult)(await Controller().Login(new LoginRequest { Username = "anna", Password = "password123" })).Result!).Value!;
+        var second = (TokenResponse)((OkObjectResult)(await Controller().RefreshToken(new RefreshRequest { RefreshToken = first.RefreshToken })).Result!).Value!;
+
+        // Two tabs refreshing at once: the late one fails, the session survives.
+        Assert.IsType<UnauthorizedResult>((await Controller().RefreshToken(new RefreshRequest { RefreshToken = first.RefreshToken })).Result);
+        _db.ChangeTracker.Clear();
+        Assert.False((await _db.RefreshTokens.SingleAsync(t => t.TokenHash == new TokenService(Jwt).HashToken(second.RefreshToken), Ct)).IsRevoked);
+
+        // Much later the old token comes back: someone copied it, so every session ends.
+        await _db.RefreshTokens.ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, t => t.RevokedAt == null ? null : t.RevokedAt.Value.AddMinutes(-5)), Ct);
+        _db.ChangeTracker.Clear(); // a new request sees the database, not this context's cache
+        Assert.IsType<UnauthorizedResult>((await Controller().RefreshToken(new RefreshRequest { RefreshToken = first.RefreshToken })).Result);
+        _db.ChangeTracker.Clear();
+        Assert.IsType<UnauthorizedResult>((await Controller().RefreshToken(new RefreshRequest { RefreshToken = second.RefreshToken })).Result);
+    }
+
+    [Fact]
+    public async Task WrongPasswordsAreRecordedAndLockTheUsername()
+    {
+        await Controller().Register(new RegisterRequest { Username = "anna", Password = "password123" });
+
+        for (var i = 0; i < FailedLogins.MaxFailures; i++)
+            Assert.IsType<UnauthorizedResult>((await Controller().Login(new LoginRequest { Username = "Anna", Password = "wrong" })).Result);
+        await Controller().Login(new LoginRequest { Username = "nobody", Password = "wrong" });
+
+        // Locked now, even with the right password; other names are not affected.
+        var controller = Controller();
+        var locked = await controller.Login(new LoginRequest { Username = "anna", Password = "password123" });
+        Assert.Equal(429, Assert.IsType<StatusCodeResult>(locked.Result).StatusCode);
+        // When to try again: the whole window, as all failures just happened.
+        var retryAfter = int.Parse(controller.Response.Headers.RetryAfter.ToString());
+        Assert.InRange(retryAfter, FailedLogins.Window.TotalSeconds - 5, FailedLogins.Window.TotalSeconds);
+
+        var failures = await _db.FailedLogins.ToListAsync(Ct);
+        Assert.Equal(FailedLogins.MaxFailures + 2, failures.Count);
+        Assert.All(failures.Where(f => f.Username == "anna"), f => Assert.True(f.KnownUser));
+        Assert.False(failures.Single(f => f.Username == "nobody").KnownUser);
+        Assert.Single(failures, f => f.Blocked);
+
+        // The lockout ends once the failures are older than the window.
+        foreach (var f in failures) f.At -= FailedLogins.Window;
+        await _db.SaveChangesAsync(Ct);
+        Assert.IsType<OkObjectResult>((await Controller().Login(new LoginRequest { Username = "anna", Password = "password123" })).Result);
     }
 
     [Theory]

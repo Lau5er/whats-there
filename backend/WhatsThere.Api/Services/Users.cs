@@ -17,6 +17,8 @@ public static partial class Users
         : password.Length is < 8 or > 128 ? "Password must be 8-128 characters"
         : null;
 
+    public static bool IsValidUsername(string username) => UsernamePattern().IsMatch(username);
+
     public static Task<bool> ExistsAsync(AppDbContext db, string username, CancellationToken ct) =>
         db.Users.AnyAsync(u => u.Username == username, ct);
 

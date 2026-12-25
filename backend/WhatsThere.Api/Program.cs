@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -46,6 +47,17 @@ builder.Services.AddScoped<IProductLookupStrategy, OpenFoodFactsProductLookupStr
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        // A valid signature is not enough: the user may have been deleted since the token was issued.
+        options.Events = new Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var userId = context.Principal?.GetUserId();
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                if (userId is null || !await db.Users.AnyAsync(u => u.Id == userId, context.HttpContext.RequestAborted))
+                    context.Fail("The user no longer exists.");
+            }
+        };
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -65,18 +77,27 @@ builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = (context, _) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            context.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        return ValueTask.CompletedTask;
+    };
     options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
 
-// Behind a reverse proxy the client IP and scheme come from X-Forwarded-* headers. Every proxy is
-// trusted: compose only publishes the API on 127.0.0.1, so the proxy is the only way in.
+// Behind a reverse proxy the client IP and scheme come from X-Forwarded-* headers. Only proxies on
+// private networks are believed (host, Docker networks, LAN): a client reaching the port directly from
+// the internet could otherwise send any X-Forwarded-For and dodge the per-IP login limit.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
+    foreach (var network in new[] { "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7" })
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
 });
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
@@ -134,9 +155,40 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseForwardedHeaders();
+if (!app.Environment.IsDevelopment()) app.UseHsts(); // only sent over HTTPS
+// The web app keeps its login in the browser, so keep other sites' scripts, frames and sniffing out.
+// The web app needs WebAssembly ('wasm-unsafe-eval'), a worker for SQLite and product images from Open Food Facts;
+// Compose sets inline styles (harmless: styles cannot run code) and decodes images in a blob: worker made by
+// its own script. Scripts only ever come from this origin.
+app.Use(async (context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers.XContentTypeOptions = "nosniff";
+    headers.XFrameOptions = "DENY";
+    headers["Referrer-Policy"] = "no-referrer";
+    headers["Permissions-Policy"] = "camera=(self), geolocation=(self), microphone=()";
+    headers.ContentSecurityPolicy =
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; " +
+        "img-src 'self' data: blob: https://images.openfoodfacts.org https://static.openfoodfacts.org; " +
+        "connect-src 'self' https://images.openfoodfacts.org https://static.openfoodfacts.org; media-src 'self' blob:; " +
+        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+    await next();
+});
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+// The web app (wwwroot, put there by the release build; absent in a plain source build). Always
+// revalidated, so a new server version is picked up on the next visit.
+app.UseDefaultFiles();
+var webContentTypes = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+webContentTypes.Mappings[".wasm"] = "application/wasm";
+webContentTypes.Mappings[".webmanifest"] = "application/manifest+json";
+webContentTypes.Mappings[".cvr"] = "text/plain; charset=utf-8"; // Compose string resources
+app.UseStaticFiles(new StaticFileOptions
+{
+    ContentTypeProvider = webContentTypes,
+    OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-cache"
+});
 app.MapControllers();
 
 app.Run();
@@ -162,3 +214,5 @@ static void EnsureDataFolderWritable(string connectionString)
     }
 }
 
+// For the HTTP tests (WebApplicationFactory<Program>).
+public partial class Program;

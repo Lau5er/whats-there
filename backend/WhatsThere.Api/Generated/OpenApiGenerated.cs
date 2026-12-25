@@ -207,6 +207,13 @@ namespace WhatsThere.Generated
     public abstract class AdminControllerBase : Microsoft.AspNetCore.Mvc.ControllerBase
     {
         /// <summary>
+        /// Recent failed logins (last 30 days, newest first, at most 200)
+        /// </summary>
+        /// <returns>Failed logins</returns>
+        [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("api/v1/admin/failed-logins")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<System.Collections.Generic.ICollection<FailedLoginDto>>> ListFailedLogins();
+
+        /// <summary>
         /// List users
         /// </summary>
         /// <returns>Users</returns>
@@ -233,6 +240,13 @@ namespace WhatsThere.Generated
         /// <returns>Password set; the user's refresh tokens are revoked</returns>
         [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("api/v1/admin/users/{userId}/password")]
         public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.IActionResult> ResetPassword(System.Guid userId, [Microsoft.AspNetCore.Mvc.FromBody] ResetPasswordRequest body);
+
+        /// <summary>
+        /// Make a user an admin or take the role away (not from yourself, so one admin always remains)
+        /// </summary>
+        /// <returns>Changed; takes effect with the user's next request</returns>
+        [Microsoft.AspNetCore.Mvc.HttpPut, Microsoft.AspNetCore.Mvc.Route("api/v1/admin/users/{userId}/admin")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.IActionResult> SetAdmin(System.Guid userId, [Microsoft.AspNetCore.Mvc.FromBody] SetAdminRequest body);
 
         /// <summary>
         /// List all households
@@ -682,6 +696,53 @@ namespace WhatsThere.Generated
         [System.ComponentModel.DataAnnotations.Required]
         public System.Collections.Generic.List<System.Guid> HouseholdIds { get; set; } = new System.Collections.Generic.List<System.Guid>();
 
+        /// <summary>
+        /// Set while sign-in is locked after repeated wrong passwords (see the login's 429).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("lockedUntil", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.DateTimeOffset? LockedUntil { get; set; }
+
+        private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
+
+        [Newtonsoft.Json.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class FailedLoginDto
+    {
+
+        /// <summary>
+        /// As typed (lower case).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("username", Required = Newtonsoft.Json.Required.Always)]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Username { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("ipAddress", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string IpAddress { get; set; }
+
+        /// <summary>
+        /// An account with this name exists.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("knownUser", Required = Newtonsoft.Json.Required.Always)]
+        public bool KnownUser { get; set; }
+
+        /// <summary>
+        /// Rejected by the lockout after too many failures, password not checked.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("blocked", Required = Newtonsoft.Json.Required.Always)]
+        public bool Blocked { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("at", Required = Newtonsoft.Json.Required.Always)]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.DateTimeOffset At { get; set; }
+
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 
         [Newtonsoft.Json.JsonExtensionData]
@@ -743,6 +804,24 @@ namespace WhatsThere.Generated
         /// </summary>
         [Newtonsoft.Json.JsonProperty("householdId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public System.Guid? HouseholdId { get; set; }
+
+        private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
+
+        [Newtonsoft.Json.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class SetAdminRequest
+    {
+
+        [Newtonsoft.Json.JsonProperty("isAdmin", Required = Newtonsoft.Json.Required.Always)]
+        public bool IsAdmin { get; set; }
 
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 

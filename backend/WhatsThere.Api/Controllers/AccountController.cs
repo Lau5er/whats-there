@@ -70,7 +70,7 @@ public class AccountController(AppDbContext db) : AccountControllerBase
             return BadRequest(new ErrorResponse { Title = "Current password is wrong", Status = 400 });
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(body.NewPassword);
-        await db.RefreshTokens.Where(t => t.UserId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(t => t.IsRevoked, true), ct);
+        await db.RefreshTokens.Where(t => t.UserId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(t => t.IsRevoked, true).SetProperty(t => t.RevokedAt, t => t.RevokedAt ?? DateTime.UtcNow), ct);
         await db.SaveChangesAsync(ct);
         return NoContent();
     }

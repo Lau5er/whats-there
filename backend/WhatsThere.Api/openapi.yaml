@@ -292,6 +292,31 @@ components:
           items:
             type: string
             format: uuid
+        lockedUntil:
+          type: string
+          format: date-time
+          nullable: true
+          description: Set while sign-in is locked after repeated wrong passwords (see the login's 429).
+
+    FailedLoginDto:
+      type: object
+      required: [username, knownUser, blocked, at]
+      properties:
+        username:
+          type: string
+          description: As typed (lower case).
+        ipAddress:
+          type: string
+          nullable: true
+        knownUser:
+          type: boolean
+          description: An account with this name exists.
+        blocked:
+          type: boolean
+          description: Rejected by the lockout after too many failures, password not checked.
+        at:
+          type: string
+          format: date-time
 
     AdminHouseholdDto:
       type: object
@@ -329,6 +354,13 @@ components:
           format: uuid
           nullable: true
           description: Existing household to add the user to. Null = no household.
+
+    SetAdminRequest:
+      type: object
+      required: [isAdmin]
+      properties:
+        isAdmin:
+          type: boolean
 
     ResetPasswordRequest:
       type: object
@@ -1039,6 +1071,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many attempts (from this IP, or 5 wrong passwords for this username within 15 minutes)
+          headers:
+            Retry-After:
+              description: Seconds until the next attempt can succeed
+              schema:
+                type: integer
         '400':
           description: Invalid request body
           content:
@@ -1424,6 +1463,23 @@ paths:
         '404':
           description: Not found or not allowed
 
+  /api/v1/admin/failed-logins:
+    get:
+      tags: [admin]
+      summary: Recent failed logins (last 30 days, newest first, at most 200)
+      operationId: listFailedLogins
+      responses:
+        '200':
+          description: Failed logins
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FailedLoginDto'
+        '403':
+          description: Not an admin
+
   /api/v1/admin/users:
     get:
       tags: [admin]
@@ -1515,6 +1571,34 @@ paths:
       responses:
         '204':
           description: Password set; the user's refresh tokens are revoked
+        '403':
+          description: Not an admin
+        '404':
+          description: Not found
+
+  /api/v1/admin/users/{userId}/admin:
+    put:
+      tags: [admin]
+      summary: Make a user an admin or take the role away (not from yourself, so one admin always remains)
+      operationId: setAdmin
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetAdminRequest'
+      responses:
+        '204':
+          description: Changed; takes effect with the user's next request
+        '400':
+          description: Cannot change your own role
         '403':
           description: Not an admin
         '404':

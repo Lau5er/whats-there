@@ -10,7 +10,7 @@ namespace WhatsThere.Api.Controllers;
 
 [Authorize]
 [ApiController]
-public class AdminController(AppDbContext db) : AdminControllerBase, IAsyncActionFilter
+public class AdminController(AppDbContext db, ILogger<AdminController> logger) : AdminControllerBase, IAsyncActionFilter
 {
     private CancellationToken Ct => HttpContext.RequestAborted;
 
@@ -26,8 +26,23 @@ public class AdminController(AppDbContext db) : AdminControllerBase, IAsyncActio
         await next();
     }
 
-    public override async Task<ActionResult<ICollection<AdminUserDto>>> ListUsers() =>
-        Ok(await db.Users.AsNoTracking()
+    public override async Task<ActionResult<ICollection<FailedLoginDto>>> ListFailedLogins() =>
+        Ok(await db.FailedLogins.AsNoTracking()
+            .OrderByDescending(f => f.At)
+            .Take(200)
+            .Select(f => new FailedLoginDto
+            {
+                Username = f.Username,
+                IpAddress = f.IpAddress,
+                KnownUser = f.KnownUser,
+                Blocked = f.Blocked,
+                At = DateTime.SpecifyKind(f.At, DateTimeKind.Utc)
+            })
+            .ToListAsync(Ct));
+
+    public override async Task<ActionResult<ICollection<AdminUserDto>>> ListUsers()
+    {
+        var users = await db.Users.AsNoTracking()
             .OrderBy(u => u.Username)
             .Select(u => new AdminUserDto
             {
@@ -37,7 +52,13 @@ public class AdminController(AppDbContext db) : AdminControllerBase, IAsyncActio
                 CreatedAt = DateTime.SpecifyKind(u.CreatedAt, DateTimeKind.Utc),
                 HouseholdIds = u.Memberships.Select(m => m.HouseholdId).ToList()
             })
-            .ToListAsync(Ct));
+            .ToListAsync(Ct);
+        var locked = await FailedLogins.LockedUntilAsync(db, DateTime.UtcNow, Ct);
+        foreach (var user in users)
+            if (locked.TryGetValue(FailedLogins.Key(user.Username), out var until))
+                user.LockedUntil = DateTime.SpecifyKind(until, DateTimeKind.Utc);
+        return Ok(users);
+    }
 
     public override async Task<ActionResult<AdminUserDto>> CreateUser(CreateUserRequest body)
     {
@@ -84,6 +105,21 @@ public class AdminController(AppDbContext db) : AdminControllerBase, IAsyncActio
         return NoContent();
     }
 
+    public override async Task<IActionResult> SetAdmin(Guid userId, SetAdminRequest body)
+    {
+        // The caller stays admin, so the server never ends up without one.
+        if (userId == User.GetUserId())
+            return BadRequest(new ErrorResponse { Title = "You cannot change your own role", Status = 400 });
+        var user = await db.Users.FindAsync([userId], Ct);
+        if (user is null)
+            return NotFound();
+        // Admin rights are checked against the database on every request, so this applies at once.
+        user.IsAdmin = body.IsAdmin;
+        await db.SaveChangesAsync(Ct);
+        logger.LogWarning("Admin role of {User} set to {IsAdmin} by {By}", user.Username, body.IsAdmin, User.GetUserId());
+        return NoContent();
+    }
+
     public override async Task<IActionResult> ResetPassword(Guid userId, ResetPasswordRequest body)
     {
         var user = await db.Users.FindAsync([userId], Ct);
@@ -93,7 +129,7 @@ public class AdminController(AppDbContext db) : AdminControllerBase, IAsyncActio
             return BadRequest(new ErrorResponse { Title = "Password must be 8-128 characters", Status = 400 });
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(body.Password);
-        await db.RefreshTokens.Where(t => t.UserId == userId).ExecuteUpdateAsync(s => s.SetProperty(t => t.IsRevoked, true), Ct);
+        await db.RefreshTokens.Where(t => t.UserId == userId).ExecuteUpdateAsync(s => s.SetProperty(t => t.IsRevoked, true).SetProperty(t => t.RevokedAt, t => t.RevokedAt ?? DateTime.UtcNow), Ct);
         await db.SaveChangesAsync(Ct);
         return NoContent();
     }

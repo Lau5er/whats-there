@@ -20,6 +20,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AppliedOp> AppliedOps => Set<AppliedOp>();
     public DbSet<HistoryEvent> HistoryEvents => Set<HistoryEvent>();
     public DbSet<SyncState> SyncState => Set<SyncState>();
+    public DbSet<FailedLogin> FailedLogins => Set<FailedLogin>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -37,6 +38,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         modelBuilder.Entity<RefreshToken>(entity =>
             entity.HasIndex(r => r.TokenHash).IsUnique());
+
+        modelBuilder.Entity<FailedLogin>(entity =>
+        {
+            entity.Property(f => f.Username).HasMaxLength(100);
+            entity.HasIndex(f => new { f.Username, f.At });
+            entity.HasIndex(f => f.At);
+        });
 
         modelBuilder.Entity<HouseholdMember>(entity =>
         {

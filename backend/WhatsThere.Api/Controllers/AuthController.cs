@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -15,13 +16,30 @@ namespace WhatsThere.Api.Controllers;
 public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOptions> options) : AuthControllerBase
 {
     private readonly JwtOptions _jwt = options.Value;
+    private static readonly TimeSpan ReuseGrace = TimeSpan.FromSeconds(60);
 
     [EnableRateLimiting("auth")]
     public override async Task<ActionResult<TokenResponse>> Login(LoginRequest body)
     {
-        var user = await db.Users.SingleOrDefaultAsync(u => u.Username == body.Username);
+        var ct = HttpContext.RequestAborted;
+        var now = DateTime.UtcNow;
+        var key = FailedLogins.Key(body.Username);
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        // Per username, on top of the per-IP limit: guessing one account's password from many addresses.
+        if (await FailedLogins.LockedUntilAsync(db, key, now, ct) is { } until)
+        {
+            await FailedLogins.RecordAsync(db, key, ip, knownUser: await Users.ExistsAsync(db, body.Username, ct), blocked: true, now, ct);
+            // Tells the app when to try again (it shows the time).
+            Response.Headers.RetryAfter = ((int)Math.Ceiling((until - now).TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+            return StatusCode(StatusCodes.Status429TooManyRequests);
+        }
+
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Username == body.Username, ct);
         if (user is null || !BCrypt.Net.BCrypt.Verify(body.Password, user.PasswordHash))
+        {
+            await FailedLogins.RecordAsync(db, key, ip, knownUser: user is not null, blocked: false, now, ct);
             return Unauthorized();
+        }
 
         return Ok(await IssueTokensAsync(user));
     }
@@ -69,14 +87,26 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
     public override async Task<ActionResult<TokenResponse>> RefreshToken(RefreshRequest body)
     {
         var hash = tokens.HashToken(body.RefreshToken);
+        var now = DateTime.UtcNow;
         var stored = await db.RefreshTokens
             .Include(r => r.User)
-            .SingleOrDefaultAsync(r => r.TokenHash == hash && !r.IsRevoked && r.ExpiresAt > DateTime.UtcNow);
+            .SingleOrDefaultAsync(r => r.TokenHash == hash);
 
-        if (stored is null)
+        if (stored is null || stored.ExpiresAt <= now)
             return Unauthorized();
 
+        if (stored.IsRevoked)
+        {
+            // An old token used again means someone else holds a copy: end all sessions of that user.
+            // Shortly after a refresh it is two tabs refreshing at the same time, not theft.
+            if (stored.RevokedAt is not { } revokedAt || now - revokedAt > ReuseGrace)
+                await db.RefreshTokens.Where(t => t.UserId == stored.UserId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(t => t.IsRevoked, true).SetProperty(t => t.RevokedAt, t => t.RevokedAt ?? now));
+            return Unauthorized();
+        }
+
         stored.IsRevoked = true;
+        stored.RevokedAt = now;
         return Ok(await IssueTokensAsync(stored.User));
     }
 
@@ -89,6 +119,7 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
             return NoContent();
 
         stored.IsRevoked = true;
+        stored.RevokedAt ??= DateTime.UtcNow;
         await db.SaveChangesAsync();
 
         return NoContent();
