@@ -41,6 +41,19 @@ class PantryViewModel : ViewModel() {
         .combine(hidden) { items, hiddenIds -> items.filterNot { it.id in hiddenIds } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val groupedByLocation = MutableStateFlow(app.session.pantryGroupedByLocation)
+    val sort = MutableStateFlow(PantrySort.entries.firstOrNull { it.name == app.session.pantrySort } ?: PantrySort.Name)
+
+    fun setGroupedByLocation(grouped: Boolean) {
+        groupedByLocation.value = grouped
+        app.session.pantryGroupedByLocation = grouped
+    }
+
+    fun setSort(value: PantrySort) {
+        sort.value = value
+        app.session.pantrySort = value.name
+    }
+
     val isSyncing: StateFlow<Boolean> = SyncScheduler.isManualSyncRunning
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 

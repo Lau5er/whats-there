@@ -1,5 +1,8 @@
 package de.lau5er.whatsthere.ui.pantry
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Text
 import de.lau5er.whatsthere.ui.SetupHint
 import de.lau5er.whatsthere.ui.SearchMatchText
 import de.lau5er.whatsthere.ui.GroupHeader
@@ -74,7 +77,11 @@ fun PantryScreen(
     onShowProduct: (String) -> Unit = {},
     pendingDeletes: Flow<PendingDelete> = emptyFlow(),
     onUndoDelete: (String) -> Unit = {},
-    onCommitDelete: (String) -> Unit = {}
+    onCommitDelete: (String) -> Unit = {},
+    groupedByLocation: Boolean = true,
+    onGroupedByLocationChange: (Boolean) -> Unit = {},
+    sort: PantrySort = PantrySort.Name,
+    onSortChange: (PantrySort) -> Unit = {}
 ) {
     var pantryItems by remember(items) { mutableStateOf(items) }
     var searchQuery by remember { mutableStateOf("") }
@@ -124,9 +131,11 @@ fun PantryScreen(
         ) {
             if (householdName == null) item { SetupHint(Res.string.no_household_hint, menu.onHouseholdsClick) }
             item { PageHeader(Res.string.pantry_items, itemCount = filteredItems.size) }
+            item { PantryOrderChips(groupedByLocation, onGroupedByLocationChange, sort, onSortChange) }
             if (isSearching && searchQuery.isNotEmpty()) item { SearchMatchText(filteredItems.size, pantryItems.size, searchQuery) }
             pantryRows(
-                items = filteredItems,
+                items = sortPantry(filteredItems, sort),
+                grouped = groupedByLocation,
                 stores = stores,
                 onQuantityChange = { item, newQuantity ->
                     pantryItems = pantryItems.map { if (it.id == item.id) it.copy(quantity = newQuantity) else it }
@@ -208,13 +217,14 @@ private fun PantryTopBar(
 // Grouped by where things are kept (fridge, freezer, cupboard) once any item has a place.
 private fun LazyListScope.pantryRows(
     items: List<PantryItem>,
+    grouped: Boolean,
     stores: List<StoreWithLocations>,
     onQuantityChange: (PantryItem, Int) -> Unit,
     onDelete: (PantryItem) -> Unit,
     onShowProduct: (String) -> Unit,
     onAddToShoppingList: (PantryItem) -> Unit,
     onEdit: (PantryItem) -> Unit
-) = items(groupedRows(items, Locations.all, true, PantryItem::id, PantryItem::location), key = { it.key }) { row ->
+) = items(groupedRows(items, Locations.all, grouped, PantryItem::id, PantryItem::location), key = { it.key }) { row ->
     when (row) {
         is GroupedRow.Header -> GroupHeader(Locations.label(row.group))
         is GroupedRow.Item -> {
@@ -230,4 +240,29 @@ private fun LazyListScope.pantryRows(
             )
         }
     }
+}
+
+// Group by storage place on or off; alphabetical or what is running low first.
+@Composable
+private fun PantryOrderChips(
+    groupedByLocation: Boolean,
+    onGroupedByLocationChange: (Boolean) -> Unit,
+    sort: PantrySort,
+    onSortChange: (PantrySort) -> Unit
+) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FilterChip(
+        selected = groupedByLocation,
+        onClick = { onGroupedByLocationChange(!groupedByLocation) },
+        label = { Text(stringResource(Res.string.sort_by_location)) }
+    )
+    FilterChip(
+        selected = sort == PantrySort.Name,
+        onClick = { onSortChange(PantrySort.Name) },
+        label = { Text(stringResource(Res.string.sort_by_name)) }
+    )
+    FilterChip(
+        selected = sort == PantrySort.Quantity,
+        onClick = { onSortChange(PantrySort.Quantity) },
+        label = { Text(stringResource(Res.string.sort_by_quantity)) }
+    )
 }

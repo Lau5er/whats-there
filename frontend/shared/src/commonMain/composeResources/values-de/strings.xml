@@ -369,4 +369,7 @@
     <string name="sign_out_everywhere_hint">Zum Beispiel, wenn ein Handy verloren ging</string>
     <string name="sign_out_everywhere_title">Auf allen Geräten abmelden?</string>
     <string name="sign_out_everywhere_text">Alle Geräte, die mit deinem Konto angemeldet sind, werden sofort abgemeldet, auch dieses. Synchronisierte Daten bleiben auf dem Server; noch nicht synchronisierte Änderungen gehen verloren.</string>
+    <string name="sort_by_location">Nach Ort</string>
+    <string name="sort_by_name">A–Z</string>
+    <string name="sort_by_quantity">Anzahl</string>
 </resources>

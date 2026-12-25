@@ -40,6 +40,8 @@ class SessionStore(private val store: KeyValueStore = createKeyValueStore()) {
         const val KEY_LAST_SYNC_ERROR = "last_sync_error"
         const val KEY_SECURITY_ALERT_SEEN = "security_alert_seen"
         const val KEY_NEARBY_PROMPTED = "nearby_prompted"
+        const val KEY_PANTRY_GROUPED = "pantry_grouped"
+        const val KEY_PANTRY_SORT = "pantry_sort"
         const val KEY_SECURITY_ALERT_NOTIFIED = "security_alert_notified"
         const val DEFAULT_SERVER_URL = ""
     }
@@ -133,6 +135,15 @@ class SessionStore(private val store: KeyValueStore = createKeyValueStore()) {
     var nearbyPrompted: String?
         get() = store.get(KEY_NEARBY_PROMPTED)
         set(value) = store.put(KEY_NEARBY_PROMPTED, value)
+
+    // Pantry list: grouped by storage place (default) and sorted by name or quantity (PantrySort).
+    var pantryGroupedByLocation: Boolean
+        get() = store.get(KEY_PANTRY_GROUPED) != "false"
+        set(value) = store.put(KEY_PANTRY_GROUPED, value.toString())
+
+    var pantrySort: String?
+        get() = store.get(KEY_PANTRY_SORT)
+        set(value) = store.put(KEY_PANTRY_SORT, value)
 
     var securityAlertSeen: String?
         get() = store.get(KEY_SECURITY_ALERT_SEEN)

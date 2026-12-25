@@ -122,7 +122,11 @@ internal fun PantryPage(
         pendingDeletes = viewModel.pendingDeletes,
         onUndoDelete = viewModel::undoDelete,
         onCommitDelete = viewModel::commitDelete,
-        onAddToShoppingList = viewModel::addToShoppingList
+        onAddToShoppingList = viewModel::addToShoppingList,
+        groupedByLocation = viewModel.groupedByLocation.collectAsStateWithLifecycle().value,
+        onGroupedByLocationChange = viewModel::setGroupedByLocation,
+        sort = viewModel.sort.collectAsStateWithLifecycle().value,
+        onSortChange = viewModel::setSort
     )
 }
 
