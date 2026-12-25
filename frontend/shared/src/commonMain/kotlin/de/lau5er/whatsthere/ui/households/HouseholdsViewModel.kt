@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.households
 
+import de.lau5er.whatsthere.data.orThrow
 import de.lau5er.whatsthere.data.resultOf
 import de.lau5er.whatsthere.resources.*
 import androidx.lifecycle.ViewModel
@@ -56,11 +57,11 @@ class HouseholdsViewModel : ViewModel() {
         SyncScheduler.enqueueOneTime() // members and lists as they are now
     }
 
-    fun createHousehold(name: String) = online { app.households.create(name).getOrThrow() }
-    fun join(code: String) = online { app.households.join(code).getOrThrow() }
-    fun rename(id: String, name: String) = online { app.households.rename(id, name).getOrThrow() }
-    fun leave(id: String) = online { app.households.leave(id).getOrThrow() }
-    fun setRestockList(householdId: String, listId: String?) = online { app.households.setRestockList(householdId, listId).getOrThrow() }
+    fun createHousehold(name: String) = online { app.households.create(name).orThrow() }
+    fun join(code: String) = online { app.households.join(code).orThrow() }
+    fun rename(id: String, name: String) = online { app.households.rename(id, name).orThrow() }
+    fun leave(id: String) = online { app.households.leave(id).orThrow() }
+    fun setRestockList(householdId: String, listId: String?) = online { app.households.setRestockList(householdId, listId).orThrow() }
     fun createInvite(id: String) = online(syncAfter = false) { invite.value = app.households.invite(id).getOrThrow() }
     fun createList(name: String, householdId: String?) = offline { app.lists.create(name, householdId) }
 

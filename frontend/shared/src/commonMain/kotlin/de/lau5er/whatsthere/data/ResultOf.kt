@@ -12,3 +12,8 @@ inline fun <T> resultOf(block: () -> T): Result<T> = try {
 } catch (e: Exception) {
     Result.failure(e)
 }
+
+// For calls made only for their effect: rethrows the failure, ignores the value.
+fun Result<*>.orThrow() {
+    exceptionOrNull()?.let { throw it }
+}

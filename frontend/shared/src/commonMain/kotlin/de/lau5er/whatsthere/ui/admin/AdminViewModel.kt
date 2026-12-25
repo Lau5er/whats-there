@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.admin
 
+import de.lau5er.whatsthere.data.orThrow
 import de.lau5er.whatsthere.network.model.InviteResponse
 import de.lau5er.whatsthere.network.model.FailedLoginDto
 import de.lau5er.whatsthere.data.resultOf
@@ -43,7 +44,7 @@ class AdminViewModel : ViewModel() {
     }
 
     fun createUser(username: String, password: String, isAdmin: Boolean, householdId: String?) = launch {
-        repo.createUser(username, password, isAdmin, householdId).getOrThrow()
+        repo.createUser(username, password, isAdmin, householdId).orThrow()
         reload()
     }
 

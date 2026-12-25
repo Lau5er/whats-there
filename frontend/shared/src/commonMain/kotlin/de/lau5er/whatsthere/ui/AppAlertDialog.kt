@@ -29,5 +29,6 @@ fun AppAlertDialog(
         title = title,
         text = text
     )
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // Fails while the content is not attached yet; then Escape works after the first click.
+    LaunchedEffect(Unit) { val _ = runCatching { focus.requestFocus() } }
 }

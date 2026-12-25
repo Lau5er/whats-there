@@ -34,7 +34,7 @@ val appVersionName = providers.gradleProperty("appVersionName").orNull ?: "dev-$
 // GitHub repository whose releases the opt-in update check looks at; forks set their own.
 val updateRepo = providers.gradleProperty("updateRepo").orNull ?: "Lau5er/whats-there"
 
-val generateBuildInfo by tasks.registering {
+val generateBuildInfo = tasks.register("generateBuildInfo") {
     val out = generatedBuildInfoDir
     val version = appVersionName
     val repo = updateRepo
@@ -126,7 +126,7 @@ kotlin {
             implementation(libs.ktor.client.js)
             implementation(libs.kotlinx.browser)
             // SQLite in a web worker (stored in the browser's private file system) and barcode detection.
-            implementation(npm("@whatsthere/web", file("web")))
+            npm("@whatsthere/web", file("web"))
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)
@@ -186,7 +186,7 @@ tasks.matching { it.name.endsWith("ArtProfile") }.configureEach {
 }
 
 // Yarn copies the local npm package (web/) only once; keep its files current for every web build.
-val syncWebHelpers by tasks.registering(Copy::class) {
+val syncWebHelpers = tasks.register<Copy>("syncWebHelpers") {
     from("web") { include("*.js", "package.json") }
     into(rootProject.layout.buildDirectory.dir("wasm/node_modules/@whatsthere/web"))
     mustRunAfter(":kotlinWasmNpmInstall")
