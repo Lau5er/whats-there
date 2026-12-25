@@ -11,4 +11,6 @@ public sealed class GeoapifyOptions
     // Relative paths are resolved against the content root. Tiles may be cached per Geoapify's terms.
     public string TileCacheDir { get; set; } = "tile-cache";
     public int TileCacheDays { get; set; } = 30;
+    // Upper bound for the tile cache; the oldest tiles go first when it is exceeded.
+    public int TileCacheMaxMegabytes { get; set; } = 500;
 }

@@ -159,6 +159,7 @@ backup first.
 | `Jwt__Key` | yes | Signs login tokens; at least 32 characters (`openssl rand -base64 48`) |
 | `OpenFoodFacts__UserAgent` | yes | Your contact, as Open Food Facts asks of API clients |
 | `Geoapify__ApiKey` | no | Address search and the store map; the key never leaves the server |
+| `Geoapify__TileCacheMaxMegabytes` | no | Size limit of the map tile cache (default 500); the oldest tiles go first |
 | `PORT` | no | Host port, default 8080 |
 | `BIND_ADDRESS` | no | `127.0.0.1` (default, proxy on the same machine) or `0.0.0.0` (proxy/tunnel elsewhere) |
 
