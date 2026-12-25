@@ -304,4 +304,52 @@ public sealed class HttpSecurityTest : IAsyncLifetime
             Assert.Equal(HttpStatusCode.Unauthorized, (await proxy.SendAsync(request, Ct)).StatusCode);
         }
     }
+
+    private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00];
+
+    private static HttpRequestMessage Upload(Guid household, string token, byte[] data, string type = "image/jpeg")
+    {
+        var request = Request(HttpMethod.Post, $"/api/v1/households/{household}/photos", token);
+        request.Content = new ByteArrayContent(data);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue(type);
+        return request;
+    }
+
+    private static async Task<JsonElement> SyncAsync(HttpClient client, string token, object pantryOp) =>
+        await (await client.SendAsync(Request(HttpMethod.Post, "/api/v1/sync", token, new { cursor = 0, pantryItemOps = new[] { pantryOp } }), Ct))
+            .Content.ReadFromJsonAsync<JsonElement>(Ct);
+
+    [Fact]
+    public async Task PhotosAreForTheirHouseholdOnly()
+    {
+        var (client, anna, mallory, household) = await SetUpAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(Upload(household, mallory, Jpeg), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(Upload(household, anna, "<svg/>"u8.ToArray(), "image/svg+xml"), Ct)).StatusCode);
+
+        var uploaded = await client.SendAsync(Upload(household, anna, Jpeg), Ct);
+        Assert.Equal(HttpStatusCode.Created, uploaded.StatusCode);
+        var url = (await uploaded.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("url").GetString()!;
+
+        var shown = await client.SendAsync(Request(HttpMethod.Get, url, anna), Ct);
+        Assert.Equal("image/jpeg", shown.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(Jpeg, await shown.Content.ReadAsByteArrayAsync(Ct));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(Request(HttpMethod.Get, url, mallory), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(Request(HttpMethod.Get, url, null), Ct)).StatusCode);
+
+        // Mallory cannot borrow it for an item of her own household by its URL.
+        var me = await (await client.SendAsync(Request(HttpMethod.Get, "/api/v1/me", mallory), Ct)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var malloryHousehold = me.GetProperty("households")[0].GetProperty("id").GetGuid();
+        var borrowed = await SyncAsync(client, mallory, new { opId = Guid.NewGuid(), id = Guid.NewGuid(), householdId = malloryHousehold,
+            name = "Stolen", imageUrl = url, fields = new[] { "householdId", "name", "imageUrl" } });
+        Assert.Equal(1, borrowed.GetProperty("rejectedOpIds").GetArrayLength());
+
+        // On Anna's item it sticks; removing it from the item deletes the photo.
+        var item = Guid.NewGuid();
+        var added = await SyncAsync(client, anna, new { opId = Guid.NewGuid(), id = item, householdId = household,
+            name = "Screws M4", imageUrl = url, fields = new[] { "householdId", "name", "imageUrl" } });
+        Assert.Equal(0, added.GetProperty("rejectedOpIds").GetArrayLength());
+        Assert.Contains(added.GetProperty("pantryItems").EnumerateArray(), p => p.GetProperty("imageUrl").GetString() == url);
+        await SyncAsync(client, anna, new { opId = Guid.NewGuid(), id = item, imageUrl = (string?)null, fields = new[] { "imageUrl" } });
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(Request(HttpMethod.Get, url, anna), Ct)).StatusCode);
+    }
 }

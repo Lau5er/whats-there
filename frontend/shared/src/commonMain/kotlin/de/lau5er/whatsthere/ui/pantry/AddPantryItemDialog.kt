@@ -97,7 +97,8 @@ fun EditPantryItemDialog(
     stores: List<StoreWithLocations>,
     onConfirm: (String, Int, Int?, String?, String?) -> Unit,
     onDismiss: () -> Unit,
-    onScanBarcode: () -> Unit = {}
+    onScanBarcode: () -> Unit = {},
+    photos: ItemPhotoActions = ItemPhotoActions()
 ) {
     val form = remember(item.id) {
         PantryItemForm(item.name, item.quantity.toString(), item.targetQuantity?.toString().orEmpty(), item.storeId, item.location)
@@ -109,7 +110,10 @@ fun EditPantryItemDialog(
                 Text(stringResource(if (item.barcode == null) Res.string.scan_to_link else Res.string.scan_to_replace))
             }
         }
-    ) { PantryNameField(form) }
+    ) {
+        ItemPhotoSection(item, photos)
+        PantryNameField(form)
+    }
 }
 
 // The fields both dialogs share, below [header] (what is known about the product, the name).

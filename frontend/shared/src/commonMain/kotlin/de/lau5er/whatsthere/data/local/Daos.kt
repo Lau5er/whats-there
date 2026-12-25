@@ -114,6 +114,10 @@ interface PantryItemDao {
     @Query("SELECT * FROM pantry_items WHERE id = :id")
     suspend fun getById(id: String): PantryItemEntity?
 
+    // Items with a photo of the household's own, to show it on matching shopping items as well.
+    @Query("SELECT * FROM pantry_items WHERE isDeleted = 0 AND imageUrl LIKE '/api/v1/photos/%'")
+    fun observeWithOwnPhotos(): Flow<List<PantryItemEntity>>
+
     @Query(
         """
         SELECT * FROM pantry_items

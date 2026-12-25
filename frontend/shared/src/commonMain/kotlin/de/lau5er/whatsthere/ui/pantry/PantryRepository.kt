@@ -90,6 +90,11 @@ class PantryRepository(
         ))
     }
 
+    // An uploaded photo, or null to go back to the product picture (if the item has a barcode).
+    suspend fun setImageUrl(id: String, imageUrl: String?) = withContext(ioDispatcher) {
+        outbox.submit(PantryItemOp(opId = newOpId(), id = id, fields = listOf("imageUrl"), imageUrl = imageUrl))
+    }
+
     suspend fun deleteItem(id: String) = withContext(ioDispatcher) {
         outbox.submit(PantryItemOp(opId = newOpId(), id = id, delete = true))
     }

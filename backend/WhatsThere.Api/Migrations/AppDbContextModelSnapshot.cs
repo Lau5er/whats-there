@@ -224,6 +224,33 @@ namespace WhatsThere.Api.Migrations
                     b.ToTable("Invites");
                 });
 
+            modelBuilder.Entity("WhatsThere.Api.Models.ItemPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HouseholdId");
+
+                    b.ToTable("ItemPhotos");
+                });
+
             modelBuilder.Entity("WhatsThere.Api.Models.KnownDevice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -645,6 +672,17 @@ namespace WhatsThere.Api.Migrations
                         .HasForeignKey("HouseholdId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("WhatsThere.Api.Models.ItemPhoto", b =>
+                {
+                    b.HasOne("WhatsThere.Api.Models.Household", "Household")
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Household");
                 });
 
             modelBuilder.Entity("WhatsThere.Api.Models.KnownDevice", b =>

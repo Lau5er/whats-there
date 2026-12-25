@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addPantryItem, button, serverPantry, tap, text, textbox, waitForHousehold } from './helpers';
+import { addPantryItem, apiToken, button, serverPantry, tap, text, textbox, waitForHousehold } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -60,4 +60,29 @@ test('the account and the administration are one tap from the menu', async ({ pa
   await tap(page, menuItem('Verwaltung'));
   // Your own role cannot be changed: one admin always remains.
   await expect(page.getByRole('switch', { name: 'Admin: e2e' })).toBeDisabled();
+});
+
+// A 2x2 PNG, as a phone gallery would offer (the app turns it into a small JPEG).
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGM4UaEBRAwQCgAp7gWhjAnOiAAAAABJRU5ErkJggg==', 'base64');
+
+test('a photo of an item without barcode is uploaded, shown and synced', async ({ page }) => {
+  await addPantryItem(page, 'E2E-Schrauben');
+  await tap(page, page.getByRole('button', { name: 'Eintrag bearbeiten' }).last());
+  const chooser = page.waitForEvent('filechooser');
+  const shown = page.waitForResponse(r => r.url().includes('/api/v1/photos/') && r.request().method() === 'GET', { timeout: 30_000 });
+  await tap(page, button(page, 'Foto auswählen'));
+  await (await chooser).setFiles({ name: 'screws.png', mimeType: 'image/png', buffer: PNG });
+
+  // Loaded with the sign-in (the photo is only for the household), as the JPEG the app made.
+  const photo = await shown;
+  expect(photo.status()).toBe(200);
+  expect(photo.headers()['content-type']).toBe('image/jpeg');
+  await expect(button(page, 'Foto entfernen')).toBeVisible();
+
+  const token = await apiToken(page);
+  const imageOf = async () => {
+    const sync = await (await page.request.post('/api/v1/sync', { data: { cursor: 0 }, headers: { Authorization: `Bearer ${token}` } })).json();
+    return (sync.pantryItems as { name: string; imageUrl?: string }[]).find(p => p.name === 'E2E-Schrauben')?.imageUrl ?? '';
+  };
+  await expect.poll(imageOf, { timeout: 30_000 }).toMatch(/^\/api\/v1\/photos\//);
 });

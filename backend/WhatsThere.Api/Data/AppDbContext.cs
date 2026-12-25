@@ -22,10 +22,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<SyncState> SyncState => Set<SyncState>();
     public DbSet<FailedLogin> FailedLogins => Set<FailedLogin>();
     public DbSet<KnownDevice> KnownDevices => Set<KnownDevice>();
+    public DbSet<ItemPhoto> ItemPhotos => Set<ItemPhoto>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<KnownDevice>().HasIndex(d => new { d.UserId, d.KeyHash }).IsUnique();
+        modelBuilder.Entity<ItemPhoto>().HasIndex(p => p.HouseholdId);
         modelBuilder.Entity<User>(entity =>
         {
             // "Anna" and "anna" are the same login: comparisons and the unique index ignore case

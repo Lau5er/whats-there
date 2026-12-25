@@ -403,4 +403,9 @@
     <string name="permissions_allowed">Erlaubt</string>
     <string name="permissions_done">Fertig</string>
     <string name="permissions_title">Kurz einrichten</string>
+    <string name="take_photo">Foto aufnehmen</string>
+    <string name="choose_photo">Foto auswählen</string>
+    <string name="remove_photo">Foto entfernen</string>
+    <string name="photo_failed">Das Foto konnte nicht gelesen werden.</string>
+    <string name="photo_needs_https">Die Kamera geht nur, wenn die Seite über HTTPS geöffnet ist. „Foto auswählen“ geht trotzdem.</string>
 </resources>
