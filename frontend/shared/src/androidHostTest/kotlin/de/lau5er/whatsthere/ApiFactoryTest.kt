@@ -73,6 +73,24 @@ class ApiFactoryTest {
     }
 
     @Test
+    fun anotherTabsRefreshKeepsTheSession() = runBlocking {
+        val api = api { request ->
+            when {
+                // The other tab won the race: the server already rotated refresh-1, and its new pair is saved.
+                request.url.encodedPath == "/api/v1/auth/refresh" -> {
+                    session.saveTokens("tab-access", "refresh-2")
+                    respond("", HttpStatusCode.Unauthorized)
+                }
+                request.headers[HttpHeaders.Authorization] == "Bearer tab-access" -> respond(me, HttpStatusCode.OK, json)
+                else -> respond("", HttpStatusCode.Unauthorized)
+            }
+        }
+        assertTrue(api.accountApi().getMe().isSuccessful)
+        assertEquals("tab-access", session.accessToken)
+        assertEquals("refresh-2", session.refreshToken)
+    }
+
+    @Test
     fun networkErrorDuringRefreshKeepsTheSession() = runBlocking {
         val api = api { request ->
             if (request.url.encodedPath == "/api/v1/auth/refresh") throw IOException("offline")
@@ -81,6 +99,18 @@ class ApiFactoryTest {
         val result = runCatching { api.accountApi().getMe() }
         assertTrue(result.exceptionOrNull() is IOException)
         assertEquals("old-access", session.accessToken)
+    }
+
+    @Test
+    fun serverDownDuringRefreshKeepsTheSession() = runBlocking {
+        val api = api { request ->
+            if (request.url.encodedPath == "/api/v1/auth/refresh") respond("<html>Bad gateway</html>", HttpStatusCode.BadGateway)
+            else respond("", HttpStatusCode.Unauthorized)
+        }
+        val result = runCatching { api.accountApi().getMe() }
+        assertTrue(result.exceptionOrNull() is IOException)
+        assertEquals("old-access", session.accessToken)
+        assertEquals("refresh-1", session.refreshToken)
     }
 
     @Test

@@ -18,6 +18,8 @@ import io.ktor.client.plugins.plugin
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.io.IOException
 import kotlinx.coroutines.sync.withLock
@@ -55,18 +57,31 @@ class ApiFactory(private val sessionStore: SessionStore, private val engine: Htt
     }
 
     private suspend fun refreshTokens(): String? {
-        val refresh = sessionStore.refreshToken ?: run {
-            sessionStore.clearTokens()
-            return null
+        val refresh = sessionStore.refreshToken ?: return signedOut()
+        // Network errors propagate; only a rejected refresh token signs the user out. A server that is down
+        // or restarting (502/503 from a proxy such as Cloudflare) is no reason to drop the session.
+        val response = authApi().refreshToken(RefreshRequest(refresh))
+        if (!response.isSuccessful && response.code() != HttpStatusCode.Unauthorized.value) {
+            throw IOException("Token refresh failed: HTTP ${response.code()}")
         }
-        // Network errors propagate; only a rejected refresh token signs the user out.
-        val tokens = authApi().refreshToken(RefreshRequest(refresh)).bodyOrNull() ?: run {
-            sessionStore.clearTokens()
-            return null
-        }
+        val tokens = response.bodyOrNull() ?: return afterRejected(refresh)
         sessionStore.saveTokens(tokens.accessToken, tokens.refreshToken)
         return tokens.accessToken
     }
+
+    // Rejected because another browser tab (same stored tokens) used it a moment earlier: take its new pair.
+    private suspend fun afterRejected(refresh: String): String? =
+        sessionStore.tokensReplacing(refresh)
+            ?: run { delay(OTHER_TAB_WAIT); sessionStore.tokensReplacing(refresh) }
+            ?: signedOut()
+
+    private fun signedOut(): String? {
+        sessionStore.clearTokens()
+        return null
+    }
+
+    // The access token saved by someone else after `refresh` was replaced, or null if nothing changed.
+    private fun SessionStore.tokensReplacing(refresh: String) = accessToken?.takeIf { refreshToken != refresh }
 
     private val baseUrl get() = sessionStore.serverUrl.trimEnd('/')
 
@@ -93,3 +108,6 @@ class ApiFactory(private val sessionStore: SessionStore, private val engine: Htt
         }
     }
 }
+
+// Long enough for another tab's refresh response to arrive and be saved.
+private val OTHER_TAB_WAIT = 2.seconds

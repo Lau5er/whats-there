@@ -364,6 +364,9 @@ namespace WhatsThere.Api.Migrations
                     b.Property<bool>("IsRevoked")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("ReplacedById")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("TEXT");
 

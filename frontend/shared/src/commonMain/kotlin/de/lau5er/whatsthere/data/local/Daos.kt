@@ -210,7 +210,9 @@ interface SyncDao {
     @Query("SELECT cursor FROM sync_meta WHERE id = 1")
     suspend fun cursor(): Long?
 
-    @Upsert
+    // A plain INSERT OR REPLACE: @Upsert tries INSERT first, and the web's SQLite logs that expected
+    // conflict as an error in the console on every sync.
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun setMeta(meta: SyncMetaEntity)
 }
 
