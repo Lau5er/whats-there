@@ -353,7 +353,7 @@
     <string name="failed_login_blocked">gesperrt: zu viele Versuche</string>
     <string name="security_channel">Sicherheit</string>
     <string name="security_alert_title">Wiederholte Fehlanmeldungen</string>
-    <string name="security_alert_text">Mehrere falsche Anmeldungen kurz hintereinander: %1$s. Benutzernamen mit 5 Fehlversuchen sind 15 Minuten gesperrt.</string>
+    <string name="security_alert_text">Mehrere falsche Anmeldungen kurz hintereinander: %1$s. Benutzernamen mit 5 Fehlversuchen sind auf noch nicht genutzten Geräten 15 Minuten gesperrt.</string>
     <string name="security_alert_show">Ansehen</string>
     <string name="camera_needs_https">Die Kamera geht nur, wenn die Seite über HTTPS geöffnet ist. Ohne Barcode eintragen geht trotzdem.</string>
     <string name="copy">Kopieren</string>
@@ -376,4 +376,5 @@
     <string name="exit_app_text">Deine Listen bleiben, wie sie sind; Änderungen werden im Hintergrund synchronisiert.</string>
     <string name="exit_app">Schließen</string>
     <string name="unlock">Sperre aufheben</string>
+    <string name="err_no_connection">Keine Verbindung zum Server. Bitte versuch es erneut, sobald du online bist.</string>
 </resources>

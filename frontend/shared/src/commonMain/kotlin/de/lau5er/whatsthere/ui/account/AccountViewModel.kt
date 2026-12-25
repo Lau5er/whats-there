@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.account
 
+import de.lau5er.whatsthere.ui.userMessage
 import de.lau5er.whatsthere.network.AuthRepository
 import de.lau5er.whatsthere.data.orThrow
 import androidx.lifecycle.ViewModel
@@ -42,7 +43,7 @@ class AccountViewModel : ViewModel() {
     fun changePassword(current: String, new: String) = report(Res.string.password_changed) {
         app.households.changePassword(current, new).orThrow()
         val username = checkNotNull(app.session.username) { "Not signed in" }
-        AuthRepository(app.session, app.api).login(username, new).orThrow()
+        app.auth.login(username, new).orThrow()
     }
 
     fun export(target: FileTarget) = report(Res.string.export_done) {
@@ -51,7 +52,7 @@ class AccountViewModel : ViewModel() {
 
     // Needs the server; [onSignedOut] then clears this device like a normal logout.
     fun signOutEverywhere(onSignedOut: () -> Unit) = viewModelScope.launch {
-        AuthRepository(app.session, app.api).signOutEverywhere()
+        app.auth.signOutEverywhere()
             .onSuccess { onSignedOut() }
             .onFailure { _messages.send(getString(Res.string.try_again_later)) }
     }
@@ -62,7 +63,7 @@ class AccountViewModel : ViewModel() {
     private fun report(done: StringResource, action: suspend () -> Unit) = viewModelScope.launch {
         resultOf { action() }
             .onSuccess { _messages.send(getString(done)) }
-            .onFailure { _messages.send(it.message ?: getString(Res.string.try_again_later)) }
+            .onFailure { _messages.send(it.userMessage()) }
     }
 
     private companion object {

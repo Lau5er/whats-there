@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.shopping
 
+import de.lau5er.whatsthere.ui.userMessage
 import de.lau5er.whatsthere.data.resultOf
 import de.lau5er.whatsthere.resources.*
 import androidx.lifecycle.ViewModel
@@ -158,7 +159,7 @@ class ShoppingListViewModel : ViewModel() {
                 operation()
                 SyncScheduler.enqueueOneTime()
             }.onFailure { e ->
-                _messages.send(str(Res.string.error_with_reason, str(failure), e.message ?: str(Res.string.try_again_later)))
+                _messages.send(str(Res.string.error_with_reason, str(failure), e.userMessage()))
             }
         }
     }

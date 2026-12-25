@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.data
 
+import de.lau5er.whatsthere.data.local.clearAll
+import de.lau5er.whatsthere.network.AuthRepository
 import de.lau5er.whatsthere.data.local.AppDatabase
 import de.lau5er.whatsthere.data.local.CheckoffEventEntity
 import de.lau5er.whatsthere.data.local.HouseholdEntity
@@ -21,6 +23,8 @@ class AppContainer private constructor() {
     val session = SessionStore()
     val db = AppDatabase.create()
     val api = ApiFactory(session)
+    // Sign-in and session; a different account signing in wipes the local database first.
+    val auth by lazy { AuthRepository(session, api) { db.maintenanceDao().clearAll() } }
     val outbox = Outbox(db) { session.userId }
     val shopping = ShoppingListRepository(db, outbox)
     val lists = ShoppingListsRepository(db, outbox)

@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.admin
 
+import de.lau5er.whatsthere.ui.userMessage
 import de.lau5er.whatsthere.data.orThrow
 import de.lau5er.whatsthere.network.model.InviteResponse
 import de.lau5er.whatsthere.network.model.FailedLoginDto
@@ -76,7 +77,7 @@ class AdminViewModel : ViewModel() {
         resultOf {
             action()
         }.onFailure { e ->
-            _messages.send(e.message ?: getString(Res.string.try_again_later))
+            _messages.send(e.userMessage())
         }
     }
 }

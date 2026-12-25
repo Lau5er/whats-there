@@ -94,9 +94,7 @@ fun App() {
             val navController = rememberNavController()
             val storeViewModel = viewModel { StoreViewModel() }
             val stores by storeViewModel.stores.collectAsStateWithLifecycle()
-            val authRepository = remember {
-                AuthRepository(appContainer.session, appContainer.api) { appContainer.db.maintenanceDao().clearAll() }
-            }
+            val authRepository = appContainer.auth
             val session = remember { SessionState(authRepository) }
             val scope = rememberCoroutineScope()
             var shoppingStoreFilter by remember { mutableStateOf<String?>(null) }

@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.households
 
+import de.lau5er.whatsthere.ui.userMessage
 import de.lau5er.whatsthere.data.orThrow
 import de.lau5er.whatsthere.data.resultOf
 import de.lau5er.whatsthere.resources.*
@@ -53,7 +54,7 @@ class HouseholdsViewModel : ViewModel() {
     val invite = MutableStateFlow<InviteResponse?>(null)
 
     init {
-        viewModelScope.launch { resultOf { AuthRepository(app.session, app.api).refreshProfile() } }
+        viewModelScope.launch { resultOf { app.auth.refreshProfile() } }
         SyncScheduler.enqueueOneTime() // members and lists as they are now
     }
 
@@ -75,7 +76,7 @@ class HouseholdsViewModel : ViewModel() {
             action()
             if (syncAfter) app.sync.sync()
         }.onFailure { e ->
-            _messages.send(e.message ?: getString(Res.string.try_again_later))
+            _messages.send(e.userMessage())
         }
     }
 
@@ -84,7 +85,7 @@ class HouseholdsViewModel : ViewModel() {
             action()
             SyncScheduler.enqueueOneTime()
         }.onFailure { e ->
-            _messages.send(e.message ?: getString(Res.string.try_again_later))
+            _messages.send(e.userMessage())
         }
     }
 }

@@ -353,7 +353,7 @@
     <string name="failed_login_blocked">blocked: too many attempts</string>
     <string name="security_channel">Security</string>
     <string name="security_alert_title">Repeated failed sign-ins</string>
-    <string name="security_alert_text">Several wrong sign-ins in a short time: %1$s. Usernames with 5 failures are locked for 15 minutes.</string>
+    <string name="security_alert_text">Several wrong sign-ins in a short time: %1$s. Usernames with 5 failures are locked for 15 minutes on devices they have not used before.</string>
     <string name="security_alert_show">Show</string>
     <string name="camera_needs_https">The camera only works when the page is opened via HTTPS. You can still add items without a barcode.</string>
     <string name="copy">Copy</string>
@@ -376,4 +376,5 @@
     <string name="exit_app_text">Your lists stay as they are; changes are synced in the background.</string>
     <string name="exit_app">Close</string>
     <string name="unlock">Lift lock</string>
+    <string name="err_no_connection">No connection to the server. Please try again when you are online.</string>
 </resources>
