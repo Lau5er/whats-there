@@ -182,6 +182,20 @@ public sealed class HttpSecurityTest : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GuessingTheCurrentPasswordIsLimited()
+    {
+        var client = ClientFrom("203.0.113.9");
+        var anna = await TokenAsync(client, "/api/v1/auth/register",
+            new { username = "anna", password = "password123", householdName = "Home", listName = "List" });
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < 11; i++)
+            statuses.Add((await client.SendAsync(Request(HttpMethod.Post, "/api/v1/me/password", anna,
+                new { currentPassword = $"guess-{i}", newPassword = "new-password-1" }), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, statuses[0]);
+        Assert.Equal(HttpStatusCode.TooManyRequests, statuses[^1]);
+    }
+
+    [Fact]
     public async Task OtherPeoplesHouseholdsAreOffLimits()
     {
         var (client, anna, mallory, annas) = await SetUpAsync();

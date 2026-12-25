@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.account
 
+import de.lau5er.whatsthere.resources.full_sync_hint
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +87,12 @@ fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit, onLogoutClick
                     AccountRow(Icons.Default.FileDownload, stringResource(Res.string.export_data)) {
                         saveExport("whats-there-${today()}.csv")
                     }
-                    AccountRow(Icons.Default.Sync, stringResource(Res.string.full_sync), busy = isSyncing) {
+                    AccountRow(
+                        Icons.Default.Sync,
+                        stringResource(Res.string.full_sync),
+                        supporting = stringResource(Res.string.full_sync_hint),
+                        busy = isSyncing
+                    ) {
                         if (!isSyncing) viewModel.fullSync()
                     }
                     HorizontalDivider()

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using WhatsThere.Api.Data;
 using WhatsThere.Api.Models;
@@ -60,6 +61,8 @@ public class AccountController(AppDbContext db) : AccountControllerBase
         }).ToList());
     }
 
+    // Limited like the login: a stolen access token must not allow guessing the current password.
+    [EnableRateLimiting("auth")]
     public override async Task<IActionResult> ChangePassword(ChangePasswordRequest body)
     {
         var ct = HttpContext.RequestAborted;

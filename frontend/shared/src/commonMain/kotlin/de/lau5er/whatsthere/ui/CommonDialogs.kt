@@ -70,11 +70,14 @@ fun ChangePasswordDialog(onDismiss: () -> Unit, onConfirm: (current: String, new
     var new by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
     val mismatch = passwordsMismatch(new, repeat)
+    val canSubmit = current.isNotBlank() && new.length >= MIN_PASSWORD_LENGTH && repeat == new
+    val submit = { if (canSubmit) onConfirm(current, new) }
     AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.change_password)) },
         text = {
-            Column {
+            // Enter (web) or Done on the last field submits, like every other form.
+            Column(Modifier.submitOnEnter(canSubmit, submit)) {
                 PasswordField(
                     current,
                     { current = it },
@@ -88,15 +91,18 @@ fun ChangePasswordDialog(onDismiss: () -> Unit, onConfirm: (current: String, new
                 )
                 PasswordField(
                     repeat, { repeat = it }, stringResource(Res.string.password_repeat), Modifier.fillMaxWidth(),
-                    supportingText = if (mismatch) stringResource(Res.string.passwords_differ) else null, isError = mismatch
+                    supportingText = if (mismatch) stringResource(Res.string.passwords_differ) else null, isError = mismatch,
+                    onDone = submit
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(current, new) }, enabled = current.isNotBlank() && new.length >= 8 && repeat == new) {
+            TextButton(onClick = submit, enabled = canSubmit) {
                 Text(stringResource(Res.string.ok))
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }
     )
 }
+
+private const val MIN_PASSWORD_LENGTH = 8 // as on the server

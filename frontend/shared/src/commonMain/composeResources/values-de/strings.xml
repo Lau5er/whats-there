@@ -364,4 +364,5 @@
     <string name="admin_role_of">Admin: %1$s</string>
     <string name="locked_until">Nach mehreren falschen Passwörtern gesperrt bis %1$s</string>
     <string name="err_try_again_at">Zu viele Versuche. Bitte versuche es ab %1$s wieder.</string>
+    <string name="full_sync_hint">Lädt alles neu vom Server</string>
 </resources>

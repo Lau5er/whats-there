@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.ui.account
 
+import de.lau5er.whatsthere.network.AuthRepository
+import de.lau5er.whatsthere.data.orThrow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.lau5er.whatsthere.data.AppContainer
@@ -35,8 +37,12 @@ class AccountViewModel : ViewModel() {
     val isSyncing: StateFlow<Boolean> = SyncScheduler.isManualSyncRunning
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
+    // The server signs out every device on a password change, this one too: sign in again right away,
+    // or the app would drop the session (and unsynced changes) when its access token runs out.
     fun changePassword(current: String, new: String) = report(Res.string.password_changed) {
-        app.households.changePassword(current, new).getOrThrow()
+        app.households.changePassword(current, new).orThrow()
+        val username = checkNotNull(app.session.username) { "Not signed in" }
+        AuthRepository(app.session, app.api).login(username, new).orThrow()
     }
 
     fun export(target: FileTarget) = report(Res.string.export_done) {

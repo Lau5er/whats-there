@@ -364,4 +364,5 @@
     <string name="admin_role_of">Admin: %1$s</string>
     <string name="locked_until">Locked until %1$s after repeated wrong passwords</string>
     <string name="err_try_again_at">Too many attempts. Please try again from %1$s.</string>
+    <string name="full_sync_hint">Loads everything again from the server</string>
 </resources>
