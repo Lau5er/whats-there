@@ -1,5 +1,10 @@
 package de.lau5er.whatsthere.data
 
+import de.lau5er.whatsthere.resources.err_request_failed
+import de.lau5er.whatsthere.resources.err_not_found
+import de.lau5er.whatsthere.resources.err_forbidden
+import de.lau5er.whatsthere.resources.Res
+import org.jetbrains.compose.resources.getString
 import de.lau5er.whatsthere.network.model.SetAdminRequest
 import de.lau5er.whatsthere.ioDispatcher
 import io.ktor.http.HttpStatusCode
@@ -67,13 +72,11 @@ class HouseholdRepository(private val api: ApiFactory, private val session: Sess
     }
 
     private suspend fun errorMessage(response: HttpResponse<*>): String {
-        val title = resultOf {
-            ApiJson.decodeFromString(ErrorResponse.serializer(), response.errorText()).title
-        }.getOrNull()
-        return title ?: when (response.code()) {
-            HttpStatusCode.Forbidden.value -> "Only admins can do that"
-            HttpStatusCode.NotFound.value -> "Not found or not allowed"
-            else -> "Request failed: HTTP ${response.code()}"
+        val error = resultOf { ApiJson.decodeFromString(ErrorResponse.serializer(), response.errorText()) }.getOrNull()
+        return apiErrorText(error?.code) ?: error?.title ?: when (response.code()) {
+            HttpStatusCode.Forbidden.value -> getString(Res.string.err_forbidden)
+            HttpStatusCode.NotFound.value -> getString(Res.string.err_not_found)
+            else -> getString(Res.string.err_request_failed, response.code())
         }
     }
 }

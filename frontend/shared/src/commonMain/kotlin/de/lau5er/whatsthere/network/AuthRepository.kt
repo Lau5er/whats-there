@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.network
 
+import de.lau5er.whatsthere.network.model.ErrorResponse
 import de.lau5er.whatsthere.ioDispatcher
 import de.lau5er.whatsthere.data.resultOf
 import io.ktor.http.HttpStatusCode
@@ -91,10 +92,16 @@ class AuthRepository(
         }
 
     // The server answers 400 with field errors (validation) or a title (business rule).
-    private fun registrationProblem(body: String): AuthException.Reason = when {
-        "\"Username\"" in body || "Username must" in body -> AuthException.Reason.USERNAME_INVALID
-        "\"Password\"" in body || "Password must" in body -> AuthException.Reason.PASSWORD_INVALID
-        else -> AuthException.Reason.INVITE_INVALID
+    // By the server's error code; older servers only sent English text.
+    private fun registrationProblem(body: String): AuthException.Reason {
+        val code = resultOf { ApiJson.decodeFromString(ErrorResponse.serializer(), body).code }.getOrNull()
+        fun means(expected: String, field: String) =
+            code == expected || code == null && ("\"$field\"" in body || "$field must" in body)
+        return when {
+            means("username_invalid", "Username") -> AuthException.Reason.USERNAME_INVALID
+            means("password_invalid", "Password") -> AuthException.Reason.PASSWORD_INVALID
+            else -> AuthException.Reason.INVITE_INVALID
+        }
     }
 
     // A reset server or another account must not inherit this device's data or sync cursor.

@@ -1720,6 +1720,15 @@ namespace WhatsThere.Generated
     public partial class ErrorResponse
     {
 
+        /// <summary>
+        /// Stable reason for the apps to show in the user's language (the title is English, for logs):
+        /// <br/>username_invalid, password_invalid, username_taken, invite_invalid, current_password_wrong,
+        /// <br/>cannot_delete_self, cannot_change_own_role, unknown_household, list_not_shared, barcode_invalid.
+        /// <br/>
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("code", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Code { get; set; }
+
         [Newtonsoft.Json.JsonProperty("type", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string Type { get; set; }
 

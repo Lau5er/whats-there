@@ -1,3 +1,4 @@
+using WhatsThere.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WhatsThere.Api.Services.Products;
@@ -14,7 +15,7 @@ public partial class ProductController(
     {
         // EAN/UPC only (as in openapi.yaml): anything else is not worth a request to Open Food Facts.
         if (!BarcodePattern().IsMatch(barcode))
-            return BadRequest(new ErrorResponse { Title = "A barcode has 8 to 14 digits", Status = 400 });
+            return BadRequest(ApiErrors.Of("barcode_invalid", "A barcode has 8 to 14 digits"));
         foreach (var strategy in lookupStrategies)
         {
             var product = await strategy.FindAsync(barcode, HttpContext.RequestAborted);

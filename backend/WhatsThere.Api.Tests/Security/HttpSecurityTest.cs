@@ -204,6 +204,19 @@ public sealed class HttpSecurityTest : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ErrorsCarryACodeTheAppsTranslate()
+    {
+        var client = ClientFrom("10.0.0.8");
+        var anna = await TokenAsync(client, "/api/v1/auth/register", new { username = "anna", password = "password123", householdName = "Home", listName = "List" });
+        var wrong = await client.SendAsync(Request(HttpMethod.Post, "/api/v1/me/password", anna,
+            new { currentPassword = "not-my-password", newPassword = "new-password-1" }), Ct);
+        Assert.Equal("current_password_wrong", (await wrong.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+        var taken = await client.PostAsJsonAsync("/api/v1/auth/register", new { username = "anna", password = "password123", inviteCode = "X" }, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, taken.StatusCode);
+        Assert.Equal("username_taken", (await taken.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task SigningOutEverywhereEndsEverySessionAtOnce()
     {
         var client = ClientFrom("10.0.0.7");

@@ -377,4 +377,13 @@
     <string name="exit_app">Schließen</string>
     <string name="unlock">Sperre aufheben</string>
     <string name="err_no_connection">Keine Verbindung zum Server. Bitte versuch es erneut, sobald du online bist.</string>
+    <string name="err_current_password_wrong">Das aktuelle Passwort ist falsch.</string>
+    <string name="err_cannot_delete_self">Dein eigenes Konto kannst du hier nicht löschen.</string>
+    <string name="err_cannot_change_own_role">Deine eigene Admin-Rolle kannst du nicht ändern.</string>
+    <string name="err_unknown_household">Diesen Haushalt gibt es nicht mehr.</string>
+    <string name="err_list_not_shared">Diese Liste ist nicht mit diesem Haushalt geteilt.</string>
+    <string name="err_barcode_invalid">Das ist kein Barcode (8 bis 14 Ziffern).</string>
+    <string name="err_forbidden">Das dürfen nur Admins.</string>
+    <string name="err_not_found">Nicht gefunden oder für dich nicht mehr zugänglich.</string>
+    <string name="err_request_failed">Das hat nicht geklappt (Fehler %1$d). Bitte versuch es erneut.</string>
 </resources>

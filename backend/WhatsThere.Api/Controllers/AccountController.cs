@@ -70,7 +70,7 @@ public class AccountController(AppDbContext db) : AccountControllerBase
         if (user is null)
             return Unauthorized();
         if (!BCrypt.Net.BCrypt.Verify(body.CurrentPassword, user.PasswordHash))
-            return BadRequest(new ErrorResponse { Title = "Current password is wrong", Status = 400 });
+            return BadRequest(ApiErrors.Of("current_password_wrong", "Current password is wrong"));
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(body.NewPassword);
         await db.SaveChangesAsync(ct);

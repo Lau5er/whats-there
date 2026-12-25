@@ -971,6 +971,13 @@ components:
     ErrorResponse:
       type: object
       properties:
+        code:
+          type: string
+          nullable: true
+          description: |
+            Stable reason for the apps to show in the user's language (the title is English, for logs):
+            username_invalid, password_invalid, username_taken, invite_invalid, current_password_wrong,
+            cannot_delete_self, cannot_change_own_role, unknown_household, list_not_shared, barcode_invalid.
         type:
           type: string
           example: "https://tools.ietf.org/html/rfc7231#section-6.5.1"

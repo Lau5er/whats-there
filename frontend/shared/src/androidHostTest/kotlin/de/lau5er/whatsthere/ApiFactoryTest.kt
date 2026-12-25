@@ -90,4 +90,11 @@ class ApiFactoryTest {
         assertEquals(AuthException.Reason.TOO_MANY_ATTEMPTS, error.reason)
         assertEquals(900L, error.retryAfterSeconds)
     }
+
+    @Test
+    fun registrationProblemsComeFromTheServersErrorCode() = runBlocking {
+        val api = api { respond("""{"code":"password_invalid","title":"Password must be 8-128 characters","status":400}""", HttpStatusCode.BadRequest, json) }
+        val error = AuthRepository(session, api).register("anna", "short", "CODE").exceptionOrNull() as AuthException
+        assertEquals(AuthException.Reason.PASSWORD_INVALID, error.reason)
+    }
 }

@@ -57,9 +57,9 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
     {
         var ct = HttpContext.RequestAborted;
         if (Users.Validate(body.Username, body.Password) is { } error)
-            return BadRequest(new ErrorResponse { Title = error, Status = 400 });
+            return BadRequest(error);
         if (await Users.ExistsAsync(db, body.Username, ct))
-            return Conflict(new ErrorResponse { Title = "Username already exists", Status = 409 });
+            return Conflict(ApiErrors.UsernameTaken);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Take the write lock before counting users, so two first-run registrations can't both become admin.
@@ -85,7 +85,7 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
             }
         }
         else if (string.IsNullOrWhiteSpace(body.InviteCode) || await Invites.RedeemAsync(db, body.InviteCode, user.Id, ct) is null)
-            return BadRequest(new ErrorResponse { Title = "Invalid, used or expired invite code", Status = 400 });
+            return BadRequest(ApiErrors.InviteInvalid);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 

@@ -63,11 +63,11 @@ public class AdminController(AppDbContext db, ILogger<AdminController> logger) :
     public override async Task<ActionResult<AdminUserDto>> CreateUser(CreateUserRequest body)
     {
         if (Users.Validate(body.Username, body.Password) is { } error)
-            return BadRequest(new ErrorResponse { Title = error, Status = 400 });
+            return BadRequest(error);
         if (await Users.ExistsAsync(db, body.Username, Ct))
-            return Conflict(new ErrorResponse { Title = "Username already exists", Status = 409 });
+            return Conflict(ApiErrors.UsernameTaken);
         if (body.HouseholdId is { } h && !await db.Households.AnyAsync(x => x.Id == h, Ct))
-            return BadRequest(new ErrorResponse { Title = "Unknown household", Status = 400 });
+            return BadRequest(ApiErrors.Of("unknown_household", "Unknown household"));
 
         await using var tx = await db.Database.BeginTransactionAsync(Ct);
         var user = Users.Add(db, body.Username, body.Password, body.IsAdmin);
@@ -89,7 +89,7 @@ public class AdminController(AppDbContext db, ILogger<AdminController> logger) :
     public override async Task<IActionResult> DeleteUser(Guid userId)
     {
         if (userId == User.GetUserId())
-            return BadRequest(new ErrorResponse { Title = "You cannot delete yourself", Status = 400 });
+            return BadRequest(ApiErrors.Of("cannot_delete_self", "You cannot delete yourself"));
         if (!await db.Users.AnyAsync(u => u.Id == userId, Ct))
             return NotFound();
 
@@ -109,7 +109,7 @@ public class AdminController(AppDbContext db, ILogger<AdminController> logger) :
     {
         // The caller stays admin, so the server never ends up without one.
         if (userId == User.GetUserId())
-            return BadRequest(new ErrorResponse { Title = "You cannot change your own role", Status = 400 });
+            return BadRequest(ApiErrors.Of("cannot_change_own_role", "You cannot change your own role"));
         var user = await db.Users.FindAsync([userId], Ct);
         if (user is null)
             return NotFound();
@@ -136,7 +136,7 @@ public class AdminController(AppDbContext db, ILogger<AdminController> logger) :
         if (user is null)
             return NotFound();
         if (body.Password.Length is < 8 or > 128)
-            return BadRequest(new ErrorResponse { Title = "Password must be 8-128 characters", Status = 400 });
+            return BadRequest(ApiErrors.Of("password_invalid", "Password must be 8-128 characters"));
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(body.Password);
         await db.SaveChangesAsync(Ct);
