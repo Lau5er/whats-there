@@ -25,22 +25,30 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
         var now = DateTime.UtcNow;
         var key = FailedLogins.Key(body.Username);
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
-        // Per username, on top of the per-IP limit: guessing one account's password from many addresses.
-        if (await FailedLogins.LockedUntilAsync(db, key, now, ct) is { } until)
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Username == body.Username, ct);
+        // A device this user signed in on before is not locked out by someone else's wrong passwords.
+        var deviceHash = DeviceKeyHash(body.DeviceKey);
+        var knownDevice = user is not null && deviceHash is not null && await KnownDevices.IsKnownAsync(db, user.Id, deviceHash, ct);
+        var countedAs = knownDevice ? deviceHash : null;
+        // Per username (or per known device), on top of the per-IP limit: guessing one password from many addresses.
+        var lockedUntil = knownDevice
+            ? await FailedLogins.DeviceLockedUntilAsync(db, key, deviceHash!, now, ct)
+            : await FailedLogins.LockedUntilAsync(db, key, now, ct);
+        if (lockedUntil is { } until)
         {
-            await FailedLogins.RecordAsync(db, key, ip, knownUser: await Users.ExistsAsync(db, body.Username, ct), blocked: true, now, ct);
+            await FailedLogins.RecordAsync(db, key, ip, knownUser: user is not null, blocked: true, now, ct, countedAs);
             // Tells the app when to try again (it shows the time).
             Response.Headers.RetryAfter = ((int)Math.Ceiling((until - now).TotalSeconds)).ToString(CultureInfo.InvariantCulture);
             return StatusCode(StatusCodes.Status429TooManyRequests);
         }
 
-        var user = await db.Users.SingleOrDefaultAsync(u => u.Username == body.Username, ct);
         if (user is null || !BCrypt.Net.BCrypt.Verify(body.Password, user.PasswordHash))
         {
-            await FailedLogins.RecordAsync(db, key, ip, knownUser: user is not null, blocked: false, now, ct);
+            await FailedLogins.RecordAsync(db, key, ip, knownUser: user is not null, blocked: false, now, ct, countedAs);
             return Unauthorized();
         }
 
+        if (deviceHash is not null) await KnownDevices.RememberAsync(db, user.Id, deviceHash, now, ct);
         return Ok(await IssueTokensAsync(user));
     }
 
@@ -81,8 +89,12 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
+        if (DeviceKeyHash(body.DeviceKey) is { } deviceHash) await KnownDevices.RememberAsync(db, user.Id, deviceHash, DateTime.UtcNow, ct);
         return Ok(await IssueTokensAsync(user));
     }
+
+    private string? DeviceKeyHash(string? deviceKey) =>
+        deviceKey is { Length: >= KnownDevices.MinKeyLength } ? tokens.HashToken(deviceKey) : null;
 
     public override async Task<ActionResult<TokenResponse>> RefreshToken(RefreshRequest body)
     {

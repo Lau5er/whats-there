@@ -256,6 +256,13 @@ namespace WhatsThere.Generated
         public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.IActionResult> SetAdmin(System.Guid userId, [Microsoft.AspNetCore.Mvc.FromBody] SetAdminRequest body);
 
         /// <summary>
+        /// Lift the sign-in lock of a user (wrong passwords stay in the list but no longer count)
+        /// </summary>
+        /// <returns>Unlocked</returns>
+        [Microsoft.AspNetCore.Mvc.HttpDelete, Microsoft.AspNetCore.Mvc.Route("api/v1/admin/users/{userId}/lock")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.IActionResult> UnlockUser(System.Guid userId);
+
+        /// <summary>
         /// List all households
         /// </summary>
         /// <returns>Households</returns>
@@ -275,6 +282,15 @@ namespace WhatsThere.Generated
         [Newtonsoft.Json.JsonProperty("password", Required = Newtonsoft.Json.Required.Always)]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
         public string Password { get; set; }
+
+        /// <summary>
+        /// Random key the app keeps on this device. After a successful sign-in the device is known, and
+        /// <br/>wrong passwords from elsewhere no longer lock the user out on it.
+        /// <br/>
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("deviceKey", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [System.ComponentModel.DataAnnotations.StringLength(128, MinimumLength = 32)]
+        public string DeviceKey { get; set; }
 
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 
@@ -323,6 +339,15 @@ namespace WhatsThere.Generated
         [Newtonsoft.Json.JsonProperty("listName", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         [System.ComponentModel.DataAnnotations.StringLength(100)]
         public string ListName { get; set; }
+
+        /// <summary>
+        /// Random key the app keeps on this device. After a successful sign-in the device is known, and
+        /// <br/>wrong passwords from elsewhere no longer lock the user out on it.
+        /// <br/>
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("deviceKey", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [System.ComponentModel.DataAnnotations.StringLength(128, MinimumLength = 32)]
+        public string DeviceKey { get; set; }
 
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 

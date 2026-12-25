@@ -43,7 +43,7 @@ class AuthRepository(
     suspend fun login(username: String, password: String): Result<Unit> =
         withContext(ioDispatcher) {
             resultOf {
-                val response = apiFactory.authApi().login(LoginRequest(username, password))
+                val response = apiFactory.authApi().login(LoginRequest(username, password, deviceKey = sessionStore.deviceKey))
                 val tokens = response.bodyOrNull()
                 if (!response.isSuccessful || tokens == null) throw AuthException(
                     when (response.code()) {
@@ -71,7 +71,8 @@ class AuthRepository(
                     password,
                     inviteCode.trim().ifEmpty { null },
                     householdName?.trim()?.ifEmpty { null },
-                    listName
+                    listName,
+                    deviceKey = sessionStore.deviceKey
                 ))
                 val tokens = response.bodyOrNull()
                 if (!response.isSuccessful || tokens == null) throw AuthException(

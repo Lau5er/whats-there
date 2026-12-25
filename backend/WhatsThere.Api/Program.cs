@@ -13,7 +13,7 @@ using WhatsThere.Api.Services;
 using WhatsThere.Api.Services.Products;
 using WhatsThere.Api.Services.Sync;
 
-var isCli = args is ["create-user", ..] or ["backup", ..];
+var isCli = args is ["create-user", ..] or ["backup", ..] or ["unlock-user", ..];
 var builder = WebApplication.CreateBuilder(isCli ? [] : args);
 
 // Add services to the container.
@@ -122,9 +122,12 @@ using (var scope = app.Services.CreateScope())
 }
 
 if (isCli)
-    return args[0] == "backup"
-        ? await Cli.BackupAsync(app.Services, args[1..])
-        : await Cli.CreateUserAsync(app.Services, args[1..]);
+    return args[0] switch
+    {
+        "backup" => await Cli.BackupAsync(app.Services, args[1..]),
+        "unlock-user" => await Cli.UnlockUserAsync(app.Services, args[1..]),
+        _ => await Cli.CreateUserAsync(app.Services, args[1..])
+    };
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

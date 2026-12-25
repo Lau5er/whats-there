@@ -54,6 +54,8 @@ class HouseholdRepository(private val api: ApiFactory, private val session: Sess
     suspend fun resetPassword(id: String, password: String): Result<Unit> =
         call { api.adminApi().resetPassword(id, ResetPasswordRequest(password)) }
 
+    suspend fun unlockUser(id: String): Result<Unit> = call { api.adminApi().unlockUser(id) }
+
     suspend fun setAdmin(id: String, isAdmin: Boolean): Result<Unit> = call { api.adminApi().setAdmin(id, SetAdminRequest(isAdmin)) }
 
     private suspend fun <T : Any> call(request: suspend () -> HttpResponse<T>): Result<T> = withContext(ioDispatcher) {

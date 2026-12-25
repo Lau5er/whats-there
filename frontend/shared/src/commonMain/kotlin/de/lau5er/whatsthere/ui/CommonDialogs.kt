@@ -23,17 +23,23 @@ fun TextInputDialog(
     label: String,
     initial: String = "",
     isPassword: Boolean = false,
+    minLength: Int = 1, // above 1 (passwords) the rule is shown under the field
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
     var value by remember { mutableStateOf(initial) }
+    val valid = value.isNotBlank() && value.length >= minLength
     AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            val submit = Modifier.fillMaxWidth().submitOnEnter(value.isNotBlank()) { onConfirm(value) }
+            val submit = Modifier.fillMaxWidth().submitOnEnter(valid) { onConfirm(value) }
             if (isPassword) {
-                PasswordField(value, { value = it }, label, submit, onDone = { if (value.isNotBlank()) onConfirm(value) })
+                PasswordField(
+                    value, { value = it }, label, submit,
+                    supportingText = if (minLength > 1) stringResource(Res.string.password_rules) else null,
+                    onDone = { if (valid) onConfirm(value) }
+                )
             } else {
                 OutlinedTextField(
                     value = value,
@@ -41,13 +47,13 @@ fun TextInputDialog(
                     label = { Text(label) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (value.isNotBlank()) onConfirm(value) }),
+                    keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(value) }),
                     modifier = submit
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(value) }, enabled = value.isNotBlank()) { Text(stringResource(Res.string.ok)) }
+            TextButton(onClick = { onConfirm(value) }, enabled = valid) { Text(stringResource(Res.string.ok)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }
     )
@@ -105,4 +111,4 @@ fun ChangePasswordDialog(onDismiss: () -> Unit, onConfirm: (current: String, new
     )
 }
 
-private const val MIN_PASSWORD_LENGTH = 8 // as on the server
+const val MIN_PASSWORD_LENGTH = 8 // as on the server

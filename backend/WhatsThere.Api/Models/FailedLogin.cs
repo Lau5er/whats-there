@@ -8,5 +8,7 @@ public class FailedLogin
     public string? IpAddress { get; set; }
     public bool KnownUser { get; set; }
     public bool Blocked { get; set; } // rejected by the lockout without checking the password
+    public string? DeviceKeyHash { get; set; } // set when it came from one of the user's known devices
+    public bool Released { get; set; } // an admin lifted the lock: kept for the list, no longer counted
     public DateTime At { get; set; }
 }

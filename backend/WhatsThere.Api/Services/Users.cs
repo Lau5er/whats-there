@@ -46,5 +46,7 @@ public static partial class Users
         await db.RefreshTokens.Where(t => t.UserId == userId)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.IsRevoked, true).SetProperty(t => t.RevokedAt, t => t.RevokedAt ?? now), ct);
         await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.SignedOutEverywhereAt, at), ct);
+        // A lost phone must not keep its exemption from the sign-in lock.
+        await db.KnownDevices.Where(d => d.UserId == userId).ExecuteDeleteAsync(ct);
     }
 }

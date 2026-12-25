@@ -53,6 +53,11 @@ class AdminViewModel : ViewModel() {
         reload()
     }
 
+    fun unlock(id: String) = launch {
+        repo.unlockUser(id).getOrThrow()
+        reload()
+    }
+
     fun setAdmin(id: String, isAdmin: Boolean) = launch {
         repo.setAdmin(id, isAdmin).getOrThrow()
         reload()

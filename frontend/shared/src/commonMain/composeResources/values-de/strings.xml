@@ -375,4 +375,5 @@
     <string name="exit_app_title">App schließen?</string>
     <string name="exit_app_text">Deine Listen bleiben, wie sie sind; Änderungen werden im Hintergrund synchronisiert.</string>
     <string name="exit_app">Schließen</string>
+    <string name="unlock">Sperre aufheben</string>
 </resources>

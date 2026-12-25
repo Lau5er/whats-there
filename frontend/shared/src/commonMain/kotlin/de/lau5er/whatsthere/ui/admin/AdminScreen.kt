@@ -55,6 +55,7 @@ import de.lau5er.whatsthere.network.model.FailedLoginDto
 import de.lau5er.whatsthere.ui.AppAlertDialog
 import de.lau5er.whatsthere.ui.ConfirmDialog
 import de.lau5er.whatsthere.ui.InviteDialog
+import de.lau5er.whatsthere.ui.MIN_PASSWORD_LENGTH
 import de.lau5er.whatsthere.ui.PasswordField
 import de.lau5er.whatsthere.ui.TextInputDialog
 import de.lau5er.whatsthere.ui.formatShortDateTime
@@ -111,6 +112,7 @@ fun AdminScreen(viewModel: AdminViewModel, onBack: () -> Unit, initialTab: Admin
                                 user, householdNames,
                                 isYou = user.id == viewModel.ownUserId,
                                 onAdminChange = { viewModel.setAdmin(user.id, it) },
+                                onUnlock = { viewModel.unlock(user.id) },
                                 onDialog = { dialog = it }
                             )
                         }
@@ -238,6 +240,7 @@ private fun UserCard(
     householdNames: Map<String, String>,
     isYou: Boolean,
     onAdminChange: (Boolean) -> Unit,
+    onUnlock: () -> Unit,
     onDialog: (AdminDialog) -> Unit
 ) = AdminCard {
     Text(user.username + if (isYou) " (" + stringResource(Res.string.you) + ")" else "", style = MaterialTheme.typography.titleMedium)
@@ -249,6 +252,7 @@ private fun UserCard(
     user.lockedUntil?.takeIf { it > Clock.System.now() }?.let { until ->
         val time = formatShortTime(until.toLocalDateTime(TimeZoneContext.System.currentTimeZone()).time)
         Text(stringResource(Res.string.locked_until, time), color = MaterialTheme.colorScheme.error)
+        TextButton(onClick = onUnlock) { Text(stringResource(Res.string.unlock)) }
     }
     val switchLabel = stringResource(Res.string.admin_role_of, user.username)
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -290,7 +294,7 @@ private fun AdminDialogs(d: AdminDialog, viewModel: AdminViewModel, households: 
         ) { viewModel.deleteUser(d.user.id); close() }
         is AdminDialog.Password -> TextInputDialog(
             stringResource(Res.string.set_password_for, d.user.username), stringResource(Res.string.new_password),
-            isPassword = true, onDismiss = close
+            isPassword = true, minLength = MIN_PASSWORD_LENGTH, onDismiss = close
         ) { viewModel.resetPassword(d.user.id, it); close() }
     }
 }

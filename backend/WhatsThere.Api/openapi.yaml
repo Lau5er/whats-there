@@ -56,6 +56,14 @@ components:
           type: string
           format: password
           example: "securePass123"
+        deviceKey:
+          type: string
+          nullable: true
+          minLength: 32
+          maxLength: 128
+          description: |
+            Random key the app keeps on this device. After a successful sign-in the device is known, and
+            wrong passwords from elsewhere no longer lock the user out on it.
 
     RegisterRequest:
       type: object
@@ -91,6 +99,14 @@ components:
           nullable: true
           maxLength: 100
           description: First run only. Creates a first shopping list shared with that household.
+        deviceKey:
+          type: string
+          nullable: true
+          minLength: 32
+          maxLength: 128
+          description: |
+            Random key the app keeps on this device. After a successful sign-in the device is known, and
+            wrong passwords from elsewhere no longer lock the user out on it.
 
     RefreshRequest:
       type: object
@@ -1608,6 +1624,26 @@ paths:
           description: Changed; takes effect with the user's next request
         '400':
           description: Cannot change your own role
+        '403':
+          description: Not an admin
+        '404':
+          description: Not found
+
+  /api/v1/admin/users/{userId}/lock:
+    delete:
+      tags: [admin]
+      summary: Lift the sign-in lock of a user (wrong passwords stay in the list but no longer count)
+      operationId: unlockUser
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Unlocked
         '403':
           description: Not an admin
         '404':

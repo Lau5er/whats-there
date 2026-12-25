@@ -21,9 +21,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<HistoryEvent> HistoryEvents => Set<HistoryEvent>();
     public DbSet<SyncState> SyncState => Set<SyncState>();
     public DbSet<FailedLogin> FailedLogins => Set<FailedLogin>();
+    public DbSet<KnownDevice> KnownDevices => Set<KnownDevice>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<KnownDevice>().HasIndex(d => new { d.UserId, d.KeyHash }).IsUnique();
         modelBuilder.Entity<User>(entity =>
         {
             // "Anna" and "anna" are the same login: comparisons and the unique index ignore case

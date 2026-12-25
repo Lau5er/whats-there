@@ -1,5 +1,7 @@
 package de.lau5er.whatsthere.network
 
+import kotlin.uuid.Uuid
+import kotlin.uuid.ExperimentalUuidApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -41,6 +43,7 @@ class SessionStore(private val store: KeyValueStore = createKeyValueStore()) {
         const val KEY_SECURITY_ALERT_SEEN = "security_alert_seen"
         const val KEY_NEARBY_PROMPTED = "nearby_prompted"
         const val KEY_PANTRY_GROUPED = "pantry_grouped"
+        const val KEY_DEVICE_KEY = "device_key"
         const val KEY_PANTRY_SORT = "pantry_sort"
         const val KEY_SECURITY_ALERT_NOTIFIED = "security_alert_notified"
         const val DEFAULT_SERVER_URL = ""
@@ -135,6 +138,13 @@ class SessionStore(private val store: KeyValueStore = createKeyValueStore()) {
     var nearbyPrompted: String?
         get() = store.get(KEY_NEARBY_PROMPTED)
         set(value) = store.put(KEY_NEARBY_PROMPTED, value)
+
+    // Identifies this installation to the server, so it counts as a known device: others' wrong passwords
+    // then do not lock the user out here. Random (UUIDs are cryptographically random) and kept on logout.
+    @OptIn(ExperimentalUuidApi::class)
+    val deviceKey: String
+        get() = store.get(KEY_DEVICE_KEY)
+            ?: (Uuid.random().toHexString() + Uuid.random().toHexString()).also { store.put(KEY_DEVICE_KEY, it) }
 
     // Pantry list: grouped by storage place (default) and sorted by name or quantity (PantrySort).
     var pantryGroupedByLocation: Boolean

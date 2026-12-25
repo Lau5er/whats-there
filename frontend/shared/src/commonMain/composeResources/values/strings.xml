@@ -375,4 +375,5 @@
     <string name="exit_app_title">Close the app?</string>
     <string name="exit_app_text">Your lists stay as they are; changes are synced in the background.</string>
     <string name="exit_app">Close</string>
+    <string name="unlock">Lift lock</string>
 </resources>

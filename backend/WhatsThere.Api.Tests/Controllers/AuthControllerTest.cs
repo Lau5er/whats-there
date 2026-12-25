@@ -79,6 +79,64 @@ public sealed class AuthControllerTest : IAsyncLifetime
         Assert.IsType<UnauthorizedResult>((await Controller().RefreshToken(new RefreshRequest { RefreshToken = second.RefreshToken })).Result);
     }
 
+    private const string Phone = "phone-device-key-0123456789abcdef0123456789"; // as the app generates it
+
+    private async Task<int> LoginStatus(string password, string? deviceKey = null)
+    {
+        var result = (await Controller().Login(new LoginRequest { Username = "anna", Password = password, DeviceKey = deviceKey })).Result;
+        return result switch { OkObjectResult => 200, StatusCodeResult c => c.StatusCode, _ => -1 };
+    }
+
+    private async Task LockAnnaFromElsewhere()
+    {
+        for (var i = 0; i < FailedLogins.MaxFailures; i++) Assert.Equal(401, await LoginStatus("wrong-guess"));
+    }
+
+    [Fact]
+    public async Task AKnownDeviceIsNotLockedOutBySomeoneElsesGuesses()
+    {
+        await Controller().Register(new RegisterRequest { Username = "anna", Password = "password123", DeviceKey = Phone });
+        await LockAnnaFromElsewhere();
+
+        Assert.Equal(429, await LoginStatus("password123"));         // a new device: locked
+        Assert.Equal(200, await LoginStatus("password123", Phone));  // her phone: still gets in
+    }
+
+    [Fact]
+    public async Task AKnownDeviceIsLockedOnlyByItsOwnWrongPasswords()
+    {
+        await Controller().Register(new RegisterRequest { Username = "anna", Password = "password123" });
+        Assert.Equal(200, await LoginStatus("password123", Phone)); // now known
+        for (var i = 0; i < FailedLogins.MaxFailures; i++) Assert.Equal(401, await LoginStatus("wrong", Phone));
+
+        Assert.Equal(429, await LoginStatus("password123", Phone));
+        Assert.Equal(200, await LoginStatus("password123")); // the phone's typos do not lock everyone else out
+    }
+
+    [Fact]
+    public async Task AnAdminCanLiftALockAndTheAttemptsStayListed()
+    {
+        await Controller().Register(new RegisterRequest { Username = "anna", Password = "password123" });
+        await LockAnnaFromElsewhere();
+        Assert.Equal(429, await LoginStatus("password123"));
+
+        await FailedLogins.UnlockAsync(_db, "anna", Ct);
+
+        Assert.Equal(200, await LoginStatus("password123"));
+        Assert.Equal(FailedLogins.MaxFailures + 1, await _db.FailedLogins.CountAsync(f => f.Username == "anna", Ct));
+    }
+
+    [Fact]
+    public async Task SigningOutEverywhereForgetsTheKnownDevices()
+    {
+        await Controller().Register(new RegisterRequest { Username = "anna", Password = "password123", DeviceKey = Phone });
+        var anna = await _db.Users.SingleAsync(u => u.Username == "anna", Ct);
+        await Users.SignOutEverywhereAsync(_db, anna.Id, DateTime.UtcNow, Ct); // e.g. the phone was lost
+        await LockAnnaFromElsewhere();
+
+        Assert.Equal(429, await LoginStatus("password123", Phone));
+    }
+
     [Fact]
     public async Task WrongPasswordsAreRecordedAndLockTheUsername()
     {

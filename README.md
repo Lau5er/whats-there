@@ -31,8 +31,9 @@ West), then finished into an app a family can actually run.
 - **Invite codes:** no open sign-up. Members invite family with single-use codes; an admin
   manages users.
 - **Sign-in protection:** after 5 wrong passwords within 15 minutes a username is locked for a
-  while (plus a limit per IP address). Admins see failed sign-ins and get a notification when
-  someone keeps trying, whether for an existing name, an unknown one, or many names from one address.
+  while on new devices (plus a limit per IP address). Devices the user has signed in on before are
+  not locked out by someone else's guesses. Admins see failed sign-ins, get a notification when
+  someone keeps trying, and can lift a lock; users can log out on all devices at once.
 - **Android app and web app** with the same screens, for phones and desktops (see below).
 - English and German, light and dark mode.
 
@@ -112,6 +113,12 @@ before opening it to the internet). Alternatively create the admin on the comman
 
 ```bash
 docker compose exec api dotnet WhatsThere.Api.dll create-user anna --admin --household "Family"
+```
+
+If every admin is locked out after wrong passwords, lift the lock on the command line:
+
+```bash
+docker compose exec api dotnet WhatsThere.Api.dll unlock-user anna
 ```
 
 Everyone else joins by invite: *Invite* shows a QR code and a link (`https://<server>/invite/<code>`)

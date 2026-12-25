@@ -77,10 +77,16 @@ namespace WhatsThere.Api.Migrations
                     b.Property<bool>("Blocked")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("DeviceKeyHash")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("IpAddress")
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("KnownUser")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Released")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Username")
@@ -216,6 +222,33 @@ namespace WhatsThere.Api.Migrations
                     b.HasIndex("HouseholdId");
 
                     b.ToTable("Invites");
+                });
+
+            modelBuilder.Entity("WhatsThere.Api.Models.KnownDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("LastUsedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "KeyHash")
+                        .IsUnique();
+
+                    b.ToTable("KnownDevices");
                 });
 
             modelBuilder.Entity("WhatsThere.Api.Models.PantryItem", b =>
@@ -609,6 +642,17 @@ namespace WhatsThere.Api.Migrations
                         .HasForeignKey("HouseholdId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("WhatsThere.Api.Models.KnownDevice", b =>
+                {
+                    b.HasOne("WhatsThere.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("WhatsThere.Api.Models.PantryItem", b =>

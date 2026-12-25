@@ -120,6 +120,16 @@ public class AdminController(AppDbContext db, ILogger<AdminController> logger) :
         return NoContent();
     }
 
+    public override async Task<IActionResult> UnlockUser(Guid userId)
+    {
+        var user = await db.Users.FindAsync([userId], Ct);
+        if (user is null)
+            return NotFound();
+        await FailedLogins.UnlockAsync(db, FailedLogins.Key(user.Username), Ct);
+        logger.LogWarning("Sign-in lock of {User} lifted by {By}", user.Username, User.GetUserId());
+        return NoContent();
+    }
+
     public override async Task<IActionResult> ResetPassword(Guid userId, ResetPasswordRequest body)
     {
         var user = await db.Users.FindAsync([userId], Ct);
