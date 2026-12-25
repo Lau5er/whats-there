@@ -14,7 +14,7 @@ plugins {
     alias(libs.plugins.room3)
     // Collects the licenses of all dependencies at build time for the About page.
     alias(libs.plugins.aboutlibraries.kmp)
-    id("org.openapi.generator") version "7.26.0"
+    id("org.openapi.generator") version "7.28.0"
     // Static analysis (rules in detekt.yml); CI fails on any finding.
     id("dev.detekt") version "2.0.0-alpha.8"
 }
