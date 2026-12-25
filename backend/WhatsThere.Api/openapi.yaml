@@ -1301,13 +1301,22 @@ paths:
               $ref: '#/components/schemas/ChangePasswordRequest'
       responses:
         '204':
-          description: Password changed; all refresh tokens revoked
+          description: Password changed; every session ends (sign in again with the new password)
         '400':
           description: Current password wrong or new password invalid
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/me/sign-out-everywhere:
+    post:
+      tags: [account]
+      summary: Sign out on every device, this one too (refresh tokens revoked, access tokens rejected)
+      operationId: signOutEverywhere
+      responses:
+        '204':
+          description: All sessions ended
 
   /api/v1/households:
     post:

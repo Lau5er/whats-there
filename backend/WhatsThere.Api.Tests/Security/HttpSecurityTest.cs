@@ -127,6 +127,14 @@ public sealed class HttpSecurityTest : IAsyncLifetime
             Key = key, Issuer = "WhatsThere.Api", Audience = "WhatsThere.App", AccessTokenMinutes = minutes
         })).GenerateAccessToken(user).Token;
 
+        // Issued 40 minutes ago with the right key, valid for 30.
+        string Expired() => new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().WriteToken(new System.IdentityModel.Tokens.Jwt.JwtSecurityToken(
+            issuer: "WhatsThere.Api", audience: "WhatsThere.App",
+            claims: [new System.Security.Claims.Claim("sub", user.Id.ToString())],
+            notBefore: DateTime.UtcNow.AddMinutes(-40), expires: DateTime.UtcNow.AddMinutes(-10),
+            signingCredentials: new Microsoft.IdentityModel.Tokens.SigningCredentials(
+                new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(JwtKey)),
+                Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha256)));
         var parts = anna.Split('.');
         var header = Convert.ToBase64String("""{"alg":"none","typ":"JWT"}"""u8.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var forged = new[]
@@ -134,7 +142,7 @@ public sealed class HttpSecurityTest : IAsyncLifetime
             anna[..^2] + (anna[^2] == 'A' ? "BB" : "AA"),          // signature changed
             $"{header}.{parts[1]}.",                                 // "alg": "none"
             Signed("a-completely-different-key-of-enough-length!!", 30), // someone else's key
-            Signed(JwtKey, -10)                                      // expired
+            Expired()                                                // right key, but expired
         };
         foreach (var token in forged)
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(Request(HttpMethod.Get, "/api/v1/me", token), Ct)).StatusCode);
@@ -193,6 +201,33 @@ public sealed class HttpSecurityTest : IAsyncLifetime
                 new { currentPassword = $"guess-{i}", newPassword = "new-password-1" }), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, statuses[0]);
         Assert.Equal(HttpStatusCode.TooManyRequests, statuses[^1]);
+    }
+
+    [Fact]
+    public async Task SigningOutEverywhereEndsEverySessionAtOnce()
+    {
+        var client = ClientFrom("10.0.0.7");
+        await TokenAsync(client, "/api/v1/auth/register", new { username = "anna", password = "password123", householdName = "Home", listName = "List" });
+        async Task<(string Access, string Refresh)> SignIn()
+        {
+            var body = await (await client.PostAsJsonAsync("/api/v1/auth/login", new { username = "anna", password = "password123" }, Ct))
+                .Content.ReadFromJsonAsync<JsonElement>(Ct);
+            return (body.GetProperty("accessToken").GetString()!, body.GetProperty("refreshToken").GetString()!);
+        }
+        var phone = await SignIn();
+        var laptop = await SignIn();
+        await Task.Delay(1100, Ct); // tokens count by whole seconds, as their "not before" does
+        Task<HttpStatusCode> Me(string token) =>
+            client.SendAsync(Request(HttpMethod.Get, "/api/v1/me", token), Ct).ContinueWith(t => t.Result.StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(Request(HttpMethod.Post, "/api/v1/me/sign-out-everywhere", phone.Access), Ct)).StatusCode);
+
+        // Not only the refresh tokens: the other device's access token stops working right away.
+        Assert.Equal(HttpStatusCode.Unauthorized, await Me(phone.Access));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Me(laptop.Access));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = laptop.Refresh }, Ct)).StatusCode);
+        // Signing in again works at once.
+        Assert.Equal(HttpStatusCode.OK, await Me((await SignIn()).Access));
     }
 
     [Fact]

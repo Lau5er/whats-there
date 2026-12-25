@@ -103,6 +103,7 @@ fun App() {
             var showLogoutConfirmation by remember { mutableStateOf(false) }
 
             LaunchedEffect(stores) { if (stores.none { it.chain.id == shoppingStoreFilter }) shoppingStoreFilter = null }
+            LaunchedEffect(session.isLoggedIn) { if (!session.isLoggedIn) shoppingStoreFilter = null } // however the session ended
             SessionEffects(session, appContainer, navController)
             PendingInviteHandler(appContainer, authRepository, session, navController)
 
@@ -125,6 +126,8 @@ fun App() {
                 },
                 currentLocationId = appContainer.currentLocationId,
                 onLogoutClick = { showLogoutConfirmation = true },
+                // The server has ended every session already: clear this device without asking again.
+                onSignedOutEverywhere = { scope.launch { logOutAndLeave(authRepository, appContainer, session, navController) } },
                 onServerConnected = { scope.launch { session.reload() } },
                 onLoginCompleted = { scope.launch { session.reload() } },
                 modifier = Modifier.weight(1f)
@@ -140,9 +143,7 @@ fun App() {
                 onDismiss = { showLogoutConfirmation = false },
                 logOut = {
                     showLogoutConfirmation = false
-                    logOutAndLeave(authRepository, appContainer, session, navController).also {
-                        if (!session.isLoggedIn) shoppingStoreFilter = null
-                    }
+                    logOutAndLeave(authRepository, appContainer, session, navController)
                 }
             )
             if (session.isLoggedIn) SecurityAlerts(appContainer, navController)

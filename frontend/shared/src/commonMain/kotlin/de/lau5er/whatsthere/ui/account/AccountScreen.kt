@@ -1,5 +1,11 @@
 package de.lau5er.whatsthere.ui.account
 
+import de.lau5er.whatsthere.resources.sign_out_everywhere_text
+import de.lau5er.whatsthere.resources.sign_out_everywhere_title
+import de.lau5er.whatsthere.resources.sign_out_everywhere_hint
+import de.lau5er.whatsthere.resources.sign_out_everywhere
+import de.lau5er.whatsthere.ui.ConfirmDialog
+import androidx.compose.material.icons.filled.Devices
 import de.lau5er.whatsthere.resources.full_sync_hint
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
@@ -49,6 +55,7 @@ import de.lau5er.whatsthere.resources.log_out
 import de.lau5er.whatsthere.resources.signed_in_as
 import de.lau5er.whatsthere.ui.ChangePasswordDialog
 import de.lau5er.whatsthere.ui.SubPageTopBar
+import de.lau5er.whatsthere.ui.households.Profile
 import de.lau5er.whatsthere.ui.readableWidth
 import de.lau5er.whatsthere.ui.rememberFileSaver
 import de.lau5er.whatsthere.ui.theme.SurfaceWhite
@@ -58,11 +65,12 @@ import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit, onLogoutClick: () -> Unit) {
+fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit, onLogoutClick: () -> Unit, onSignedOutEverywhere: () -> Unit) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
     val saveExport = rememberFileSaver("text/csv", viewModel::export)
     var changingPassword by remember { mutableStateOf(false) }
+    var confirmingSignOutEverywhere by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
 
@@ -76,29 +84,27 @@ fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit, onLogoutClick
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = SurfaceWhite), modifier = Modifier.fillMaxWidth()) {
-                    AccountRow(
-                        Icons.Default.Person,
-                        stringResource(Res.string.signed_in_as, profile.username.orEmpty()),
-                        supporting = if (profile.isAdmin) stringResource(Res.string.admin) else null
-                    )
-                    HorizontalDivider()
-                    AccountRow(Icons.Default.Lock, stringResource(Res.string.change_password)) { changingPassword = true }
-                    AccountRow(Icons.Default.FileDownload, stringResource(Res.string.export_data)) {
-                        saveExport("whats-there-${today()}.csv")
-                    }
-                    AccountRow(
-                        Icons.Default.Sync,
-                        stringResource(Res.string.full_sync),
-                        supporting = stringResource(Res.string.full_sync_hint),
-                        busy = isSyncing
-                    ) {
-                        if (!isSyncing) viewModel.fullSync()
-                    }
-                    HorizontalDivider()
-                    AccountRow(Icons.AutoMirrored.Filled.Logout, stringResource(Res.string.log_out), onClick = onLogoutClick)
-                }
+                AccountCard(
+                    profile = profile,
+                    isSyncing = isSyncing,
+                    onChangePassword = { changingPassword = true },
+                    onExport = { saveExport("whats-there-${today()}.csv") },
+                    onFullSync = viewModel::fullSync,
+                    onLogoutClick = onLogoutClick,
+                    onSignOutEverywhere = { confirmingSignOutEverywhere = true }
+                )
             }
+        }
+    }
+    if (confirmingSignOutEverywhere) {
+        ConfirmDialog(
+            title = stringResource(Res.string.sign_out_everywhere_title),
+            text = stringResource(Res.string.sign_out_everywhere_text),
+            confirmLabel = stringResource(Res.string.log_out),
+            onDismiss = { confirmingSignOutEverywhere = false }
+        ) {
+            confirmingSignOutEverywhere = false
+            viewModel.signOutEverywhere(onSignedOutEverywhere)
         }
     }
     if (changingPassword) {
@@ -107,6 +113,40 @@ fun AccountScreen(viewModel: AccountViewModel, onBack: () -> Unit, onLogoutClick
             changingPassword = false
         }
     }
+}
+
+@Composable
+private fun AccountCard(
+    profile: Profile,
+    isSyncing: Boolean,
+    onChangePassword: () -> Unit,
+    onExport: () -> Unit,
+    onFullSync: () -> Unit,
+    onLogoutClick: () -> Unit,
+    onSignOutEverywhere: () -> Unit
+) = Card(colors = CardDefaults.cardColors(containerColor = SurfaceWhite), modifier = Modifier.fillMaxWidth()) {
+    AccountRow(
+        Icons.Default.Person,
+        stringResource(Res.string.signed_in_as, profile.username.orEmpty()),
+        supporting = if (profile.isAdmin) stringResource(Res.string.admin) else null
+    )
+    HorizontalDivider()
+    AccountRow(Icons.Default.Lock, stringResource(Res.string.change_password), onClick = onChangePassword)
+    AccountRow(Icons.Default.FileDownload, stringResource(Res.string.export_data), onClick = onExport)
+    AccountRow(
+        Icons.Default.Sync,
+        stringResource(Res.string.full_sync),
+        supporting = stringResource(Res.string.full_sync_hint),
+        busy = isSyncing
+    ) { if (!isSyncing) onFullSync() }
+    HorizontalDivider()
+    AccountRow(Icons.AutoMirrored.Filled.Logout, stringResource(Res.string.log_out), onClick = onLogoutClick)
+    AccountRow(
+        Icons.Default.Devices,
+        stringResource(Res.string.sign_out_everywhere),
+        supporting = stringResource(Res.string.sign_out_everywhere_hint),
+        onClick = onSignOutEverywhere
+    )
 }
 
 // One line of the account card; without [onClick] it only shows information.

@@ -100,8 +100,7 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
             // An old token used again means someone else holds a copy: end all sessions of that user.
             // Shortly after a refresh it is two tabs refreshing at the same time, not theft.
             if (stored.RevokedAt is not { } revokedAt || now - revokedAt > ReuseGrace)
-                await db.RefreshTokens.Where(t => t.UserId == stored.UserId)
-                    .ExecuteUpdateAsync(s => s.SetProperty(t => t.IsRevoked, true).SetProperty(t => t.RevokedAt, t => t.RevokedAt ?? now));
+                await Users.SignOutEverywhereAsync(db, stored.UserId, now, HttpContext.RequestAborted);
             return Unauthorized();
         }
 

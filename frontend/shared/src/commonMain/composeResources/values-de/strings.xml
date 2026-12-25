@@ -365,4 +365,8 @@
     <string name="locked_until">Nach mehreren falschen Passwörtern gesperrt bis %1$s</string>
     <string name="err_try_again_at">Zu viele Versuche. Bitte versuche es ab %1$s wieder.</string>
     <string name="full_sync_hint">Lädt alles neu vom Server</string>
+    <string name="sign_out_everywhere">Auf allen Geräten abmelden</string>
+    <string name="sign_out_everywhere_hint">Zum Beispiel, wenn ein Handy verloren ging</string>
+    <string name="sign_out_everywhere_title">Auf allen Geräten abmelden?</string>
+    <string name="sign_out_everywhere_text">Alle Geräte, die mit deinem Konto angemeldet sind, werden sofort abgemeldet, auch dieses. Synchronisierte Daten bleiben auf dem Server; noch nicht synchronisierte Änderungen gehen verloren.</string>
 </resources>

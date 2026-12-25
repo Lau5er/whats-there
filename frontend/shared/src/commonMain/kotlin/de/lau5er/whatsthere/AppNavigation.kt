@@ -75,6 +75,7 @@ fun AppNavigation(
     selectedStoreId: String?,
     onSelectedStoreChange: (String?) -> Unit,
     onLogoutClick: () -> Unit,
+    onSignedOutEverywhere: () -> Unit,
     onServerConnected: () -> Unit,
     onLoginCompleted: () -> Unit,
     currentLocationId: StateFlow<String?>,
@@ -145,7 +146,7 @@ fun AppNavigation(
         startRoutes(navController, isSessionLoaded, isServerConfigured, isLoggedIn, authRepository, onServerConnected, onLoginCompleted)
         composable("shopping") { Main { Shopping(alone = true) } }
         composable("pantry") { Main { Pantry(alone = true) } }
-        subPageRoutes(navController, stores, storeViewModel, onLogoutClick)
+        subPageRoutes(navController, stores, storeViewModel, onLogoutClick, onSignedOutEverywhere)
         scanRoutes(navController, productRepository, stores, shoppingListViewModel, pantryViewModel)
     }
 }
@@ -207,11 +208,19 @@ private fun NavGraphBuilder.subPageRoutes(
     navController: NavHostController,
     stores: List<StoreWithLocations>,
     storeViewModel: StoreViewModel,
-    onLogoutClick: () -> Unit
+    onLogoutClick: () -> Unit,
+    onSignedOutEverywhere: () -> Unit
 ) {
     val back: () -> Unit = { navController.popBackStack() }
     composable("households") { HouseholdsScreen(viewModel = viewModel { HouseholdsViewModel() }, onBack = back) }
-    composable("account") { AccountScreen(viewModel = viewModel { AccountViewModel() }, onBack = back, onLogoutClick = onLogoutClick) }
+    composable("account") {
+        AccountScreen(
+            viewModel = viewModel { AccountViewModel() },
+            onBack = back,
+            onLogoutClick = onLogoutClick,
+            onSignedOutEverywhere = onSignedOutEverywhere
+        )
+    }
     composable("about") { AboutScreen(onBack = back, onLicensesClick = { navController.navigate("licenses") }) }
     composable("licenses") { LicensesScreen(onBack = back) }
     composable("history") { HistoryScreen(viewModel = viewModel { HistoryViewModel() }, onBack = back) }

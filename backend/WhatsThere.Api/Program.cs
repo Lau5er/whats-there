@@ -54,8 +54,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             {
                 var userId = context.Principal?.GetUserId();
                 var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-                if (userId is null || !await db.Users.AnyAsync(u => u.Id == userId, context.HttpContext.RequestAborted))
+                var user = userId is null ? null : await db.Users.AsNoTracking().Where(u => u.Id == userId)
+                    .Select(u => new { u.SignedOutEverywhereAt }).SingleOrDefaultAsync(context.HttpContext.RequestAborted);
+                if (user is null)
                     context.Fail("The user no longer exists.");
+                else if (user.SignedOutEverywhereAt is { } signedOut && context.SecurityToken.ValidFrom < signedOut)
+                    context.Fail("Signed out everywhere after this token was issued.");
             }
         };
         options.TokenValidationParameters = new TokenValidationParameters

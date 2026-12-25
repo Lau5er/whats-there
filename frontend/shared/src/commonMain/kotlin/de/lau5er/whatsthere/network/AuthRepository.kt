@@ -113,6 +113,14 @@ class AuthRepository(
         sessionStore.isAdmin = me.isAdmin
     }
 
+    // Ends the sessions of every device on the server (this one too); the caller then logs out locally.
+    suspend fun signOutEverywhere(): Result<Unit> = withContext(ioDispatcher) {
+        resultOf {
+            val response = apiFactory.accountApi().signOutEverywhere()
+            check(response.isSuccessful) { "HTTP ${response.code()}" }
+        }
+    }
+
     suspend fun logout() = withContext(ioDispatcher) {
         val refresh = sessionStore.getRefreshToken()
         if (refresh != null) {

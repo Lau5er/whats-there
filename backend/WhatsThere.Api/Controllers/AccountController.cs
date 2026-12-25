@@ -73,8 +73,16 @@ public class AccountController(AppDbContext db) : AccountControllerBase
             return BadRequest(new ErrorResponse { Title = "Current password is wrong", Status = 400 });
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(body.NewPassword);
-        await db.RefreshTokens.Where(t => t.UserId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(t => t.IsRevoked, true).SetProperty(t => t.RevokedAt, t => t.RevokedAt ?? DateTime.UtcNow), ct);
         await db.SaveChangesAsync(ct);
+        await Users.SignOutEverywhereAsync(db, user.Id, DateTime.UtcNow, ct);
+        return NoContent();
+    }
+
+    public override async Task<IActionResult> SignOutEverywhere()
+    {
+        if (User.GetUserId() is not { } id)
+            return Unauthorized();
+        await Users.SignOutEverywhereAsync(db, id, DateTime.UtcNow, HttpContext.RequestAborted);
         return NoContent();
     }
 }

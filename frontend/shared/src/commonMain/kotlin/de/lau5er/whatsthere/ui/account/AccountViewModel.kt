@@ -49,6 +49,13 @@ class AccountViewModel : ViewModel() {
         target.write(CsvExport.build(app.db).encodeToByteArray())
     }
 
+    // Needs the server; [onSignedOut] then clears this device like a normal logout.
+    fun signOutEverywhere(onSignedOut: () -> Unit) = viewModelScope.launch {
+        AuthRepository(app.session, app.api).signOutEverywhere()
+            .onSuccess { onSignedOut() }
+            .onFailure { _messages.send(getString(Res.string.try_again_later)) }
+    }
+
     // Throws away the local copy of everything and loads it again from the server.
     fun fullSync() = SyncScheduler.enqueueManual(fullSync = true)
 

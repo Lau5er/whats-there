@@ -365,4 +365,8 @@
     <string name="locked_until">Locked until %1$s after repeated wrong passwords</string>
     <string name="err_try_again_at">Too many attempts. Please try again from %1$s.</string>
     <string name="full_sync_hint">Loads everything again from the server</string>
+    <string name="sign_out_everywhere">Log out on all devices</string>
+    <string name="sign_out_everywhere_hint">For example after losing a phone</string>
+    <string name="sign_out_everywhere_title">Log out on all devices?</string>
+    <string name="sign_out_everywhere_text">Every device signed in to your account is logged out right away, this one too. Your synced data stays on the server; changes that have not synced yet are lost.</string>
 </resources>

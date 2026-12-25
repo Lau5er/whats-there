@@ -150,9 +150,16 @@ namespace WhatsThere.Generated
         /// <summary>
         /// Change own password
         /// </summary>
-        /// <returns>Password changed; all refresh tokens revoked</returns>
+        /// <returns>Password changed; every session ends (sign in again with the new password)</returns>
         [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("api/v1/me/password")]
         public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.IActionResult> ChangePassword([Microsoft.AspNetCore.Mvc.FromBody] ChangePasswordRequest body);
+
+        /// <summary>
+        /// Sign out on every device, this one too (refresh tokens revoked, access tokens rejected)
+        /// </summary>
+        /// <returns>All sessions ended</returns>
+        [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("api/v1/me/sign-out-everywhere")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.IActionResult> SignOutEverywhere();
 
     }
 

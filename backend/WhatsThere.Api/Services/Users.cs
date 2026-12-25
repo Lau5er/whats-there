@@ -35,4 +35,16 @@ public static partial class Users
         db.Users.Add(user);
         return user;
     }
+
+    // Ends every session of the user at once: refresh tokens are revoked and access tokens issued
+    // until now stop working with the next request (see the JWT check in Program.cs).
+    public static async Task SignOutEverywhereAsync(AppDbContext db, Guid userId, DateTime now, CancellationToken ct)
+    {
+        // Whole seconds, like the tokens' "not before": a token issued right after (this device signing in
+        // again) stays valid.
+        var at = new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
+        await db.RefreshTokens.Where(t => t.UserId == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.IsRevoked, true).SetProperty(t => t.RevokedAt, t => t.RevokedAt ?? now), ct);
+        await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.SignedOutEverywhereAt, at), ct);
+    }
 }
