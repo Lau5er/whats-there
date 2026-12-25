@@ -18,6 +18,22 @@ public class ProductControllerTest
 {
     private const string Barcode = "4001724033501";
 
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("1234567")]
+    [InlineData("123456789012345")]
+    [InlineData("../../x")]
+    public async Task GetProduct_RejectsWhatIsNoBarcode_WithoutCallingOpenFoodFacts(string barcode)
+    {
+        await using var database = await CreateDatabase();
+        var clientFactory = new StubHttpClientFactory(_ => throw new InvalidOperationException("Unexpected HTTP request"));
+
+        var result = await CreateController(database, clientFactory).GetProduct(barcode);
+
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+        Assert.Equal(0, clientFactory.RequestCount);
+    }
+
     [Fact]
     public async Task GetProduct_ReturnsCachedProduct_WithoutCallingOpenFoodFacts()
     {

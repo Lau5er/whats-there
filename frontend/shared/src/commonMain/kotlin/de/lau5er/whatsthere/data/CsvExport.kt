@@ -32,8 +32,13 @@ object CsvExport {
         return rows.joinToString("\n") { row -> row.joinToString(",") { escape(it) } } + "\n"
     }
 
-    fun escape(value: String): String =
-        if (value.any { it in NEEDS_QUOTES }) "\"" + value.replace("\"", "\"\"") + "\"" else value
+    // A cell starting like a formula (=, +, -, @) would run as one in a spreadsheet app: an item named
+    // =HYPERLINK(...) by any household member must stay text (OWASP "CSV injection").
+    fun escape(value: String): String {
+        val text = if (value.firstOrNull()?.let { it in FORMULA_START } == true) "'$value" else value
+        return if (text.any { it in NEEDS_QUOTES }) "\"" + text.replace("\"", "\"\"") + "\"" else text
+    }
 
     private const val NEEDS_QUOTES = ",\"\n\r"
+    private const val FORMULA_START = "=+-@\t\r"
 }

@@ -12,4 +12,12 @@ class CsvExportTest {
         assertEquals("\"the \"\"good\"\" one\"", CsvExport.escape("the \"good\" one"))
         assertEquals("\"two\nlines\"", CsvExport.escape("two\nlines"))
     }
+
+    @Test
+    fun cellsThatLookLikeFormulasStayText() {
+        assertEquals("'=HYPERLINK(\"http://x\")".let { "\"" + it.replace("\"", "\"\"") + "\"" }, CsvExport.escape("=HYPERLINK(\"http://x\")"))
+        assertEquals("'+1", CsvExport.escape("+1"))
+        assertEquals("'@SUM(A1)", CsvExport.escape("@SUM(A1)"))
+        assertEquals("Milch", CsvExport.escape("Milch"))
+    }
 }
