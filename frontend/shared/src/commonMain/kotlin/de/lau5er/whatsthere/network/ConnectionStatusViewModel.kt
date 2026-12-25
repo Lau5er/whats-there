@@ -1,10 +1,10 @@
 package de.lau5er.whatsthere.network
 
+import de.lau5er.whatsthere.data.resultOf
 import kotlin.time.Duration.Companion.seconds
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.lau5er.whatsthere.data.AppContainer
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -64,14 +64,9 @@ class ConnectionStatusViewModel : ViewModel() {
                 return@launch
             }
 
-            _status.value = try {
-                val response = apiFactory.healthApi().getHealth()
-                if (response.isSuccessful) ConnectionStatus.ONLINE else ConnectionStatus.SERVER_UNAVAILABLE
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                ConnectionStatus.SERVER_UNAVAILABLE
-            }
+            val health = resultOf { apiFactory.healthApi().getHealth() }.getOrNull()
+            health?.bodyOrNull()?.version?.takeIf { it.isNotBlank() }?.let { AppContainer.instance.serverVersion.value = it }
+            _status.value = if (health?.isSuccessful == true) ConnectionStatus.ONLINE else ConnectionStatus.SERVER_UNAVAILABLE
         }
     }
 }

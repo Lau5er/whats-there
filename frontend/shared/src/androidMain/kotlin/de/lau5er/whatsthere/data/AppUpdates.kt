@@ -73,23 +73,33 @@ class AppUpdater(private val context: Context, private val session: SessionStore
             return@withContext
         }
         val due = force || System.currentTimeMillis() - session.updateLastCheck > TimeUnit.HOURS.toMillis(24)
-        if (due) resultOf {
-            val request = Request.Builder()
-                .url("https://api.github.com/repos/${AppBuild.UPDATE_REPO}/releases/latest")
-                .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "WhatsThere-App")
-                .build()
-            http.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val update = UpdateRules.fromGitHubRelease(response.body.string(), Build.SUPPORTED_ABIS.toList())
-                    session.updateLatest = update?.let { "${it.version} ${it.apkUrl}" }
-                    session.updateLastCheck = System.currentTimeMillis()
-                }
-            }
-        }
+        if (due) resultOf { fetchLatest() } // offline: try again next time
         _available.value = session.updateLatest?.split(' ')?.takeIf { it.size == 2 }
             ?.let { (version, url) -> AppUpdate(version, url) }
             ?.takeIf { UpdateRules.isNewer(it.version, AppBuild.VERSION_NAME) && it.version != session.updateDismissed }
+    }
+
+    // Asked for on the About page: checks right away, also with automatic checks off or after "later".
+    suspend fun checkNow(): Result<AppUpdate?> = withContext(Dispatchers.IO) {
+        resultOf {
+            fetchLatest()?.takeIf { UpdateRules.isNewer(it.version, AppBuild.VERSION_NAME) }.also { _available.value = it }
+        }
+    }
+
+    // The latest GitHub release with an APK for this phone; remembered for the next start.
+    private fun fetchLatest(): AppUpdate? {
+        val request = Request.Builder()
+            .url("https://api.github.com/repos/${AppBuild.UPDATE_REPO}/releases/latest")
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "WhatsThere-App")
+            .build()
+        return http.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "HTTP ${response.code}" }
+            UpdateRules.fromGitHubRelease(response.body.string(), Build.SUPPORTED_ABIS.toList()).also { update ->
+                session.updateLatest = update?.let { "${it.version} ${it.apkUrl}" }
+                session.updateLastCheck = System.currentTimeMillis()
+            }
+        }
     }
 
     fun dismiss(update: AppUpdate) {

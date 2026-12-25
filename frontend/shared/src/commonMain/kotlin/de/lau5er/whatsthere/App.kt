@@ -1,5 +1,11 @@
 package de.lau5er.whatsthere
 
+import de.lau5er.whatsthere.resources.version_hint_server_admin
+import de.lau5er.whatsthere.resources.version_hint_server
+import de.lau5er.whatsthere.resources.version_hint_check
+import de.lau5er.whatsthere.resources.version_hint_app
+import de.lau5er.whatsthere.data.versionHint
+import de.lau5er.whatsthere.data.VersionHint
 import androidx.compose.ui.text.style.TextOverflow
 import de.lau5er.whatsthere.resources.failed_login_invalid_name
 
@@ -146,6 +152,8 @@ fun App() {
                 }
             )
             if (session.isLoggedIn) SecurityAlerts(appContainer, navController)
+            // The web app always comes from its server, so only the installed app can be out of step.
+            if (session.isLoggedIn && canChangeServer) VersionHintBanner(appContainer, navController)
             ConnectionStatus()
             PlatformExtras(session.isLoggedIn, navController.currentBackStackEntryAsState().value?.destination?.route)
         }
@@ -287,6 +295,34 @@ private fun SecurityAlerts(appContainer: AppContainer, navController: NavControl
         },
         onDismiss = appContainer::markSecurityAlertsSeen
     )
+}
+
+// App and server releases apart (major.minor): who should update what. Closed per version pair.
+@Composable
+private fun VersionHintBanner(appContainer: AppContainer, navController: NavController) {
+    val serverVersion by appContainer.serverVersion.collectAsStateWithLifecycle()
+    val server = serverVersion ?: return
+    val hint = versionHint(AppBuild.VERSION_NAME, server) ?: return
+    val key = "${AppBuild.VERSION_NAME}|$server"
+    var dismissed by remember(key) { mutableStateOf(appContainer.session.versionHintDismissed == key) }
+    if (dismissed) return
+    val text = when {
+        hint == VersionHint.AppOutdated -> Res.string.version_hint_app
+        appContainer.session.isAdmin -> Res.string.version_hint_server_admin
+        else -> Res.string.version_hint_server
+    }
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(text, server), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            if (hint == VersionHint.AppOutdated) {
+                TextButton(onClick = { navController.navigate("about") }) { Text(stringResource(Res.string.version_hint_check)) }
+            }
+            TextButton(onClick = {
+                appContainer.session.versionHintDismissed = key
+                dismissed = true
+            }) { Text(stringResource(Res.string.ok)) }
+        }
+    }
 }
 
 // A banner, not a dialog: it informs without interrupting what the admin is doing.

@@ -342,10 +342,7 @@
     <string name="update_check">Check for updates</string>
     <string name="update_check_hint">Asks GitHub once a day whether a new version was released and offers to install it. GitHub sees your IP address when doing so. Not needed if you use Obtainium.</string>
     <string name="update_check_debug">Not available in development builds.</string>
-    <string name="update_prompt_title">Updates</string>
     <string name="update_prompt_text">How do you want to get new versions? The app can look for them itself and install them after you confirm. If you use Obtainium or a similar app for that, leave this off.</string>
-    <string name="update_prompt_enable">Check in the app</string>
-    <string name="update_prompt_later">Not now</string>
     <string name="update_prompt_obtainium">More about Obtainium</string>
     <string name="update_prompt_privacy">Once a day; GitHub sees your IP address. You can change this any time under About.</string>
     <string name="failed_logins_none">No failed sign-ins in the last 30 days.</string>
@@ -388,4 +385,22 @@
     <string name="err_request_failed">That did not work (error %1$d). Please try again.</string>
     <string name="security_alert_banner">Repeated failed sign-ins: %1$s</string>
     <string name="failed_logins_info">After 5 wrong passwords within 15 minutes a username is locked for 15 minutes on devices it has not been used on. Devices that signed in before still get in.</string>
+    <string name="version_hint_app">Your server already runs version %1$s. Please update the app so everything works as expected.</string>
+    <string name="version_hint_server">The server still runs version %1$s and the app is newer. Some new features only work after a server update.</string>
+    <string name="version_hint_server_admin">The server still runs version %1$s and the app is newer. Some new features only work once you update the server (new image).</string>
+    <string name="version_hint_check">Check for updates</string>
+    <string name="check_updates_now">Check for updates now</string>
+    <string name="update_none">You have the latest version (%1$s).</string>
+    <string name="update_found">Version %1$s is available, see the banner at the top.</string>
+    <string name="update_check_failed">Could not check for updates. Please try again later.</string>
+    <string name="permissions_intro">A few permissions make the app more useful. You can change them later in the system settings.</string>
+    <string name="permissions_notifications">Notifications</string>
+    <string name="permissions_notifications_text">Shows when someone in your household adds something to a list, and warns admins about strangers trying to sign in.</string>
+    <string name="permissions_location">Location for store alerts</string>
+    <string name="permissions_location_text">Recognises a saved store while the app is open and offers to show only what to buy there. Your location stays on the device.</string>
+    <string name="permissions_updates">Check for updates myself</string>
+    <string name="permissions_allow">Allow</string>
+    <string name="permissions_allowed">Allowed</string>
+    <string name="permissions_done">Done</string>
+    <string name="permissions_title">Quick setup</string>
 </resources>

@@ -1,6 +1,6 @@
 package de.lau5er.whatsthere.ui.stores
 
-import de.lau5er.whatsthere.ui.StartupPrompts
+import de.lau5er.whatsthere.data.AppContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +40,8 @@ actual fun StoreProximity(
     val hasLocations = stores.any { it.locations.isNotEmpty() }
     var permission by remember { mutableStateOf<String?>(null) }
     var watching by remember { mutableStateOf(false) }
-    var promptHandled by remember { mutableStateOf(false) }
+    val session = remember { AppContainer.instance.session }
+    var promptHandled by remember { mutableStateOf(session.storeAlertsAsked) }
     val currentStores by rememberUpdatedState(stores)
     val currentSelected by rememberUpdatedState(selectedStoreId)
     val currentOnEntered by rememberUpdatedState(onStoreEntered)
@@ -66,10 +67,14 @@ actual fun StoreProximity(
         }
     }
     GeofencePermissionDialog(
-        visible = hasLocations && permission == "prompt" && !promptHandled && !watching && StartupPrompts.mayAsk("store-alerts"),
-        onDismiss = { promptHandled = true },
+        visible = hasLocations && permission == "prompt" && !promptHandled && !watching,
+        onDismiss = {
+            promptHandled = true
+            session.storeAlertsAsked = true
+        },
         onEnable = {
             promptHandled = true
+            session.storeAlertsAsked = true
             watching = true // the browser asks for the permission when watching starts
         }
     )

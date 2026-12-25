@@ -45,6 +45,8 @@ class AppContainer private constructor() {
 
     // Store location the user is in right now (from the geofence); drives smart ordering.
     val currentLocationId = MutableStateFlow<String?>(null)
+    // The server's release, from its health check (null until it answered).
+    val serverVersion = MutableStateFlow<String?>(null)
 
     val currentHousehold: Flow<HouseholdEntity?> =
         combine(db.householdDao().observeAll(), session.observeSelection()) { all, _ ->

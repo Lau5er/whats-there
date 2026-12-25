@@ -44,6 +44,9 @@ class SessionStore(private val store: KeyValueStore = createKeyValueStore()) {
         const val KEY_NEARBY_PROMPTED = "nearby_prompted"
         const val KEY_PANTRY_GROUPED = "pantry_grouped"
         const val KEY_DEVICE_KEY = "device_key"
+        const val KEY_VERSION_HINT_DISMISSED = "version_hint_dismissed"
+        const val KEY_SETUP_DONE = "setup_done"
+        const val KEY_STORE_ALERTS_ASKED = "store_alerts_asked"
         const val KEY_PANTRY_SORT = "pantry_sort"
         const val KEY_SECURITY_ALERT_NOTIFIED = "security_alert_notified"
         const val DEFAULT_SERVER_URL = ""
@@ -116,6 +119,21 @@ class SessionStore(private val store: KeyValueStore = createKeyValueStore()) {
     var updatePromptShown: Boolean // the one-time "how do you want updates?" question
         get() = store.get(KEY_UPDATE_PROMPT_SHOWN) == "true"
         set(value) = store.put(KEY_UPDATE_PROMPT_SHOWN, value.toString())
+
+    // First-run setup (permissions, update checks) answered; it is not shown again.
+    var setupDone: Boolean
+        get() = store.get(KEY_SETUP_DONE) == "true"
+        set(value) = store.put(KEY_SETUP_DONE, value.toString())
+
+    // The store-alerts question (location) was answered, also with "not now".
+    var storeAlertsAsked: Boolean
+        get() = store.get(KEY_STORE_ALERTS_ASKED) == "true"
+        set(value) = store.put(KEY_STORE_ALERTS_ASKED, value.toString())
+
+    // "app|server" versions whose mismatch hint the user closed.
+    var versionHintDismissed: String?
+        get() = store.get(KEY_VERSION_HINT_DISMISSED)
+        set(value) = store.put(KEY_VERSION_HINT_DISMISSED, value)
 
     var updateDismissed: String? // version the user said "later" to
         get() = store.get(KEY_UPDATE_DISMISSED)

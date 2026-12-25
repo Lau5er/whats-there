@@ -1,6 +1,8 @@
 package de.lau5er.whatsthere.ui.stores
 
-import de.lau5er.whatsthere.ui.StartupPrompts
+import de.lau5er.whatsthere.get
+import de.lau5er.whatsthere.data.AppContainer
+import androidx.lifecycle.compose.LifecycleEventEffect
 import de.lau5er.whatsthere.ui.GeofencePermissionDialog
 
 import androidx.compose.ui.platform.LocalContext
@@ -112,21 +114,21 @@ actual fun StoreProximity(
     onStoreEntered: (StoreWithLocations, locationId: String) -> Unit
 ) {
     val context = LocalContext.current
-    var hasLocationPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-    var promptHandled by remember { mutableStateOf(false) }
+    val session = remember { AppContainer.get(context).session }
+    var hasLocationPermission by remember { mutableStateOf(hasLocationPermission(context)) }
+    // Granted elsewhere in the meantime (setup, system settings): watch from now on.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasLocationPermission = hasLocationPermission(context) }
+    var promptHandled by remember { mutableStateOf(session.storeAlertsAsked) }
     var showPrompt by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
         hasLocationPermission = permissions.values.any { it }
         promptHandled = true
+        session.storeAlertsAsked = true
     }
     LaunchedEffect(stores, hasLocationPermission, promptHandled) {
-        val wanted = !hasLocationPermission && !promptHandled && stores.any { it.locations.isNotEmpty() }
-        if (wanted && StartupPrompts.mayAsk("store-alerts")) showPrompt = true
+        // The first-run setup asks for the location itself; this question is only for later, when stores are added.
+        val due = !hasLocationPermission && !promptHandled && session.setupDone
+        if (due && stores.any { it.locations.isNotEmpty() }) showPrompt = true
     }
     StoreGeofenceMonitor(
         stores = stores,
@@ -140,6 +142,7 @@ actual fun StoreProximity(
         onDismiss = {
             showPrompt = false
             promptHandled = true
+            session.storeAlertsAsked = true // "not now" is an answer: no asking on every start
         },
         onEnable = {
             showPrompt = false
@@ -148,3 +151,7 @@ actual fun StoreProximity(
         }
     )
 }
+
+internal fun hasLocationPermission(context: Context) =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED

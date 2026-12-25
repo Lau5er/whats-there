@@ -342,10 +342,7 @@
     <string name="update_check">Nach Updates suchen</string>
     <string name="update_check_hint">Fragt einmal am Tag bei GitHub, ob es eine neue Version gibt, und bietet an, sie zu installieren. GitHub sieht dabei deine IP-Adresse. Nicht nötig, wenn du Obtainium nutzt.</string>
     <string name="update_check_debug">In Entwicklungsversionen nicht verfügbar.</string>
-    <string name="update_prompt_title">Updates</string>
     <string name="update_prompt_text">Wie möchtest du neue Versionen bekommen? Die App kann selbst danach suchen und sie nach deiner Bestätigung installieren. Nutzt du dafür Obtainium oder eine ähnliche App, lass es aus.</string>
-    <string name="update_prompt_enable">In der App prüfen</string>
-    <string name="update_prompt_later">Nicht jetzt</string>
     <string name="update_prompt_obtainium">Mehr zu Obtainium</string>
     <string name="update_prompt_privacy">Einmal am Tag; GitHub sieht dabei deine IP-Adresse. Du kannst das jederzeit unter „Über die App“ ändern.</string>
     <string name="failed_logins_none">Keine fehlgeschlagenen Anmeldungen in den letzten 30 Tagen.</string>
@@ -388,4 +385,22 @@
     <string name="err_request_failed">Das hat nicht geklappt (Fehler %1$d). Bitte versuch es erneut.</string>
     <string name="security_alert_banner">Wiederholte Fehlanmeldungen: %1$s</string>
     <string name="failed_logins_info">Nach 5 falschen Passwörtern in 15 Minuten ist ein Benutzername auf noch nicht genutzten Geräten 15 Minuten gesperrt. Geräte, die schon angemeldet waren, kommen weiter hinein.</string>
+    <string name="version_hint_app">Dein Server läuft schon mit Version %1$s. Bitte aktualisiere die App, damit alles wie erwartet funktioniert.</string>
+    <string name="version_hint_server">Der Server läuft noch mit Version %1$s, die App ist neuer. Manche neuen Funktionen gehen erst nach einem Server-Update.</string>
+    <string name="version_hint_server_admin">Der Server läuft noch mit Version %1$s, die App ist neuer. Manche neuen Funktionen gehen erst, wenn du den Server aktualisierst (neues Image).</string>
+    <string name="version_hint_check">Nach Updates suchen</string>
+    <string name="check_updates_now">Jetzt nach Updates suchen</string>
+    <string name="update_none">Du hast die neueste Version (%1$s).</string>
+    <string name="update_found">Version %1$s ist verfügbar, siehe Hinweis oben.</string>
+    <string name="update_check_failed">Die Suche nach Updates hat nicht geklappt. Bitte versuch es später erneut.</string>
+    <string name="permissions_intro">Ein paar Berechtigungen machen die App nützlicher. Du kannst sie später in den Systemeinstellungen ändern.</string>
+    <string name="permissions_notifications">Benachrichtigungen</string>
+    <string name="permissions_notifications_text">Zeigt, wenn jemand aus deinem Haushalt etwas auf eine Liste setzt, und warnt Admins, wenn Fremde sich anzumelden versuchen.</string>
+    <string name="permissions_location">Standort für Laden-Hinweise</string>
+    <string name="permissions_location_text">Erkennt einen gespeicherten Laden, solange die App offen ist, und bietet an, nur zu zeigen, was du dort kaufen willst. Dein Standort bleibt auf dem Gerät.</string>
+    <string name="permissions_updates">Selbst nach Updates suchen</string>
+    <string name="permissions_allow">Erlauben</string>
+    <string name="permissions_allowed">Erlaubt</string>
+    <string name="permissions_done">Fertig</string>
+    <string name="permissions_title">Kurz einrichten</string>
 </resources>
