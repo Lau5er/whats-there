@@ -34,3 +34,6 @@ tile-cache/
 
 # Built deployment bundles
 dist/
+
+# Web app build output, copied in by the release workflow
+backend/WhatsThere.Api/wwwroot/
