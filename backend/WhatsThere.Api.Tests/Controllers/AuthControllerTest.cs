@@ -38,7 +38,7 @@ public sealed class AuthControllerTest : IAsyncLifetime
     private AuthController Controller()
     {
         var jwt = Jwt;
-        return new AuthController(_db, new TokenService(jwt), jwt)
+        return new AuthController(_db, new TokenService(jwt), jwt, Microsoft.Extensions.Logging.Abstractions.NullLogger<AuthController>.Instance)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
@@ -59,24 +59,56 @@ public sealed class AuthControllerTest : IAsyncLifetime
         Assert.Equal(1, await _db.Users.CountAsync(Ct));
     }
 
-    [Fact]
-    public async Task ReusedRefreshTokenEndsAllSessionsExceptRightAfterARefresh()
+    private async Task<TokenResponse> SignIn()
     {
         await Controller().Register(new RegisterRequest { Username = "anna", Password = "password123" });
-        var first = (TokenResponse)((OkObjectResult)(await Controller().Login(new LoginRequest { Username = "anna", Password = "password123" })).Result!).Value!;
-        var second = (TokenResponse)((OkObjectResult)(await Controller().RefreshToken(new RefreshRequest { RefreshToken = first.RefreshToken })).Result!).Value!;
-
-        // Two tabs refreshing at once: the late one fails, the session survives.
-        Assert.IsType<UnauthorizedResult>((await Controller().RefreshToken(new RefreshRequest { RefreshToken = first.RefreshToken })).Result);
         _db.ChangeTracker.Clear();
-        Assert.False((await _db.RefreshTokens.SingleAsync(t => t.TokenHash == new TokenService(Jwt).HashToken(second.RefreshToken), Ct)).IsRevoked);
+        return (TokenResponse)((OkObjectResult)(await Controller().Login(new LoginRequest { Username = "anna", Password = "password123" })).Result!).Value!;
+    }
 
-        // Much later the old token comes back: someone copied it, so every session ends.
-        await _db.RefreshTokens.ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, t => t.RevokedAt == null ? null : t.RevokedAt.Value.AddMinutes(-5)), Ct);
-        _db.ChangeTracker.Clear(); // a new request sees the database, not this context's cache
-        Assert.IsType<UnauthorizedResult>((await Controller().RefreshToken(new RefreshRequest { RefreshToken = first.RefreshToken })).Result);
+    // Each call is a new request: it sees the database, not an earlier call's cached entities.
+    private async Task<TokenResponse?> Refresh(string token)
+    {
         _db.ChangeTracker.Clear();
-        Assert.IsType<UnauthorizedResult>((await Controller().RefreshToken(new RefreshRequest { RefreshToken = second.RefreshToken })).Result);
+        return ((await Controller().RefreshToken(new RefreshRequest { RefreshToken = token })).Result as OkObjectResult)?.Value as TokenResponse;
+    }
+
+    [Fact]
+    public async Task ALostRefreshAnswerKeepsTheSession()
+    {
+        var first = await SignIn();
+        var lost = await Refresh(first.RefreshToken); // reached the server, but the tab was frozen
+        Assert.NotNull(lost);
+
+        // Much later the client sends the token it still has: it gets new tokens, nobody is signed out.
+        await _db.RefreshTokens.ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, t => t.RevokedAt == null ? null : t.RevokedAt.Value.AddHours(-1)), Ct);
+        var again = await Refresh(first.RefreshToken);
+        Assert.NotNull(again);
+        Assert.NotNull(await Refresh(again.RefreshToken));
+        Assert.Null(await Refresh(lost.RefreshToken)); // the answer that never arrived is void now
+    }
+
+    [Fact]
+    public async Task AnOldTokenBackAfterTheNewOneWasUsedEndsAllSessions()
+    {
+        var first = await SignIn();
+        var second = (await Refresh(first.RefreshToken))!;
+        var third = (await Refresh(second.RefreshToken))!; // the rightful client keeps refreshing
+
+        Assert.Null(await Refresh(first.RefreshToken)); // a copy of the first token shows up
+        Assert.Null(await Refresh(third.RefreshToken)); // so every session ended
+    }
+
+    [Fact]
+    public async Task ASignedOutSessionStaysSignedOutWithoutEndingNewOnes()
+    {
+        var old = await SignIn();
+        await Users.SignOutEverywhereAsync(_db, (await _db.Users.SingleAsync(Ct)).Id, DateTime.UtcNow, Ct);
+        _db.ChangeTracker.Clear();
+        var fresh = (TokenResponse)((OkObjectResult)(await Controller().Login(new LoginRequest { Username = "anna", Password = "password123" })).Result!).Value!;
+
+        Assert.Null(await Refresh(old.RefreshToken));
+        Assert.NotNull(await Refresh(fresh.RefreshToken));
     }
 
     private const string Phone = "phone-device-key-0123456789abcdef0123456789"; // as the app generates it

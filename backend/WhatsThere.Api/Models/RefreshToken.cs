@@ -9,5 +9,6 @@ public class RefreshToken
     public DateTime ExpiresAt { get; set; }
     public bool IsRevoked { get; set; }
     public DateTime? RevokedAt { get; set; }
+    public Guid? ReplacedById { get; set; } // the token this one was exchanged for (rotation)
     public DateTime CreatedAt { get; set; }
 }

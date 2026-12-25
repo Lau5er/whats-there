@@ -13,10 +13,10 @@ using WhatsThere.Generated;
 namespace WhatsThere.Api.Controllers;
 
 [ApiController]
-public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOptions> options) : AuthControllerBase
+public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOptions> options, ILogger<AuthController> logger)
+    : AuthControllerBase
 {
     private readonly JwtOptions _jwt = options.Value;
-    private static readonly TimeSpan ReuseGrace = TimeSpan.FromSeconds(60);
 
     [EnableRateLimiting("auth")]
     public override async Task<ActionResult<TokenResponse>> Login(LoginRequest body)
@@ -107,18 +107,33 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
         if (stored is null || stored.ExpiresAt <= now)
             return Unauthorized();
 
-        if (stored.IsRevoked)
-        {
-            // An old token used again means someone else holds a copy: end all sessions of that user.
-            // Shortly after a refresh it is two tabs refreshing at the same time, not theft.
-            if (stored.RevokedAt is not { } revokedAt || now - revokedAt > ReuseGrace)
-                await Users.SignOutEverywhereAsync(db, stored.UserId, now, HttpContext.RequestAborted);
-            return Unauthorized();
-        }
+        if (!stored.IsRevoked)
+            return Ok(await RotateAsync(stored, now));
 
-        stored.IsRevoked = true;
-        stored.RevokedAt = now;
-        return Ok(await IssueTokensAsync(stored.User));
+        var successor = stored.ReplacedById is { } id ? await db.RefreshTokens.FindAsync([id], HttpContext.RequestAborted) : null;
+        // The answer to the last refresh never arrived (tab frozen in the background, phone asleep, connection
+        // lost), or a second tab refreshed at the same moment: the new token was never used. Exchange that one.
+        if (successor is { IsRevoked: false } && successor.ExpiresAt > now)
+            return Ok(await RotateAsync(successor, now));
+        // The new token was used and exchanged as well, yet the old one comes back: two parties hold this
+        // session, so someone copied it. End every session of the user.
+        if (successor?.ReplacedById is not null)
+        {
+            logger.LogWarning("Refresh token of user {UserId} reused after rotation: signing out everywhere", stored.UserId);
+            await Users.SignOutEverywhereAsync(db, stored.UserId, now, HttpContext.RequestAborted);
+        }
+        return Unauthorized();
+    }
+
+    private async Task<TokenResponse> RotateAsync(RefreshToken token, DateTime now)
+    {
+        var user = token.User ?? await db.Users.SingleAsync(u => u.Id == token.UserId, HttpContext.RequestAborted);
+        var (response, replacement) = AddTokens(user);
+        token.IsRevoked = true;
+        token.RevokedAt = now;
+        token.ReplacedById = replacement.Id;
+        await db.SaveChangesAsync(HttpContext.RequestAborted);
+        return response;
     }
 
     public override async Task<IActionResult> Logout(LogoutRequest body)
@@ -138,10 +153,17 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
 
     private async Task<TokenResponse> IssueTokensAsync(User user)
     {
+        var (response, _) = AddTokens(user);
+        await db.SaveChangesAsync();
+        return response;
+    }
+
+    // A new access token and refresh token; the refresh token is added to the context, not saved yet.
+    private (TokenResponse Response, RefreshToken Stored) AddTokens(User user)
+    {
         var (accessToken, expiresAt) = tokens.GenerateAccessToken(user);
         var refreshToken = tokens.GenerateRefreshToken();
-
-        db.RefreshTokens.Add(new RefreshToken
+        var stored = new RefreshToken
         {
             Id = Guid.NewGuid(),
             UserId = user.Id,
@@ -149,14 +171,8 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
             ExpiresAt = DateTime.UtcNow.AddDays(_jwt.RefreshTokenDays),
             IsRevoked = false,
             CreatedAt = DateTime.UtcNow
-        });
-        await db.SaveChangesAsync();
-
-        return new TokenResponse
-        {
-            AccessToken = accessToken,
-            RefreshToken = refreshToken,
-            AccessTokenExpiresAt = expiresAt
         };
+        db.RefreshTokens.Add(stored);
+        return (new TokenResponse { AccessToken = accessToken, RefreshToken = refreshToken, AccessTokenExpiresAt = expiresAt }, stored);
     }
 }
