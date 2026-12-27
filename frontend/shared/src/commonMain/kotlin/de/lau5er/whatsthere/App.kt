@@ -49,6 +49,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import de.lau5er.whatsthere.data.AppContainer
+import de.lau5er.whatsthere.data.PendingInvite
 import de.lau5er.whatsthere.data.ProductRepository
 import de.lau5er.whatsthere.data.StoreWithLocations
 import de.lau5er.whatsthere.data.local.clearAll
@@ -58,6 +59,10 @@ import de.lau5er.whatsthere.resources.Res
 import de.lau5er.whatsthere.resources.try_again_later
 import de.lau5er.whatsthere.resources.invite_other_server_text
 import de.lau5er.whatsthere.resources.invite_other_server_title
+import de.lau5er.whatsthere.resources.invite_change_server_text
+import de.lau5er.whatsthere.resources.invite_change_server_title
+import de.lau5er.whatsthere.resources.cancel
+import de.lau5er.whatsthere.resources.change_server
 import de.lau5er.whatsthere.resources.ok
 import de.lau5er.whatsthere.resources.security_alert_show
 import de.lau5er.whatsthere.resources.security_alert_banner
@@ -167,6 +172,8 @@ fun App() {
 @Composable
 private fun SessionEffects(session: SessionState, appContainer: AppContainer, navController: NavController) {
     LaunchedEffect(Unit) { session.reload() }
+    // The alerts are for admins only, not for whoever signs in next.
+    LaunchedEffect(session.isLoggedIn) { if (!session.isLoggedIn) appContainer.securityAlerts.value = emptyList() }
     LaunchedEffect(Unit) {
         appContainer.session.observeLoggedIn().collect { loggedIn ->
             if (session.isLoggedIn && !loggedIn) {
@@ -221,7 +228,8 @@ private fun LogoutFlow(visible: Boolean, onDismiss: () -> Unit, logOut: suspend 
     LogoutErrorDialog(message = logoutError) { logoutError = null }
 }
 
-// Invite link: not signed in -> register on that server; signed in there -> join; else explain.
+// Invite link: not signed in -> register on that server (asking first if the app uses another one: any web
+// page can open such a link, and the password typed next goes there); signed in there -> join; else explain.
 @Composable
 private fun PendingInviteHandler(
     appContainer: AppContainer,
@@ -231,22 +239,43 @@ private fun PendingInviteHandler(
 ) {
     val pendingInvite by appContainer.pendingInvite.collectAsStateWithLifecycle()
     var inviteForOtherServer by remember { mutableStateOf<String?>(null) }
+    var inviteToConfirm by remember { mutableStateOf<PendingInvite?>(null) }
     LaunchedEffect(pendingInvite, session.isLoaded) {
         val invite = pendingInvite ?: return@LaunchedEffect
         if (!session.isLoaded) return@LaunchedEffect
+        val isCurrentServer = invite.server == appContainer.session.serverUrl.trimEnd('/')
         when {
+            !session.isLoggedIn && !isCurrentServer && authRepository.isServerConfigured() -> {
+                inviteToConfirm = invite
+                appContainer.pendingInvite.value = null
+            }
             !session.isLoggedIn -> {
                 authRepository.saveServerUrl(invite.server)
                 authRepository.markServerConfigured()
                 session.reload()
                 navController.showLogin()
             }
-            invite.server == appContainer.session.serverUrl.trimEnd('/') -> navController.navigate("households")
+            isCurrentServer -> navController.navigate("households")
             else -> {
                 inviteForOtherServer = invite.server
                 appContainer.pendingInvite.value = null
             }
         }
+    }
+    inviteToConfirm?.let { invite ->
+        AppAlertDialog(
+            onDismissRequest = { inviteToConfirm = null },
+            title = { Text(stringResource(Res.string.invite_change_server_title)) },
+            text = { Text(stringResource(Res.string.invite_change_server_text, invite.server, appContainer.session.serverUrl)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    inviteToConfirm = null
+                    appContainer.session.serverUrl = invite.server
+                    appContainer.pendingInvite.value = invite // goes on as an invite for the current server
+                }) { Text(stringResource(Res.string.change_server)) }
+            },
+            dismissButton = { TextButton(onClick = { inviteToConfirm = null }) { Text(stringResource(Res.string.cancel)) } }
+        )
     }
     inviteForOtherServer?.let { other ->
         AppAlertDialog(
