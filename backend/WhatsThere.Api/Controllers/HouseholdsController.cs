@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using WhatsThere.Api.Data;
 using WhatsThere.Api.Models;
 using WhatsThere.Api.Services;
+using WhatsThere.Api.Services.Sync;
 using WhatsThere.Generated;
 
 namespace WhatsThere.Api.Controllers;
@@ -97,14 +98,25 @@ public class HouseholdsController(AppDbContext db) : HouseholdsControllerBase
         if (member is null)
             return NotFound();
 
+        await using var tx = await db.Database.BeginTransactionAsync(Ct);
+        var seq = await SyncSequence.LockAsync(db, DateTime.UtcNow, Ct);
         // Last one out deletes the household; members, pantry, shared lists and invites cascade.
         if (!await db.HouseholdMembers.AnyAsync(m => m.HouseholdId == householdId && m.UserId != userId, Ct))
             await db.Households.Where(h => h.Id == householdId).ExecuteDeleteAsync(Ct);
         else
         {
             db.HouseholdMembers.Remove(member);
+            // Shared lists stay with the household, as when a user is deleted: an owner keeps access to a list.
+            foreach (var list in await db.ShoppingLists.Where(l => l.HouseholdId == householdId && l.OwnerUserId == userId).ToListAsync(Ct))
+            {
+                list.OwnerUserId = null;
+                seq.Touch(list);
+            }
             await db.SaveChangesAsync(Ct);
+            // Or an old code of theirs would work again once they are back.
+            await db.Invites.Where(i => i.HouseholdId == householdId && i.CreatedByUserId == userId && i.UsedAt == null).ExecuteDeleteAsync(Ct);
         }
+        await tx.CommitAsync(Ct);
         return NoContent();
     }
 }

@@ -21,7 +21,8 @@ household. A shopping list is private to its owner or shared with one household.
 - Joining a household: the next pull includes all of that household's existing rows.
 - Sharing a list: its items are re-stamped, so the new members receive them.
 - Losing access (leaving a household, list unshared or deleted): the response always carries the
-  full `households` and `shoppingListIds`. The client drops local data outside them.
+  full `households` and `shoppingListIds`. The client drops local data outside them. Lists that a leaving
+  member had shared stay with the household, without an owner.
 
 ## Push: ops
 

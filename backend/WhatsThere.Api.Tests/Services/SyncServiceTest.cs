@@ -323,8 +323,8 @@ public sealed class SyncServiceTest : IAsyncLifetime
         var code = Invites.NewCode();
         var expired = Invites.NewCode();
         _db.Invites.AddRange(
-            new Invite { Id = Guid.NewGuid(), CodeHash = Invites.Hash(code), HouseholdId = _family, ExpiresAt = DateTime.UtcNow.AddHours(1) },
-            new Invite { Id = Guid.NewGuid(), CodeHash = Invites.Hash(expired), HouseholdId = _family, ExpiresAt = DateTime.UtcNow.AddHours(-1) });
+            new Invite { Id = Guid.NewGuid(), CodeHash = Invites.Hash(code), HouseholdId = _family, CreatedByUserId = _anna, ExpiresAt = DateTime.UtcNow.AddHours(1) },
+            new Invite { Id = Guid.NewGuid(), CodeHash = Invites.Hash(expired), HouseholdId = _family, CreatedByUserId = _anna, ExpiresAt = DateTime.UtcNow.AddHours(-1) });
         await _db.SaveChangesAsync(Ct);
 
         Assert.Null(await Invites.RedeemAsync(_db, expired, _stranger, Ct));

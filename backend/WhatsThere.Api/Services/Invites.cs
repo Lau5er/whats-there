@@ -24,13 +24,17 @@ public static class Invites
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
     }
 
-    // Marks the invite used and adds the user to its household. Returns null for an unknown, used or expired code.
+    // Marks the invite used and adds the user to its household. Returns null for an unknown, used or expired
+    // code, and for one whose creator could not invite any more (left, removed, deleted, no longer admin).
     public static async Task<Guid?> RedeemAsync(AppDbContext db, string code, Guid userId, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
         var hash = Hash(code);
         var invite = await db.Invites.SingleOrDefaultAsync(i => i.CodeHash == hash, ct);
         if (invite is null || invite.UsedAt is not null || invite.ExpiresAt <= now)
+            return null;
+        if (!await db.HouseholdMembers.AnyAsync(m => m.HouseholdId == invite.HouseholdId && m.UserId == invite.CreatedByUserId, ct)
+            && !await db.IsAdminAsync(invite.CreatedByUserId, ct))
             return null;
 
         invite.UsedAt = now;
