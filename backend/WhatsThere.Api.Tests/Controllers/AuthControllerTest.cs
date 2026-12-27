@@ -111,6 +111,127 @@ public sealed class AuthControllerTest : IAsyncLifetime
         Assert.NotNull(await Refresh(fresh.RefreshToken));
     }
 
+    private Task HalfAnHourPasses() => _db.RefreshTokens.ExecuteUpdateAsync(s => s
+        .SetProperty(t => t.CreatedAt, t => t.CreatedAt.AddMinutes(-30))
+        .SetProperty(t => t.RevokedAt, t => t.RevokedAt == null ? null : t.RevokedAt.Value.AddMinutes(-30)), Ct);
+
+    [Fact]
+    public async Task TwoHoldersTakingTurnsAreNoticed()
+    {
+        var stolen = await SignIn();
+        var victim = (await Refresh(stolen.RefreshToken))!;
+        await HalfAnHourPasses();
+        var thief = (await Refresh(stolen.RefreshToken))!; // looks like a lost answer
+        await HalfAnHourPasses();
+
+        Assert.Null(await Refresh(victim.RefreshToken)); // but the answer did arrive: two holders
+        Assert.Null(await Refresh(thief.RefreshToken));
+    }
+
+    [Fact]
+    public async Task TwoTabsRefreshingAtTheSameMomentKeepTheSession()
+    {
+        var shared = await SignIn();
+        var tab1 = (await Refresh(shared.RefreshToken))!;
+        Assert.NotNull(await Refresh(shared.RefreshToken)); // second tab
+        await HalfAnHourPasses();
+
+        Assert.NotNull(await Refresh(tab1.RefreshToken)); // the first tab's answer was stored last
+    }
+
+    [Fact]
+    public async Task AnAnswerLostTwiceKeepsTheSession()
+    {
+        var first = await SignIn();
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.NotNull(await Refresh(first.RefreshToken));
+            await HalfAnHourPasses();
+        }
+        var arrived = (await Refresh(first.RefreshToken))!;
+        Assert.NotNull(await Refresh(arrived.RefreshToken));
+    }
+
+    [Fact]
+    public async Task ATokenFromBeforeASignOutEverywhereDoesNotEndNewSessions()
+    {
+        var old = await SignIn();
+        var next = (await Refresh(old.RefreshToken))!;
+        await Refresh(next.RefreshToken);
+        await HalfAnHourPasses();
+        await Users.SignOutEverywhereAsync(_db, (await _db.Users.SingleAsync(Ct)).Id, DateTime.UtcNow, Ct);
+        _db.ChangeTracker.Clear();
+        var fresh = (TokenResponse)((OkObjectResult)(await Controller().Login(new LoginRequest { Username = "anna", Password = "password123" })).Result!).Value!;
+
+        Assert.Null(await Refresh(old.RefreshToken));
+        Assert.NotNull(await Refresh(fresh.RefreshToken));
+    }
+
+    [Fact]
+    public async Task LoggingOutEndsTheSessionEvenIfTheLastRefreshAnswerWasLost()
+    {
+        var first = await SignIn();
+        var lost = (await Refresh(first.RefreshToken))!;
+        _db.ChangeTracker.Clear();
+        await Controller().Logout(new LogoutRequest { RefreshToken = first.RefreshToken });
+
+        Assert.Null(await Refresh(first.RefreshToken));
+        Assert.Null(await Refresh(lost.RefreshToken));
+    }
+
+    private async Task<string> InviteFrom(Guid creator)
+    {
+        var code = Invites.NewCode();
+        _db.Invites.Add(new WhatsThere.Api.Models.Invite
+        {
+            Id = Guid.NewGuid(), CodeHash = Invites.Hash(code), HouseholdId = (await _db.Households.FirstAsync(Ct)).Id,
+            CreatedByUserId = creator, CreatedAt = DateTime.UtcNow, ExpiresAt = DateTime.UtcNow.AddHours(1)
+        });
+        await _db.SaveChangesAsync(Ct);
+        return code;
+    }
+
+    [Fact]
+    public async Task WithoutAnInviteNobodyLearnsWhichUsernamesExist()
+    {
+        await SignIn();
+        foreach (var name in new[] { "anna", "nobody" })
+        {
+            _db.ChangeTracker.Clear();
+            var result = await Controller().Register(new RegisterRequest { Username = name, Password = "password123", InviteCode = "x" });
+            Assert.IsType<BadRequestObjectResult>(result.Result);
+        }
+    }
+
+    [Fact]
+    public async Task AnInviteWorksOnlyWhileItsCreatorMayInvite()
+    {
+        await SignIn();
+        var admin = await InviteFrom((await _db.Users.SingleAsync(Ct)).Id);
+        var gone = await InviteFrom(Guid.NewGuid()); // deleted, or no member and no admin any more
+
+        Assert.IsType<BadRequestObjectResult>((await Controller().Register(new RegisterRequest { Username = "mallory", Password = "password123", InviteCode = gone })).Result);
+        _db.ChangeTracker.Clear();
+        Assert.IsType<OkObjectResult>((await Controller().Register(new RegisterRequest { Username = "ben", Password = "password123", InviteCode = admin })).Result);
+    }
+
+    [Fact]
+    public async Task ANewPasswordEndsInvitesAndTheSignInLock()
+    {
+        await Controller().Register(new RegisterRequest { Username = "anna", Password = "password123", DeviceKey = Phone });
+        var anna = await _db.Users.SingleAsync(Ct);
+        var code = await InviteFrom(anna.Id);
+        await LockAnnaFromElsewhere();
+
+        await Users.SetPasswordAsync(_db, anna, "new-password123", Ct);
+
+        Assert.Equal(200, await LoginStatus("new-password123", Phone)); // the app signs in again right away
+        await LockAnnaFromElsewhere();
+        Assert.Equal(200, await LoginStatus("new-password123", Phone)); // and is a known device again
+        _db.ChangeTracker.Clear();
+        Assert.IsType<BadRequestObjectResult>((await Controller().Register(new RegisterRequest { Username = "mallory", Password = "password123", InviteCode = code })).Result);
+    }
+
     private const string Phone = "phone-device-key-0123456789abcdef0123456789"; // as the app generates it
 
     private async Task<int> LoginStatus(string password, string? deviceKey = null)
@@ -229,8 +350,10 @@ public sealed class AuthControllerTest : IAsyncLifetime
         await Controller().Register(new RegisterRequest { Username = "Anna", Password = "password123" });
         _db.ChangeTracker.Clear();
 
-        var duplicate = await Controller().Register(new RegisterRequest { Username = "anna", Password = "password123", InviteCode = "x" });
+        var code = await InviteFrom((await _db.Users.SingleAsync(Ct)).Id);
+        var duplicate = await Controller().Register(new RegisterRequest { Username = "anna", Password = "password123", InviteCode = code });
         Assert.IsType<ConflictObjectResult>(duplicate.Result);
+        _db.ChangeTracker.Clear();
 
         var login = await Controller().Login(new LoginRequest { Username = "ANNA", Password = "password123" });
         Assert.IsType<OkObjectResult>(login.Result);

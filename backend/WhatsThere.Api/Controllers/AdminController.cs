@@ -138,9 +138,7 @@ public class AdminController(AppDbContext db, ILogger<AdminController> logger) :
         if (body.Password.Length is < 8 or > 128)
             return BadRequest(ApiErrors.Of("password_invalid", "Password must be 8-128 characters"));
 
-        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(body.Password);
-        await db.SaveChangesAsync(Ct);
-        await Users.SignOutEverywhereAsync(db, userId, DateTime.UtcNow, Ct);
+        await Users.SetPasswordAsync(db, user, body.Password, Ct);
         return NoContent();
     }
 

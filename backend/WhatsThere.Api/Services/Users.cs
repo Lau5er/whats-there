@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using WhatsThere.Api.Data;
 using WhatsThere.Api.Models;
+using WhatsThere.Api.Services.Sync;
 
 namespace WhatsThere.Api.Services;
 
@@ -37,8 +38,24 @@ public static partial class Users
         return user;
     }
 
+    // New password (own change or admin reset): ends every session and lifts the sign-in lock, since the
+    // devices the user could have signed in on despite it are forgotten.
+    public static async Task SetPasswordAsync(AppDbContext db, User user, string password, CancellationToken ct)
+    {
+        var hash = BCrypt.Net.BCrypt.HashPassword(password); // slow: before taking the lock
+        var now = DateTime.UtcNow;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await SyncSequence.LockAsync(db, now, ct);
+        user.PasswordHash = hash;
+        await db.SaveChangesAsync(ct);
+        await SignOutEverywhereAsync(db, user.Id, now, ct);
+        await FailedLogins.UnlockAsync(db, FailedLogins.Key(user.Username), ct);
+        await tx.CommitAsync(ct);
+    }
+
     // Ends every session of the user at once: refresh tokens are revoked and access tokens issued
     // until now stop working with the next request (see the JWT check in Program.cs).
+    // Call inside a transaction holding the write lock, so no refresh or login slips in between.
     public static async Task SignOutEverywhereAsync(AppDbContext db, Guid userId, DateTime now, CancellationToken ct)
     {
         // Whole seconds, like the tokens' "not before": a token issued right after (this device signing in
@@ -49,5 +66,7 @@ public static partial class Users
         await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.SignedOutEverywhereAt, at), ct);
         // A lost phone must not keep its exemption from the sign-in lock.
         await db.KnownDevices.Where(d => d.UserId == userId).ExecuteDeleteAsync(ct);
+        // Nor may whoever held a stolen session come back with an invite code made with it.
+        await db.Invites.Where(i => i.CreatedByUserId == userId && i.UsedAt == null).ExecuteDeleteAsync(ct);
     }
 }

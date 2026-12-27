@@ -211,10 +211,94 @@ public sealed class HttpSecurityTest : IAsyncLifetime
         var wrong = await client.SendAsync(Request(HttpMethod.Post, "/api/v1/me/password", anna,
             new { currentPassword = "not-my-password", newPassword = "new-password-1" }), Ct);
         Assert.Equal("current_password_wrong", (await wrong.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
-        var taken = await client.PostAsJsonAsync("/api/v1/auth/register", new { username = "anna", password = "password123", inviteCode = "X" }, Ct);
+        var me = await (await client.SendAsync(Request(HttpMethod.Get, "/api/v1/me", anna), Ct)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var invite = await (await client.SendAsync(Request(HttpMethod.Post,
+            $"/api/v1/households/{me.GetProperty("households")[0].GetProperty("id").GetGuid()}/invites", anna, new { expiresInHours = 1 }), Ct)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var taken = await client.PostAsJsonAsync("/api/v1/auth/register",
+            new { username = "anna", password = "password123", inviteCode = invite.GetProperty("code").GetString() }, Ct);
         Assert.Equal(HttpStatusCode.Conflict, taken.StatusCode);
         Assert.Equal("username_taken", (await taken.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
     }
+
+    // Requests that really overlap: each has its own connection to the database file.
+    [Fact]
+    public async Task ParallelGuessesDoNotSlipPastTheLock()
+    {
+        await SetUpAsync();
+        var statuses = await Task.WhenAll(Enumerable.Range(1, 15).Select(async i =>
+            (await ClientFrom($"203.0.113.{i}").PostAsJsonAsync("/api/v1/auth/login", new { username = "anna", password = "wrong" }, Ct)).StatusCode));
+        Assert.Equal(FailedLogins.MaxFailures, statuses.Count(s => s == HttpStatusCode.Unauthorized));
+        Assert.Equal(15 - FailedLogins.MaxFailures, statuses.Count(s => s == HttpStatusCode.TooManyRequests));
+    }
+
+    [Fact]
+    public async Task ParallelRefreshesLeaveOneLiveToken()
+    {
+        var (client, _, _, _) = await SetUpAsync();
+        var login = await (await client.PostAsJsonAsync("/api/v1/auth/login", new { username = "anna", password = "password123" }, Ct)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WhatsThere.Api.Data.AppDbContext>();
+        var before = db.RefreshTokens.Count(t => !t.IsRevoked);
+
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ =>
+            client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = login.GetProperty("refreshToken").GetString() }, Ct)));
+
+        Assert.Equal(before, db.RefreshTokens.Count(t => !t.IsRevoked));
+    }
+
+    [Fact]
+    public async Task GuessingTheCurrentPasswordFromManyAddressesIsLimited()
+    {
+        var (_, anna, _, _) = await SetUpAsync();
+        async Task<HttpStatusCode> Change(int i, string current) => (await ClientFrom($"203.0.113.{i}").SendAsync(
+            Request(HttpMethod.Post, "/api/v1/me/password", anna, new { currentPassword = current, newPassword = "new-password123" }), Ct)).StatusCode;
+
+        for (var i = 1; i <= FailedLogins.MaxFailures; i++) Assert.Equal(HttpStatusCode.BadRequest, await Change(i, "wrong-guess"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await Change(99, "password123"));
+    }
+
+    [Fact]
+    public async Task RemovedMembersLoseTheirSharedListsAndInvites()
+    {
+        var (client, anna, mallory, household) = await SetUpAsync();
+        async Task<JsonElement> Json(HttpRequestMessage request)
+        {
+            var response = await client.SendAsync(request, Ct);
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));
+            return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        }
+        async Task<string> Invite(string token) =>
+            (await Json(Request(HttpMethod.Post, $"/api/v1/households/{household}/invites", token, new { expiresInHours = 720 }))).GetProperty("code").GetString()!;
+
+        await Json(Request(HttpMethod.Post, "/api/v1/households/join", mallory, new { code = await Invite(anna) }));
+        var saved = await Invite(mallory);
+        var malloryId = (await Json(Request(HttpMethod.Get, "/api/v1/me", mallory))).GetProperty("id").GetGuid();
+        var listId = Guid.NewGuid();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<WhatsThere.Api.Data.AppDbContext>();
+            db.ShoppingLists.Add(new ShoppingList { Id = listId, Name = "Hers", OwnerUserId = malloryId, HouseholdId = household });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await client.SendAsync(Request(HttpMethod.Delete, $"/api/v1/households/{household}/members/{malloryId}", anna), Ct)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.SendAsync(Request(HttpMethod.Post, "/api/v1/households/join", mallory, new { code = saved }), Ct)).StatusCode);
+        async Task<bool> Sees(string token) => (await Json(Request(HttpMethod.Post, "/api/v1/sync", token, new { cursor = 0 })))
+            .GetProperty("shoppingListIds").EnumerateArray().Any(id => id.GetGuid() == listId);
+        Assert.False(await Sees(mallory));
+        Assert.True(await Sees(anna)); // stays with the household
+    }
+
+    [Theory]
+    [InlineData("2001:db8:1:2::1", "2001:db8:1:2:ffff::9", true)]
+    [InlineData("2001:db8:1:2::1", "2001:db8:1:3::1", false)]
+    [InlineData("::ffff:203.0.113.1", "203.0.113.1", true)]
+    [InlineData("203.0.113.1", "203.0.113.2", false)]
+    public void AnIPv6NetworkCountsAsOneClient(string a, string b, bool same) =>
+        Assert.Equal(same, ClientAddress.RateLimitKey(IPAddress.Parse(a)) == ClientAddress.RateLimitKey(IPAddress.Parse(b)));
 
     [Fact]
     public async Task SigningOutEverywhereEndsEverySessionAtOnce()

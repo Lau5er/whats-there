@@ -29,7 +29,8 @@ West), then finished into an app a family can actually run.
 - **Stores:** save store locations; near a store the app offers to filter the list to it.
 - **Smart ordering:** the list learns the order you usually pick items in at each store.
 - **Invite codes:** no open sign-up. Members invite family with single-use codes; an admin
-  manages users.
+  manages users. A code stops working when its creator leaves the household, or changes their
+  password or logs out on all devices.
 - **Sign-in protection:** after 5 wrong passwords within 15 minutes a username is locked for a
   while on new devices (plus a limit per IP address). Devices the user has signed in on before are
   not locked out by someone else's guesses. Admins see failed sign-ins, get a notification when
@@ -163,7 +164,8 @@ backup first.
 | `PORT` | no | Host port, default 8080 |
 | `BIND_ADDRESS` | no | `127.0.0.1` (default, proxy on the same machine) or `0.0.0.0` (proxy/tunnel elsewhere) |
 
-Login, registration and invite codes are limited to 10 attempts per minute per client IP.
+Login, registration and invite codes are limited to 10 attempts per minute per client IP
+(IPv6: per /64 network).
 
 ## Development
 

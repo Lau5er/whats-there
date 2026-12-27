@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using WhatsThere.Api.Data;
 using WhatsThere.Api.Models;
+using WhatsThere.Api.Services.Sync;
 
 namespace WhatsThere.Api.Services;
 
@@ -11,6 +12,9 @@ public static class FailedLogins
 {
     public const int MaxFailures = 5;
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
+    // Wrong current passwords when changing the password count on their own (stored as the "device"): strangers
+    // guessing at the login must not keep the owner from changing it.
+    public const string PasswordChange = "password-change";
     private static readonly TimeSpan KeepFor = TimeSpan.FromDays(30);
 
     // Only what could be a username is kept: a password typed into the name field must not end up in
@@ -57,14 +61,35 @@ public static class FailedLogins
         return failures[^MaxFailures] + Window;
     }
 
-    public static async Task RecordAsync(
+    // Call before checking a password. Counts the attempt as failed right away, so parallel guesses cannot all
+    // pass the check before the first failure is stored; SucceededAsync takes it back.
+    public static async Task<(DateTime? LockedUntil, Guid AttemptId)> BeginAttemptAsync(
+        AppDbContext db, string key, string? ip, bool knownUser, DateTime now, CancellationToken ct, string? deviceKeyHash = null)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await SyncSequence.LockAsync(db, now, ct);
+        var lockedUntil = deviceKeyHash is null
+            ? await LockedUntilAsync(db, key, now, ct)
+            : await DeviceLockedUntilAsync(db, key, deviceKeyHash, now, ct);
+        var id = await RecordAsync(db, key, ip, knownUser, blocked: lockedUntil is not null, now, ct, deviceKeyHash);
+        await tx.CommitAsync(ct);
+        return (lockedUntil, id);
+    }
+
+    // Not cancellable: a client that hangs up must not leave its right password counted as a wrong one.
+    public static Task SucceededAsync(AppDbContext db, Guid attemptId) =>
+        db.FailedLogins.Where(f => f.Id == attemptId).ExecuteDeleteAsync(CancellationToken.None);
+
+    public static async Task<Guid> RecordAsync(
         AppDbContext db, string key, string? ip, bool knownUser, bool blocked, DateTime now, CancellationToken ct, string? deviceKeyHash = null)
     {
+        var id = Guid.NewGuid();
         db.FailedLogins.Add(new FailedLogin
         {
-            Id = Guid.NewGuid(), Username = key, IpAddress = ip, KnownUser = knownUser, Blocked = blocked, At = now, DeviceKeyHash = deviceKeyHash
+            Id = id, Username = key, IpAddress = ip, KnownUser = knownUser, Blocked = blocked, At = now, DeviceKeyHash = deviceKeyHash
         });
         await db.SaveChangesAsync(ct);
         await db.FailedLogins.Where(f => f.At < now - KeepFor).ExecuteDeleteAsync(ct);
+        return id;
     }
 }
