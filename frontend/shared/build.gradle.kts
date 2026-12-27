@@ -136,6 +136,7 @@ kotlin {
             implementation(libs.androidx.junit)
             implementation(libs.androidx.test.runner)
             implementation(libs.room3.testing)
+            implementation(libs.ktor.client.mock)
             implementation(project.dependencies.platform(libs.androidx.compose.bom))
             implementation(libs.androidx.compose.ui.test.junit4)
             implementation(libs.androidx.compose.ui.test.manifest)

@@ -760,6 +760,7 @@ components:
 
     SyncRequest:
       type: object
+      # One request holds the write lock, so each list is limited. The app sends far less at a time.
       properties:
         cursor:
           type: integer
@@ -768,26 +769,32 @@ components:
           description: Cursor from the last successful sync. 0 = full sync.
         storeChainOps:
           type: array
+          maxItems: 5000
           items:
             $ref: '#/components/schemas/StoreChainOp'
         storeLocationOps:
           type: array
+          maxItems: 5000
           items:
             $ref: '#/components/schemas/StoreLocationOp'
         shoppingListOps:
           type: array
+          maxItems: 5000
           items:
             $ref: '#/components/schemas/ShoppingListOp'
         shoppingItemOps:
           type: array
+          maxItems: 5000
           items:
             $ref: '#/components/schemas/ShoppingItemOp'
         pantryItemOps:
           type: array
+          maxItems: 5000
           items:
             $ref: '#/components/schemas/PantryItemOp'
         checkoffEvents:
           type: array
+          maxItems: 5000
           items:
             $ref: '#/components/schemas/CheckoffEventDto'
 

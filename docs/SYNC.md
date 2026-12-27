@@ -26,7 +26,8 @@ household. A shopping list is private to its owner or shared with one household.
 
 ## Push: ops
 
-The client records every local edit in an outbox as an op and sends all pending ops:
+The client records every local edit in an outbox as an op and sends the pending ops, oldest first and
+at most 500 per request (the server refuses more than 5000 per list):
 
 ```json
 { "opId": "…", "id": "<entity id>", "fields": ["name", "storeId"], "name": "Oat milk", "storeId": null, "quantityDelta": -1 }

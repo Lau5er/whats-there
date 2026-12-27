@@ -1423,21 +1423,27 @@ namespace WhatsThere.Generated
         public long Cursor { get; set; } = 0L;
 
         [Newtonsoft.Json.JsonProperty("storeChainOps", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [System.ComponentModel.DataAnnotations.MaxLength(5000)]
         public System.Collections.Generic.List<StoreChainOp> StoreChainOps { get; set; }
 
         [Newtonsoft.Json.JsonProperty("storeLocationOps", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [System.ComponentModel.DataAnnotations.MaxLength(5000)]
         public System.Collections.Generic.List<StoreLocationOp> StoreLocationOps { get; set; }
 
         [Newtonsoft.Json.JsonProperty("shoppingListOps", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [System.ComponentModel.DataAnnotations.MaxLength(5000)]
         public System.Collections.Generic.List<ShoppingListOp> ShoppingListOps { get; set; }
 
         [Newtonsoft.Json.JsonProperty("shoppingItemOps", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [System.ComponentModel.DataAnnotations.MaxLength(5000)]
         public System.Collections.Generic.List<ShoppingItemOp> ShoppingItemOps { get; set; }
 
         [Newtonsoft.Json.JsonProperty("pantryItemOps", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [System.ComponentModel.DataAnnotations.MaxLength(5000)]
         public System.Collections.Generic.List<PantryItemOp> PantryItemOps { get; set; }
 
         [Newtonsoft.Json.JsonProperty("checkoffEvents", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [System.ComponentModel.DataAnnotations.MaxLength(5000)]
         public System.Collections.Generic.List<CheckoffEventDto> CheckoffEvents { get; set; }
 
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;

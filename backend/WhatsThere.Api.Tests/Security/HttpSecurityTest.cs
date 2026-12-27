@@ -220,6 +220,22 @@ public sealed class HttpSecurityTest : IAsyncLifetime
         Assert.Equal("username_taken", (await taken.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
     }
 
+    [Theory]
+    [InlineData(5000, HttpStatusCode.OK)]
+    [InlineData(5001, HttpStatusCode.BadRequest)]
+    public async Task OneSyncRequestCannotBlockTheServerForLong(int ops, HttpStatusCode expected)
+    {
+        var (client, anna, _, household) = await SetUpAsync();
+        var pantryItemOps = Enumerable.Range(0, ops).Select(i => new
+        {
+            opId = Guid.NewGuid(), id = Guid.NewGuid(), fields = new[] { "householdId", "name" }, householdId = household, name = $"Item {i}", quantityDelta = 1
+        });
+        var response = await client.SendAsync(Request(HttpMethod.Post, "/api/v1/sync", anna, new { cursor = 0, pantryItemOps }), Ct);
+        Assert.Equal(expected, response.StatusCode);
+        if (expected == HttpStatusCode.OK)
+            Assert.Equal(ops, (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("pantryItems").GetArrayLength());
+    }
+
     // Requests that really overlap: each has its own connection to the database file.
     [Fact]
     public async Task ParallelGuessesDoNotSlipPastTheLock()

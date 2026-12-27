@@ -50,7 +50,15 @@ class SyncRepository(
     suspend fun sync(full: Boolean = false): Result<List<ForeignAddition>> = withContext(ioDispatcher) {
         resultOf {
             mutex.withLock {
-                val (rejected, added) = syncOnce(full)
+                var rejected = false
+                val added = mutableListOf<ForeignAddition>()
+                var batch = syncOnce(full)
+                while (true) {
+                    rejected = rejected || batch.rejected
+                    added += batch.added
+                    if (!batch.hasMore) break
+                    batch = syncOnce(full = false)
+                }
                 // A rejected op may have left a local row the server never had: rebuild from the server.
                 if (rejected) syncOnce(full = true)
                 added
@@ -58,9 +66,15 @@ class SyncRepository(
         }
     }
 
-    private suspend fun syncOnce(full: Boolean): Pair<Boolean, List<ForeignAddition>> {
-        val pending = db.syncDao().pendingOps()
-        val checkoffs = db.checkoffEventDao().getUnsent()
+    private class Batch(val rejected: Boolean, val added: List<ForeignAddition>, val hasMore: Boolean)
+
+    // Sends the oldest pending changes, at most BATCH_SIZE: the server refuses very large requests. Oldest
+    // first also means that whatever an op refers to was sent before it.
+    private suspend fun syncOnce(full: Boolean): Batch {
+        val allPending = db.syncDao().pendingOps()
+        val allCheckoffs = db.checkoffEventDao().getUnsent()
+        val pending = allPending.take(BATCH_SIZE)
+        val checkoffs = allCheckoffs.take(BATCH_SIZE)
         val decoded = pending.map { outbox.decode(it) }
         val request = SyncRequest(
             cursor = if (full) 0 else db.syncDao().cursor() ?: 0,
@@ -99,7 +113,11 @@ class SyncRepository(
             }
             db.syncDao().setMeta(SyncMetaEntity(cursor = response.cursor))
         }
-        return response.rejectedOpIds.isNotEmpty() to added
+        return Batch(
+            rejected = response.rejectedOpIds.isNotEmpty(),
+            added = added,
+            hasMore = allPending.size > pending.size || allCheckoffs.size > checkoffs.size
+        )
     }
 
     // Writes server rows; returns the ids it overwrote, so pending ops can be replayed on top.
@@ -194,6 +212,7 @@ class SyncRepository(
 
     private companion object {
         const val MAX_ERROR_BODY_LENGTH = 500
+        const val BATCH_SIZE = 500
         val mutex = Mutex()
     }
 }
