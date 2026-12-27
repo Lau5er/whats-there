@@ -98,10 +98,12 @@ fun LoginScreen(
     }
     // Opened from an invite link (also while this screen is already showing): register with that code.
     val app = AppContainer.instance
+    val serverUrl = remember { app.session.serverUrl.trimEnd('/') }
     val pendingInvite by app.pendingInvite.collectAsState()
     LaunchedEffect(pendingInvite, setupChecked) {
         val invite = pendingInvite ?: return@LaunchedEffect
-        if (!setupChecked) return@LaunchedEffect
+        // For another server: App asks first, then opens a new login.
+        if (!setupChecked || invite.server != serverUrl) return@LaunchedEffect
         if (!form.isSetup) {
             form.isRegistering = true
             form.inviteCode = invite.code
@@ -124,11 +126,11 @@ fun LoginScreen(
                 .onFailure { form.errorMessage = it.authMessage() }
         }
     }
-    LoginContent(form, onSubmit = ::submit, onChangeServer = onChangeServer)
+    LoginContent(form, serverUrl, onSubmit = ::submit, onChangeServer = onChangeServer)
 }
 
 @Composable
-private fun LoginContent(form: LoginForm, onSubmit: () -> Unit, onChangeServer: () -> Unit) {
+private fun LoginContent(form: LoginForm, serverUrl: String, onSubmit: () -> Unit, onChangeServer: () -> Unit) {
     val title = stringResource(
         when {
             form.isSetup -> Res.string.setup_title
@@ -144,6 +146,8 @@ private fun LoginContent(form: LoginForm, onSubmit: () -> Unit, onChangeServer: 
     val enabled = !form.isLoading
     OnboardingScaffold(title = title, modifier = Modifier.submitOnEnter(form.canSubmit, onSubmit)) {
         OnboardingHeader(headline = title, subtitle = stringResource(subtitle))
+        // Where the password goes; the web app always talks to the server in the address bar.
+        if (canChangeServer) Text(stringResource(Res.string.about_server, serverUrl))
         CredentialFields(
             username = form.username, onUsernameChange = { form.username = it },
             password = form.password, onPasswordChange = { form.password = it },

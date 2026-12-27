@@ -229,6 +229,8 @@
     <string name="invite_title">In deinen Haushalt einladen</string>
     <string name="invite_scan_hint">Mit der Handykamera scannen oder den Link teilen.</string>
     <string name="share_link">Link teilen</string>
+    <string name="invite_change_server_title">Server wechseln?</string>
+    <string name="invite_change_server_text">Diese Einladung führt zu %1$s, die App nutzt aber %2$s. Wechsle nur, wenn du den neuen Server kennst und ihm vertraust: Er erhält den Benutzernamen und das Passwort, die du als Nächstes eingibst.</string>
     <string name="invite_other_server_title">Einladung für einen anderen Server</string>
     <string name="invite_other_server_text">Diese Einladung gilt für %1$s, du bist aber bei einem anderen Server angemeldet. Melde dich erst ab, um beizutreten.</string>
     <string name="household_name_optional">Name des Haushalts (optional)</string>

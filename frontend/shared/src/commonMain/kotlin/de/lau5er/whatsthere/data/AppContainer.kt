@@ -66,7 +66,10 @@ class AppContainer private constructor() {
 
     // Admins only; errors (offline, older server) just mean no alerts this time.
     suspend fun refreshSecurityAlerts() {
-        if (!session.isAdmin) return
+        if (!session.isAdmin) {
+            securityAlerts.value = emptyList()
+            return
+        }
         val failures = households.failedLogins().getOrNull() ?: return
         securityAlerts.value = SecurityAlerts.find(failures, session.securityAlertSeen?.let(kotlin.time.Instant::parse))
     }

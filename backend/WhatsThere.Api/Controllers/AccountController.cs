@@ -61,7 +61,7 @@ public class AccountController(AppDbContext db) : AccountControllerBase
         }).ToList());
     }
 
-    // Limited like the login: a stolen access token must not allow guessing the current password.
+    // Limited like the login, per IP and per user: a stolen access token must not allow guessing the current password.
     [EnableRateLimiting("auth")]
     public override async Task<IActionResult> ChangePassword(ChangePasswordRequest body)
     {
@@ -69,12 +69,20 @@ public class AccountController(AppDbContext db) : AccountControllerBase
         var user = User.GetUserId() is { } id ? await db.Users.FindAsync([id], ct) : null;
         if (user is null)
             return Unauthorized();
+
+        var now = DateTime.UtcNow;
+        var (lockedUntil, attempt) = await FailedLogins.BeginAttemptAsync(db, FailedLogins.Key(user.Username),
+            HttpContext.Connection.RemoteIpAddress?.ToString(), knownUser: true, now, ct, FailedLogins.PasswordChange);
+        if (lockedUntil is { } until)
+        {
+            Response.SetRetryAfter(until - now);
+            return StatusCode(StatusCodes.Status429TooManyRequests);
+        }
         if (!BCrypt.Net.BCrypt.Verify(body.CurrentPassword, user.PasswordHash))
             return BadRequest(ApiErrors.Of("current_password_wrong", "Current password is wrong"));
 
-        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(body.NewPassword);
-        await db.SaveChangesAsync(ct);
-        await Users.SignOutEverywhereAsync(db, user.Id, DateTime.UtcNow, ct);
+        await FailedLogins.SucceededAsync(db, attempt);
+        await Users.SetPasswordAsync(db, user, body.NewPassword, ct);
         return NoContent();
     }
 
@@ -82,7 +90,11 @@ public class AccountController(AppDbContext db) : AccountControllerBase
     {
         if (User.GetUserId() is not { } id)
             return Unauthorized();
-        await Users.SignOutEverywhereAsync(db, id, DateTime.UtcNow, HttpContext.RequestAborted);
+        var (ct, now) = (HttpContext.RequestAborted, DateTime.UtcNow);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await SyncSequence.LockAsync(db, now, ct);
+        await Users.SignOutEverywhereAsync(db, id, now, ct);
+        await tx.CommitAsync(ct);
         return NoContent();
     }
 }
