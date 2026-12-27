@@ -54,9 +54,7 @@ class AuthRepository(
                     },
                     retryAfterSeconds = response.retryAfterSeconds()
                 )
-                sessionStore.saveTokens(tokens.accessToken, tokens.refreshToken)
-                refreshProfile()
-                adoptLocalData()
+                startSession(tokens.accessToken, tokens.refreshToken)
             }
         }
 
@@ -85,9 +83,7 @@ class AuthRepository(
                     },
                     retryAfterSeconds = response.retryAfterSeconds()
                 )
-                sessionStore.saveTokens(tokens.accessToken, tokens.refreshToken)
-                refreshProfile()
-                adoptLocalData()
+                startSession(tokens.accessToken, tokens.refreshToken)
             }
         }
 
@@ -101,6 +97,22 @@ class AuthRepository(
             means("username_invalid", "Username") -> AuthException.Reason.USERNAME_INVALID
             means("password_invalid", "Password") -> AuthException.Reason.PASSWORD_INVALID
             else -> AuthException.Reason.INVITE_INVALID
+        }
+    }
+
+    // All or nothing: a session without the owner check below would show and sync the previous user's data.
+    // Signing in again after a password change keeps the session, it is the same user.
+    private suspend fun startSession(access: String, refresh: String) {
+        val sameUser = sessionStore.userId != null
+        var started = false
+        try {
+            sessionStore.saveTokens(access, refresh)
+            refreshProfile()
+            if (sessionStore.userId == null) throw AuthException(AuthException.Reason.SERVER)
+            adoptLocalData()
+            started = true
+        } finally {
+            if (!started && !sameUser) sessionStore.clearTokens()
         }
     }
 

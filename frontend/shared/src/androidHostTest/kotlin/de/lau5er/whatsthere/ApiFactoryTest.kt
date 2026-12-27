@@ -65,6 +65,31 @@ class ApiFactoryTest {
     }
 
     @Test
+    fun aLoginWhoseProfileCannotBeLoadedLeavesNoSession() = runBlocking {
+        session.clearTokens()
+        session.localDataOwner = "https://pantry.example.com|someone-else"
+        for (failure in listOf<() -> Unit>({ throw IOException("offline") }, {})) {
+            val auth = AuthRepository(session, api { request ->
+                if (request.url.encodedPath == "/api/v1/auth/login") respond(tokens, HttpStatusCode.OK, json)
+                else { failure(); respond("", HttpStatusCode.InternalServerError) }
+            })
+            assertTrue(auth.login("anna", "password123").isFailure)
+            assertNull(session.accessToken)
+            assertEquals("https://pantry.example.com|someone-else", session.localDataOwner)
+        }
+    }
+
+    @Test
+    fun signingInAgainAfterAPasswordChangeSurvivesALostConnection() = runBlocking {
+        session.userId = "00000000-0000-0000-0000-000000000001"
+        val auth = AuthRepository(session, api { request ->
+            if (request.url.encodedPath == "/api/v1/auth/login") respond(tokens, HttpStatusCode.OK, json) else throw IOException("offline")
+        })
+        assertTrue(auth.login("anna", "new-password123").isFailure)
+        assertEquals("new-access", session.accessToken)
+    }
+
+    @Test
     fun rejectedRefreshTokenSignsOut() = runBlocking {
         val api = api { respond("", HttpStatusCode.Unauthorized) }
         assertFalse(api.accountApi().getMe().isSuccessful)
