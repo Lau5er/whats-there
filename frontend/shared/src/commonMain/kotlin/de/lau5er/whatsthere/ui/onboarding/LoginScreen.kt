@@ -98,11 +98,12 @@ fun LoginScreen(
     }
     // Opened from an invite link (also while this screen is already showing): register with that code.
     val app = AppContainer.instance
+    val serverUrl = remember { app.session.serverUrl.trimEnd('/') }
     val pendingInvite by app.pendingInvite.collectAsState()
     LaunchedEffect(pendingInvite, setupChecked) {
         val invite = pendingInvite ?: return@LaunchedEffect
-        // For another server: App asks first.
-        if (!setupChecked || invite.server != app.session.serverUrl.trimEnd('/')) return@LaunchedEffect
+        // For another server: App asks first, then opens a new login.
+        if (!setupChecked || invite.server != serverUrl) return@LaunchedEffect
         if (!form.isSetup) {
             form.isRegistering = true
             form.inviteCode = invite.code
@@ -125,7 +126,7 @@ fun LoginScreen(
                 .onFailure { form.errorMessage = it.authMessage() }
         }
     }
-    LoginContent(form, app.session.serverUrl, onSubmit = ::submit, onChangeServer = onChangeServer)
+    LoginContent(form, serverUrl, onSubmit = ::submit, onChangeServer = onChangeServer)
 }
 
 @Composable

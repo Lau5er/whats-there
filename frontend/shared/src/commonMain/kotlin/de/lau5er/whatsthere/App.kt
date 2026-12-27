@@ -240,6 +240,13 @@ private fun PendingInviteHandler(
     val pendingInvite by appContainer.pendingInvite.collectAsStateWithLifecycle()
     var inviteForOtherServer by remember { mutableStateOf<String?>(null) }
     var inviteToConfirm by remember { mutableStateOf<PendingInvite?>(null) }
+    val scope = rememberCoroutineScope()
+    suspend fun openLogin(server: String) {
+        authRepository.saveServerUrl(server)
+        authRepository.markServerConfigured()
+        session.reload()
+        navController.showLogin()
+    }
     LaunchedEffect(pendingInvite, session.isLoaded) {
         val invite = pendingInvite ?: return@LaunchedEffect
         if (!session.isLoaded) return@LaunchedEffect
@@ -249,12 +256,9 @@ private fun PendingInviteHandler(
                 inviteToConfirm = invite
                 appContainer.pendingInvite.value = null
             }
-            !session.isLoggedIn -> {
-                authRepository.saveServerUrl(invite.server)
-                authRepository.markServerConfigured()
-                session.reload()
-                navController.showLogin()
-            }
+            // Already at the login of that server: it takes the code itself, a new one would lose it.
+            !session.isLoggedIn && isCurrentServer && navController.currentDestination?.route == "login" -> Unit
+            !session.isLoggedIn -> openLogin(invite.server)
             isCurrentServer -> navController.navigate("households")
             else -> {
                 inviteForOtherServer = invite.server
@@ -270,8 +274,10 @@ private fun PendingInviteHandler(
             confirmButton = {
                 TextButton(onClick = {
                     inviteToConfirm = null
-                    appContainer.session.serverUrl = invite.server
-                    appContainer.pendingInvite.value = invite // goes on as an invite for the current server
+                    scope.launch {
+                        openLogin(invite.server)
+                        appContainer.pendingInvite.value = invite // for the login just opened
+                    }
                 }) { Text(stringResource(Res.string.change_server)) }
             },
             dismissButton = { TextButton(onClick = { inviteToConfirm = null }) { Text(stringResource(Res.string.cancel)) } }
