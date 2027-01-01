@@ -108,11 +108,18 @@ pantry_item_t *pantry_find(const char *id)
     return NULL;
 }
 
-pantry_item_t *pantry_find_barcode(const char *barcode)
+pantry_item_t *pantry_find_barcode(const char *barcode, bool take)
 {
-    for (int i = 0; i < store.pantry_count; i++)
-        if (store.pantry[i].barcode && !strcmp(store.pantry[i].barcode, barcode)) return &store.pantry[i];
-    return NULL;
+    // The same number comes with or without leading zeros, depending on who reads it (UPC-A, EAN-13).
+    barcode += strspn(barcode, "0");
+    pantry_item_t *found = NULL;
+    for (int i = 0; i < store.pantry_count; i++) {
+        pantry_item_t *item = &store.pantry[i];
+        if (!item->barcode || strcmp(item->barcode + strspn(item->barcode, "0"), barcode)) continue;
+        if (!take || pantry_quantity(item) > 0) return item;
+        if (!found) found = item;
+    }
+    return found;
 }
 
 bool pantry_matches(const pantry_item_t *item, const char *typed)

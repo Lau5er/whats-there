@@ -12,6 +12,7 @@
 #include "nvs_flash.h"
 #include "panel.h"
 #include "pictures.h"
+#include "scanner.h"
 #include "soc/cache_struct.h"
 #include "store.h"
 #include "update.h"
@@ -271,5 +272,6 @@ void app_main(void)
     }
     ESP_LOGI(TAG, "version %s, signed in as %s", update_version(), account.username);
     ui_home(account.username, setup.server);
+    scanner_start();
     sync_forever(&setup, &account);
 }

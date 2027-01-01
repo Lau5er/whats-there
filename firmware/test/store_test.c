@@ -49,7 +49,8 @@ int main(void)
     assert(!strcmp(store.pantry[0].id, "n") && !strcmp(store.pantry[1].id, "o") && !strcmp(store.pantry[2].id, "z"));
     assert(!strcmp(store.shopping[0].id, "s2"));
     assert(pantry_find("o")->target == 4 && pantry_find("n")->target == -1);
-    assert(pantry_find_barcode("123") == pantry_find("o") && !pantry_find_barcode("9"));
+    assert(pantry_find_barcode("123", true) == pantry_find("o") && !pantry_find_barcode("9", true));
+    assert(pantry_find_barcode("0123", true) == pantry_find("o") && !pantry_find_barcode("1230", false));
     assert(!strcmp(store.restock_list, "l"));
 
     // On the list: linked by the server, or the same name; what is ticked off does not count.
@@ -147,5 +148,12 @@ int main(void)
     assert(!store.shopping_count && !store.list_count && store.pantry_count == 2);
     assert(apply("{\"cursor\":12,\"households\":[],\"shoppingListIds\":[]}"));
     assert(!store.pantry_count);
+    // Two items with one barcode: taken from the one there is some of.
+    assert(apply("{\"cursor\":13," HOME "\"pantryItems\":["
+        "{\"id\":\"a\",\"householdId\":\"h\",\"name\":\"A\",\"quantity\":0,\"barcode\":\"77\",\"isDeleted\":false},"
+        "{\"id\":\"b\",\"householdId\":\"h\",\"name\":\"B\",\"quantity\":1,\"barcode\":\"077\",\"isDeleted\":false}]}"));
+    assert(pantry_find_barcode("77", true) == pantry_find("b") && pantry_find_barcode("77", false) == pantry_find("a"));
+    pantry_change("b", -1);
+    assert(pantry_find_barcode("77", true) == pantry_find("a"));
     puts("store_test: ok");
 }

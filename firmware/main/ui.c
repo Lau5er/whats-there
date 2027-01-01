@@ -1,5 +1,6 @@
 #include "bsp/esp-bsp.h"
 #include "panel.h"
+#include "scanner.h"
 #include "ui.h"
 
 // Portrait: which long edge is on top.
@@ -143,15 +144,29 @@ bool ui_is_asleep(void)
     return asleep;
 }
 
-static void on_wake(lv_event_t *e)
+// Lies on top of everything while the display is dark: the touch that wakes it must not press a button.
+static lv_obj_t *night;
+
+static void wake(void)
 {
-    if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
-        asleep = false;
-        bsp_display_backlight_on();
-        panel_sync_soon();
-    } else {
-        lv_obj_delete_async(lv_event_get_target_obj(e));
-    }
+    lv_display_trigger_activity(NULL);
+    if (!asleep) return;
+    asleep = false;
+    bsp_display_backlight_on();
+    scanner_sleep(false);
+    panel_sync_soon();
+}
+
+void ui_wake(void)
+{
+    wake();
+    lv_obj_add_flag(night, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void on_night(lv_event_t *e)
+{
+    if (lv_event_get_code(e) == LV_EVENT_PRESSED) wake();
+    else lv_obj_add_flag(night, LV_OBJ_FLAG_HIDDEN);
 }
 
 static void check_sleep(lv_timer_t *timer)
@@ -160,12 +175,8 @@ static void check_sleep(lv_timer_t *timer)
     asleep = true;
     ui_home_sleep();
     bsp_display_backlight_off();
-    // Lies on top of everything: the touch that wakes the display must not press a button in the dark.
-    lv_obj_t *cover = lv_obj_create(lv_layer_sys());
-    lv_obj_remove_style_all(cover);
-    lv_obj_set_size(cover, LV_PCT(100), LV_PCT(100));
-    lv_obj_add_event_cb(cover, on_wake, LV_EVENT_PRESSED, NULL);
-    lv_obj_add_event_cb(cover, on_wake, LV_EVENT_RELEASED, NULL);
+    scanner_sleep(true);
+    lv_obj_remove_flag(night, LV_OBJ_FLAG_HIDDEN);
 }
 
 void ui_init(void)
@@ -174,6 +185,12 @@ void ui_init(void)
     ESP_ERROR_CHECK(display ? ESP_OK : ESP_FAIL);
     bsp_display_lock(0);
     bsp_display_rotate(display, ROTATION);
+    night = lv_obj_create(lv_layer_sys());
+    lv_obj_remove_style_all(night);
+    lv_obj_set_size(night, LV_PCT(100), LV_PCT(100));
+    lv_obj_add_flag(night, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(night, on_night, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(night, on_night, LV_EVENT_RELEASED, NULL);
     lv_timer_create(check_sleep, 1000, NULL);
     lv_obj_set_style_text_font(lv_layer_top(), &font_20, 0); // dialogs
     lv_display_set_theme(display, lv_theme_default_init(display, TURQUOISE, TURQUOISE_DARK, false, &font_20));
@@ -224,24 +241,38 @@ void ui_status(const char *title, const char *detail)
     bsp_display_unlock();
 }
 
+lv_obj_t *ui_cover(void)
+{
+    lv_obj_t *page = lv_obj_create(lv_layer_top());
+    lv_obj_set_size(page, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_radius(page, 0, 0);
+    lv_obj_set_style_border_width(page, 0, 0);
+    lv_obj_set_style_bg_color(page, BACKGROUND, 0);
+    lv_obj_set_style_text_color(page, TEXT_DARK, 0);
+    lv_obj_set_style_pad_row(page, 28, 0);
+    lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(page, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    return page;
+}
+
+static bool updating;
+
+bool ui_is_updating(void)
+{
+    return updating;
+}
+
 void ui_update(const char *text, int percent)
 {
     static lv_obj_t *page, *message, *bar, *number;
     bsp_display_lock(0);
+    updating = text;
     if (!text) {
         if (page) lv_obj_delete(page);
         page = NULL;
     } else {
         if (!page) {
-            page = lv_obj_create(lv_layer_top());
-            lv_obj_set_size(page, LV_PCT(100), LV_PCT(100));
-            lv_obj_set_style_radius(page, 0, 0);
-            lv_obj_set_style_border_width(page, 0, 0);
-            lv_obj_set_style_bg_color(page, BACKGROUND, 0);
-            lv_obj_set_style_text_color(page, TEXT_DARK, 0);
-            lv_obj_set_style_pad_row(page, 28, 0);
-            lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
-            lv_obj_set_flex_align(page, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+            page = ui_cover();
             lv_obj_set_style_text_color(ui_text(page, "Update", &font_28), TURQUOISE, 0);
             message = ui_text(page, "", &font_24);
             bar = lv_bar_create(page);

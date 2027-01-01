@@ -5,6 +5,7 @@
 #include "nvs.h"
 #include "panel.h"
 #include "pictures.h"
+#include "scanner.h"
 #include "store.h"
 #include "ui.h"
 #include "update.h"
@@ -38,7 +39,7 @@ static row_t *rows[PAGE_COUNT];     // what the buttons in them refer to
 static bool stale;                  // the lists no longer show what is in the store
 static int page;
 static uint32_t filter_index;
-static lv_obj_t *search_button, *search_bar, *search_field, *search_keys;
+static lv_obj_t *search_button, *put_button, *search_bar, *search_field, *search_keys;
 static char shown_list[ID_SIZE];
 static const char *account_name, *server_address;
 
@@ -66,7 +67,7 @@ static void save_filter(void)
 
 // ---------- rows ----------
 
-static lv_obj_t *box(lv_obj_t *parent, lv_flex_flow_t flow)
+lv_obj_t *ui_box(lv_obj_t *parent, lv_flex_flow_t flow)
 {
     lv_obj_t *obj = lv_obj_create(parent);
     lv_obj_remove_style_all(obj);
@@ -77,7 +78,7 @@ static lv_obj_t *box(lv_obj_t *parent, lv_flex_flow_t flow)
 
 static lv_obj_t *card(lv_obj_t *parent)
 {
-    lv_obj_t *obj = box(parent, LV_FLEX_FLOW_ROW);
+    lv_obj_t *obj = ui_box(parent, LV_FLEX_FLOW_ROW);
     lv_obj_set_size(obj, LV_PCT(100), ROW_HEIGHT);
     lv_obj_set_flex_align(obj, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_bg_color(obj, SURFACE, 0);
@@ -91,7 +92,7 @@ static lv_obj_t *card(lv_obj_t *parent)
 // Name above a smaller line of details, taking the width the other parts of the card leave.
 static void add_texts(lv_obj_t *parent, row_t *row, const char *name)
 {
-    lv_obj_t *texts = box(parent, LV_FLEX_FLOW_COLUMN);
+    lv_obj_t *texts = ui_box(parent, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_height(texts, LV_SIZE_CONTENT);
     lv_obj_set_flex_grow(texts, 1);
     row->name = ui_text(texts, name, &font_24);
@@ -105,9 +106,9 @@ static void add_texts(lv_obj_t *parent, row_t *row, const char *name)
     lv_obj_set_style_text_color(row->detail, TEXT_MEDIUM, 0);
 }
 
-static void add_picture(lv_obj_t *parent, const char *url)
+void ui_picture(lv_obj_t *parent, const char *url)
 {
-    lv_obj_t *frame = box(parent, LV_FLEX_FLOW_ROW);
+    lv_obj_t *frame = ui_box(parent, LV_FLEX_FLOW_ROW);
     lv_obj_set_size(frame, PICTURE_SIZE, PICTURE_SIZE);
     lv_obj_set_style_radius(frame, 10, 0);
     lv_obj_set_style_bg_color(frame, TURQUOISE_LIGHT, 0);
@@ -192,11 +193,26 @@ static void on_add_step(lv_event_t *e)
     lv_label_set_text_fmt(add_number, "%d", add_count);
 }
 
-static void on_add(lv_event_t *e)
+void ui_home_changed(void)
 {
-    shopping_add(shown_list, add_id, add_count);
     stale = true;
     panel_sync_soon();
+}
+
+bool ui_home_has_list(void)
+{
+    return shown_list[0];
+}
+
+void ui_home_add_to_list(const char *pantry_id, int count)
+{
+    shopping_add(shown_list, pantry_id, count);
+    ui_home_changed();
+}
+
+static void on_add(lv_event_t *e)
+{
+    ui_home_add_to_list(add_id, add_count);
     on_close(e);
 }
 
@@ -219,7 +235,7 @@ static void on_item(lv_event_t *e)
         lv_obj_t *text = lv_msgbox_add_text(dialog, "");
         if (on_list) lv_label_set_text_fmt(text, "Auf „%s“ setzen? %d stehen schon auf einer Liste.", list, on_list);
         else lv_label_set_text_fmt(text, "Auf „%s“ setzen?", list);
-        lv_obj_t *steps = box(lv_msgbox_get_content(dialog), LV_FLEX_FLOW_ROW);
+        lv_obj_t *steps = ui_box(lv_msgbox_get_content(dialog), LV_FLEX_FLOW_ROW);
         lv_obj_set_size(steps, LV_PCT(100), 90);
         lv_obj_set_flex_align(steps, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         for (int up = 0; up < 2; up++) {
@@ -274,7 +290,7 @@ static void fill_pantry(void)
         lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_bg_color(c, TURQUOISE_LIGHT, LV_STATE_PRESSED);
         lv_obj_add_event_cb(c, on_item, LV_EVENT_CLICKED, row);
-        add_picture(c, item->picture);
+        ui_picture(c, item->picture);
         add_texts(c, row, item->name);
         add_step(c, row, LV_SYMBOL_MINUS, false);
         row->value = ui_text(c, "", &font_28);
@@ -321,7 +337,7 @@ static void fill_shopping(void)
         lv_obj_t *c = card(pages[SHOPPING]);
         lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(c, on_tick, LV_EVENT_CLICKED, row);
-        lv_obj_t *check = box(c, LV_FLEX_FLOW_ROW);
+        lv_obj_t *check = ui_box(c, LV_FLEX_FLOW_ROW);
         lv_obj_set_size(check, 36, 36);
         lv_obj_set_flex_align(check, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_radius(check, 6, 0);
@@ -330,7 +346,7 @@ static void fill_shopping(void)
         lv_obj_set_style_bg_color(check, TURQUOISE, 0);
         row->value = ui_text(check, "", &font_20);
         lv_obj_set_style_text_color(row->value, SURFACE, 0);
-        add_picture(c, shopping_picture(item));
+        ui_picture(c, shopping_picture(item));
         add_texts(c, row, item->name);
         set_detail(row, item->note ? item->note : "");
         lv_obj_t *quantity = ui_text(c, "", &font_28);
@@ -413,7 +429,7 @@ static const lv_buttonmatrix_ctrl_t key_widths[] = {
 
 static void add_search(lv_obj_t *screen)
 {
-    search_bar = box(screen, LV_FLEX_FLOW_ROW);
+    search_bar = ui_box(screen, LV_FLEX_FLOW_ROW);
     lv_obj_set_size(search_bar, LV_PCT(100), 72);
     lv_obj_set_flex_align(search_bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_hor(search_bar, 14, 0);
@@ -458,6 +474,7 @@ static void show_page(int next)
 // Redraws when nobody is touching the screen: no row moves away under a finger.
 static void refresh(lv_timer_t *timer)
 {
+    lv_obj_set_flag(put_button, LV_OBJ_FLAG_HIDDEN, !scanner_present());
     lv_indev_t *touch = lv_indev_get_next(NULL);
     if (!stale || (touch && (lv_indev_get_state(touch) == LV_INDEV_STATE_PRESSED || lv_indev_get_scroll_obj(touch)))) return;
     if (lv_dropdown_is_open(list_picker)) return;
@@ -497,6 +514,35 @@ static void on_update(lv_event_t *e)
     on_close(e);
 }
 
+static void on_put(lv_event_t *e)
+{
+    ui_scan_put();
+}
+
+static void on_beep(lv_event_t *e)
+{
+    scanner_set_beep(lv_buttonmatrix_get_selected_button(lv_event_get_target_obj(e)));
+}
+
+static void on_rests(lv_event_t *e)
+{
+    scanner_set_rests(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED));
+}
+
+static lv_obj_t *choice(lv_obj_t *parent, const char *const *map, int32_t height, lv_event_cb_t action);
+
+static void add_scanner_settings(lv_obj_t *dialog)
+{
+    static const char *const volumes[] = {"Aus", "Leise", "Mittel", "Laut", ""};
+    lv_msgbox_add_text(dialog, "Scanner, Lautstärke:");
+    lv_obj_t *beep = choice(lv_msgbox_get_content(dialog), volumes, 64, on_beep);
+    lv_buttonmatrix_set_button_ctrl(beep, scanner_beep(), LV_BUTTONMATRIX_CTRL_CHECKED);
+    lv_obj_t *rests = lv_checkbox_create(lv_msgbox_get_content(dialog));
+    lv_checkbox_set_text(rests, "Scanner aus, wenn das Display aus ist");
+    lv_obj_set_state(rests, LV_STATE_CHECKED, scanner_rests());
+    lv_obj_add_event_cb(rests, on_rests, LV_EVENT_VALUE_CHANGED, NULL);
+}
+
 static void on_settings(lv_event_t *e)
 {
     lv_obj_t *dialog = lv_msgbox_create(NULL);
@@ -504,6 +550,7 @@ static void on_settings(lv_event_t *e)
     lv_msgbox_add_title(dialog, "Panel");
     lv_obj_t *text = lv_msgbox_add_text(dialog, "");
     lv_label_set_text_fmt(text, "Angemeldet als %s\n%s\nVersion %s\n\n„Neu einrichten“ gedrückt halten, um WLAN und Anmeldung zu löschen.", account_name, server_address, update_version());
+    if (scanner_present()) add_scanner_settings(dialog);
     lv_obj_add_event_cb(lv_msgbox_add_footer_button(dialog, "Neu einrichten"), ui_on_reset, LV_EVENT_LONG_PRESSED, NULL);
     lv_obj_add_event_cb(lv_msgbox_add_footer_button(dialog, "Update"), on_update, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(lv_msgbox_add_footer_button(dialog, "Schließen"), on_close, LV_EVENT_CLICKED, dialog);
@@ -540,7 +587,7 @@ void ui_home(const char *account, const char *server)
     lv_obj_set_style_pad_all(screen, 0, 0);
     lv_obj_set_style_pad_row(screen, 0, 0);
 
-    lv_obj_t *header = box(screen, LV_FLEX_FLOW_ROW);
+    lv_obj_t *header = ui_box(screen, LV_FLEX_FLOW_ROW);
     lv_obj_set_size(header, LV_PCT(100), 72);
     lv_obj_set_flex_align(header, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_bg_color(header, TURQUOISE, 0);
@@ -552,6 +599,8 @@ void ui_home(const char *account, const char *server)
     status = ui_text(header, "", &font_20);
     lv_obj_set_width(status, 0);
     lv_obj_set_flex_grow(status, 1);
+    put_button = ui_button(header, LV_SYMBOL_DOWNLOAD, LV_EVENT_CLICKED, on_put, NULL);
+    lv_obj_set_style_shadow_width(put_button, 0, 0);
     search_button = ui_button(header, SYMBOL_SEARCH, LV_EVENT_CLICKED, on_search, NULL);
     lv_obj_set_style_shadow_width(search_button, 0, 0);
     lv_obj_t *settings = ui_button(header, LV_SYMBOL_SETTINGS, LV_EVENT_CLICKED, on_settings, NULL);
@@ -566,7 +615,7 @@ void ui_home(const char *account, const char *server)
     lv_obj_add_event_cb(list_picker, on_pick_list, LV_EVENT_VALUE_CHANGED, NULL);
 
     for (int i = 0; i < PAGE_COUNT; i++) {
-        pages[i] = box(screen, LV_FLEX_FLOW_COLUMN);
+        pages[i] = ui_box(screen, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_width(pages[i], LV_PCT(100));
         lv_obj_set_flex_grow(pages[i], 1);
         // Clickable, or a finger between the buttons would scroll nothing.
@@ -587,6 +636,11 @@ void ui_home(const char *account, const char *server)
     show_page(PANTRY);
     lv_timer_create(refresh, 200, NULL);
     ui_unlock();
+}
+
+bool ui_home_ready(void)
+{
+    return tabs;
 }
 
 void ui_home_sleep(void)

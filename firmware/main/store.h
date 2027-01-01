@@ -57,7 +57,8 @@ int pantry_quantity(const pantry_item_t *item);
 int pantry_on_list(const pantry_item_t *item); // how many are still to buy, on all lists
 pantry_item_t *pantry_find(const char *id);
 bool pantry_matches(const pantry_item_t *item, const char *typed); // in any case, umlauts also as their base letter
-pantry_item_t *pantry_find_barcode(const char *barcode);
+// Several items can have the same barcode: if one is to be taken out, one of which there is some.
+pantry_item_t *pantry_find_barcode(const char *barcode, bool take);
 void pantry_change(const char *id, int delta); // never below 0
 
 int shopping_quantity(const shopping_item_t *item);
