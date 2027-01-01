@@ -42,7 +42,8 @@ class HouseholdRepository(private val api: ApiFactory, private val session: Sess
         call { api.householdsApi().renameHousehold(id, HouseholdNameRequest(name.trim())) }
     suspend fun setRestockList(householdId: String, listId: String?): Result<HouseholdDto> =
         call { api.householdsApi().setRestockList(householdId, RestockListRequest(listId)) }
-    suspend fun invite(id: String): Result<InviteResponse> = call { api.householdsApi().createInvite(id, CreateInviteRequest()) }
+    suspend fun invite(id: String, request: CreateInviteRequest = CreateInviteRequest()): Result<InviteResponse> =
+        call { api.householdsApi().createInvite(id, request) }
     suspend fun leave(id: String): Result<Unit> =
         call { api.householdsApi().removeMember(id, (session.userId ?: error("Not logged in"))) }
     suspend fun removeMember(householdId: String, userId: String): Result<Unit> =

@@ -13,10 +13,11 @@ import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.atomic.AtomicBoolean
 
 actual class BarcodeAnalyzer actual constructor(
+    qrCodes: Boolean,
     private val onBarcodeDetected: (String) -> Unit
 ) : ImageAnalysis.Analyzer {
 
-    private val scanner: BarcodeScanner = BarcodeScanning.getClient(scannerOptions)
+    private val scanner: BarcodeScanner = BarcodeScanning.getClient(if (qrCodes) qrOptions else scannerOptions)
 
     private val detected = AtomicBoolean(false)
 
@@ -56,6 +57,8 @@ actual class BarcodeAnalyzer actual constructor(
         scanner.close()
     }
 }
+
+private val qrOptions = BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
 
 // Product codes only (EAN/UPC); also used by the scanner's device test.
 internal val scannerOptions: BarcodeScannerOptions = BarcodeScannerOptions.Builder()

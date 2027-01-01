@@ -410,4 +410,16 @@
     <string name="remove_photo">Remove photo</string>
     <string name="photo_failed">Could not read the photo.</string>
     <string name="photo_needs_https">The camera only works when the page is opened via HTTPS. "Choose photo" still works.</string>
+    <string name="panel_setup">Set up panel</string>
+    <string name="panel_setup_hint">Switch on the panel and scan its QR code, or type in the code below it. Your phone then joins the panel's Wi-Fi for a moment.</string>
+    <string name="panel_code">Code on the panel</string>
+    <string name="wifi_name">Wi-Fi name (2.4 GHz)</string>
+    <string name="wifi_password">Wi-Fi password</string>
+    <string name="panel_connect">Connect</string>
+    <string name="panel_sent">Sent. The panel now shows whether it could connect.</string>
+    <string name="panel_not_reached">The panel was not reached. Is it nearby, and is the code correct?</string>
+    <string name="wifi_nearby">Show nearby Wi-Fi networks</string>
+    <string name="wifi_searching">Looking for Wi-Fi networks …</string>
+    <string name="wifi_none_found">None found. Is location switched on and allowed (precise)? You can also type the name.</string>
+    <string name="panel_scan">Scan QR code</string>
 </resources>

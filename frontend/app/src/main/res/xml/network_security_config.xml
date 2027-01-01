@@ -5,6 +5,10 @@
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+    <!-- The pantry panel in its own encrypted Wi-Fi (PanelSetup.android.kt). -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">192.168.4.1</domain>
+    </domain-config>
     <debug-overrides>
         <base-config cleartextTrafficPermitted="true">
             <trust-anchors>
