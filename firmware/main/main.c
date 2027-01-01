@@ -7,11 +7,24 @@
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
+#include "freertos/task.h"
 #include "nvs_flash.h"
 #include "panel.h"
+#include "pictures.h"
+#include "soc/cache_struct.h"
+#include "store.h"
 
 static const char *TAG = "panel";
 static QueueHandle_t setups;
+static TaskHandle_t sync_task;
+
+// The P4's data cache can lock up when both cores use it, which shows as an access fault at a valid address.
+// 0 is the setting Espressif recommends (github.com/espressif/esp-idf/issues/19369); ESP-IDF 6.1 sets 2.
+// Remove this once an ESP-IDF release does it. Runs before the second core starts its work.
+static void __attribute__((constructor(101))) avoid_cache_lockup(void)
+{
+    CACHE.l1_dcache_ctrl.l1_dcache_undef_op = 0;
+}
 
 // 32 characters that are hard to mix up, so every random byte maps to one without bias.
 static void random_code(char *out, size_t length)
@@ -95,7 +108,7 @@ static void run_setup(setup_t *setup, account_t *account, const char *code)
         net_setup_stop();
 
         if (!net_connect(setup, 30000)) {
-            error = "Keine Verbindung zum WLAN. Name und Passwort richtig? Nur 2,4 GHz geht.";
+            error = "Keine Verbindung zum WLAN. Stimmen Name und Passwort? Es geht nur 2,4 GHz.";
         } else {
             switch (api_register(setup, account)) {
                 case API_OK: save(setup, account); return;
@@ -108,6 +121,65 @@ static void run_setup(setup_t *setup, account_t *account, const char *code)
             }
         }
         net_disconnect();
+    }
+}
+
+void new_uuid(char out[ID_SIZE])
+{
+    uint8_t b[16];
+    esp_fill_random(b, sizeof b);
+    b[6] = (b[6] & 0x0F) | 0x40;
+    b[8] = (b[8] & 0x3F) | 0x80;
+    snprintf(out, ID_SIZE, "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x", b[0], b[1], b[2], b[3],
+             b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]);
+}
+
+void panel_sync_soon(void)
+{
+    if (sync_task) xTaskNotifyGive(sync_task);
+}
+
+static void sync_forever(const setup_t *setup, const account_t *account)
+{
+    sync_task = xTaskGetCurrentTaskHandle();
+    char *body = NULL; // kept until the server has answered it
+    while (true) {
+        if (!body) {
+            ui_lock();
+            body = store_request();
+            ui_unlock();
+        }
+        cJSON *answer = NULL;
+        api_result_t result = api_sync(setup, account, body, &answer);
+        ui_lock();
+        bool changed = true;
+        if (result == API_OK) changed = store_apply(answer);
+        else if (result == API_REJECTED) store_rejected();
+        else changed = false;
+        ui_home_update(changed, result == API_UNREACHABLE ? api_problem() : NULL);
+        ui_unlock();
+        cJSON_Delete(answer);
+        if (result != API_UNREACHABLE) {
+            cJSON_free(body);
+            body = NULL;
+        }
+        if (changed) ESP_LOGI(TAG, "pantry %d, shopping %d, heap %u, internal %u", store.pantry_count, store.shopping_count,
+                              (unsigned)esp_get_free_heap_size(), (unsigned)esp_get_free_internal_heap_size());
+
+        // Pictures in the time between, one at a time: a tap does not wait for all of them.
+        bool shown = false;
+        while (result == API_OK && !ulTaskNotifyValueClear(NULL, 0) && pictures_load(setup->server, &shown)) {
+            if (!shown) continue;
+            ui_lock();
+            ui_home_update(true, NULL);
+            ui_unlock();
+            shown = false;
+        }
+
+        uint32_t wait = ui_is_asleep() ? 5 * 60 * 1000 : 15 * 1000;
+        if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait)))
+            // Several taps in a row become one change; but not forever, others want to see it too.
+            for (int i = 0; i < 5 && ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000)); i++) {}
     }
 }
 
@@ -144,13 +216,14 @@ void app_main(void)
         api_result_t result;
         while ((result = api_login(&setup, &account)) != API_OK) {
             ui_status("Keine Verbindung", result == API_REJECTED
-                ? "Der Server lehnt das Konto des Panels ab. Neuer Versuch in 1 Minute."
-                : "WLAN oder Server antwortet nicht. Neuer Versuch in 1 Minute.");
-            vTaskDelay(pdMS_TO_TICKS(60000));
+                ? "Der Server lehnt das Konto des Panels ab. Neuer Versuch in 15 Sekunden."
+                : "WLAN oder Server antwortet nicht. Neuer Versuch in 15 Sekunden.");
+            vTaskDelay(pdMS_TO_TICKS(15000));
         }
     } else {
         run_setup(&setup, &account, code);
     }
     ESP_LOGI(TAG, "signed in as %s", account.username);
-    ui_status("Verbunden", account.username);
+    ui_home(account.username, setup.server);
+    sync_forever(&setup, &account);
 }

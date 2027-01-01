@@ -15,3 +15,18 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=10240
 CONFIG_LV_USE_QRCODE=y
 # Let's Encrypt's newer certificates lead to a root in the bundle only through a cross-signature.
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_CROSS_SIGNED_VERIFY=y
+# Portrait, turned by the P4's graphics hardware.
+CONFIG_LVGL_PORT_ENABLE_PPA=y
+# Long lists need more than LVGL's own 64 KB pool.
+CONFIG_LV_USE_CLIB_MALLOC=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+# Camera and barcode reading; the AI parts of the library stay off.
+CONFIG_CAMERA_SC2336=y
+CONFIG_CAMERA_SC2336_MIPI_RAW8_1920X1080_30FPS=y
+CONFIG_CAMERA_SC2336_MIPI_DEFAULT_FMT_RAW8_1920X1080_30FPS=y
+CONFIG_ESP_VIDEO_ENABLE_ISP_PIPELINE_CONTROLLER=y
+CONFIG_ESP_VISION_LIBS_IMAGE=y
+CONFIG_ESP_VISION_LIBS_BARCODE=y
+# Internal memory is for the Wi-Fi link (which stops the panel when it finds none) and the display.
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=64

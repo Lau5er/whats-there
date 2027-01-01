@@ -103,6 +103,7 @@ Does not ship: `backend/WhatsThere.Api.Tests`, `frontend/e2e`, `docs`.
 - invariants:
   - I16 The setup data travels only inside the panel's own WPA2 network, whose key is new at every start and shown only on its screen. Enforced: `firmware/main/main.c` `app_main`, `net.c` `net_setup_start`.
   - I17 The panel accepts a setup only while it is in no other network. Enforced: `firmware/main/main.c` `run_setup`.
+- accepted: whoever stands at the panel can change quantities and tick items off without signing in.
 - accepted: the panel's flash is not encrypted, so whoever takes it can read the Wi-Fi password and the panel's own account. The account is an ordinary member and can be deleted by an admin.
 - sinks: sending the invite code and the panel's password, its flash
 

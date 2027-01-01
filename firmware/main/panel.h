@@ -2,6 +2,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "cJSON.h"
+
 // What the app (or a person at the touchscreen) tells the panel.
 typedef struct {
     char ssid[33];
@@ -23,6 +25,7 @@ typedef enum { API_OK, API_REJECTED, API_UNREACHABLE } api_result_t;
 bool setup_submit(const char *ssid, const char *wifi_password, const char *server, const char *invite);
 void setup_request_scan(void); // the main task answers with ui_networks
 void panel_reset(void);
+void panel_sync_soon(void); // something was changed, or someone is looking
 
 // net.c
 void net_init(void);
@@ -34,9 +37,21 @@ void net_disconnect(void);
 api_result_t api_register(const setup_t *setup, const account_t *account);
 const char *api_problem(void); // why the last call was API_UNREACHABLE, for the screen
 api_result_t api_login(const setup_t *setup, const account_t *account);
+// On API_OK the caller deletes the answer. API_REJECTED: the server will never accept this body.
+api_result_t api_sync(const setup_t *setup, const account_t *account, const char *body, cJSON **answer);
+// Returns the HTTP status (0: not reached); the caller frees the data.
+int net_picture(const char *server, const char *address, char **data, size_t *length);
 
 // ui.c
+void ui_lock(void); // for store.h and everything on screen
+void ui_unlock(void);
+bool ui_is_asleep(void);
 void ui_init(void);
 void ui_setup(const char *code, const char *error);
 void ui_networks(const char *names);
 void ui_status(const char *title, const char *detail);
+
+// ui_home.c
+void ui_home(const char *account, const char *server);
+void ui_home_sleep(void);              // back to the first page, before the display goes dark
+void ui_home_update(bool data_changed, const char *offline_reason); // reason NULL = connected; holding the lock

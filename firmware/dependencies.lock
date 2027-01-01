@@ -307,6 +307,44 @@ dependencies:
     - esp32c61
     - esp32s31
     version: 2.6.0
+  espressif/esp_vision_libs:
+    component_hash: 14327654895a1e3c320f5562faaaee52386f516debe7f6608a4404b7c85c8079
+    dependencies:
+    - name: espressif/esp-dl
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: $CONFIG{ESP_VISION_LIBS_ESPDL} == True
+      version: 3.3.13
+    - name: espressif/esp-tflite-micro
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: $CONFIG{ESP_VISION_LIBS_TFLITE} == True
+      version: 1.3.7
+    - name: espressif/libpng
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: $CONFIG{ESP_VISION_LIBS_PNG_DECODE} == True
+      version: ==1.6.59~1
+    - name: espressif/zlib
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: $CONFIG{ESP_VISION_LIBS_PNG_DECODE} == True
+      version: ==1.4.0
+    - name: idf
+      require: private
+      version: '>=5.5'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    targets:
+    - esp32p4
+    - esp32s3
+    - esp32s31
+    version: 0.1.0
   espressif/esp_wifi_remote:
     component_hash: 0a2d59b334144b2f8417b592888b28172d9170f65d52eb4b56e3c99c4f36ec29
     dependencies:
@@ -397,8 +435,9 @@ direct_dependencies:
 - espressif/cjson
 - espressif/esp32_p4_function_ev_board
 - espressif/esp_hosted
+- espressif/esp_vision_libs
 - espressif/esp_wifi_remote
 - idf
-manifest_hash: b311e362a4f1984aee17480c81cd79cb7261f42bf83fa96840f9a3444726df62
+manifest_hash: 198ba3e78c9c5cbdb9ab30ab39608db3e20e1f16db5ef592b02d8d62a6f0b99a
 target: esp32p4
 version: 3.0.0

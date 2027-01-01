@@ -1,21 +1,18 @@
 #include "bsp/esp-bsp.h"
 #include "panel.h"
+#include "ui.h"
 
-// shortcut: LVGL's built-in fonts have no umlauts, so the texts avoid them; add a font when showing pantry items.
+// Portrait: which long edge is on top.
+#define ROTATION LV_DISPLAY_ROTATION_90
+#define SLEEP_AFTER_MS (5 * 60 * 1000)
 
-// The app's light colours (AppColors.kt).
-#define TURQUOISE lv_color_hex(0x008577)
-#define TURQUOISE_DARK lv_color_hex(0x00695E)
-#define BACKGROUND lv_color_hex(0xF5F7F7)
-#define TEXT_DARK lv_color_hex(0x1A1C1C)
-#define WARNING lv_color_hex(0xC62828)
-
+static bool asleep;
 static lv_obj_t *fields[4]; // Wi-Fi name, Wi-Fi password, server, invite code
 static lv_obj_t *networks; // NULL while the form is closed
 static lv_obj_t *keyboard;
 static lv_obj_t *form_error;
 
-static lv_obj_t *text(lv_obj_t *parent, const char *value, const lv_font_t *font)
+lv_obj_t *ui_text(lv_obj_t *parent, const char *value, const lv_font_t *font)
 {
     lv_obj_t *label = lv_label_create(parent);
     lv_label_set_text(label, value);
@@ -25,23 +22,23 @@ static lv_obj_t *text(lv_obj_t *parent, const char *value, const lv_font_t *font
     return label;
 }
 
-static lv_obj_t *button(lv_obj_t *parent, const char *label, lv_event_code_t when, lv_event_cb_t action, void *data)
+lv_obj_t *ui_button(lv_obj_t *parent, const char *label, lv_event_code_t when, lv_event_cb_t action, void *data)
 {
     lv_obj_t *b = lv_button_create(parent);
     lv_obj_set_style_pad_all(b, 18, 0);
     lv_obj_set_style_pad_hor(b, 32, 0);
     lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
+    lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLL_ON_FOCUS); // a tap must not move the list
     lv_obj_center(lv_label_create(b));
     lv_label_set_text(lv_obj_get_child(b, 0), label);
     lv_obj_add_event_cb(b, action, when, data);
     return b;
 }
 
-// A new, empty screen that replaces the current one.
-static lv_obj_t *show_screen(void)
+lv_obj_t *ui_screen(void)
 {
     lv_obj_t *screen = lv_obj_create(NULL);
-    lv_obj_set_style_text_font(screen, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_font(screen, &font_20, 0);
     lv_obj_set_style_bg_color(screen, BACKGROUND, 0);
     lv_obj_set_style_text_color(screen, TEXT_DARK, 0);
     lv_obj_set_style_pad_all(screen, 24, 0);
@@ -89,7 +86,7 @@ static void on_by_hand(lv_event_t *e)
     static const char *const names[] = {"WLAN-Name", "WLAN-Passwort", "Serveradresse", "Einladungscode"};
     lv_obj_t *form = lv_obj_create(lv_screen_active());
     lv_obj_add_flag(form, LV_OBJ_FLAG_FLOATING);
-    lv_obj_set_size(form, BSP_LCD_H_RES, BSP_LCD_V_RES);
+    lv_obj_set_size(form, lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL));
     lv_obj_center(form);
     lv_obj_set_style_pad_all(form, 12, 0);
     lv_obj_set_style_pad_row(form, 10, 0);
@@ -116,19 +113,59 @@ static void on_by_hand(lv_event_t *e)
     }
     lv_textarea_set_password_mode(fields[1], true);
     lv_textarea_set_text(fields[2], "https://");
-    form_error = text(form, "", &lv_font_montserrat_20);
+    form_error = ui_text(form, "", &font_20);
     lv_obj_set_style_text_color(form_error, WARNING, 0);
-    button(form, "Abbrechen", LV_EVENT_CLICKED, on_close_form, form);
-    button(form, "Verbinden", LV_EVENT_CLICKED, on_connect, NULL);
+    ui_button(form, "Abbrechen", LV_EVENT_CLICKED, on_close_form, form);
+    ui_button(form, "Verbinden", LV_EVENT_CLICKED, on_connect, NULL);
     lv_obj_move_to_index(keyboard, -1);
-    lv_obj_set_size(keyboard, LV_PCT(100), 250);
+    lv_obj_set_size(keyboard, LV_PCT(100), 320);
     lv_keyboard_set_textarea(keyboard, fields[0]);
     setup_request_scan();
 }
 
-static void on_reset(lv_event_t *e)
+void ui_on_reset(lv_event_t *e)
 {
     panel_reset();
+}
+
+void ui_lock(void)
+{
+    bsp_display_lock(0);
+}
+
+void ui_unlock(void)
+{
+    bsp_display_unlock();
+}
+
+bool ui_is_asleep(void)
+{
+    return asleep;
+}
+
+static void on_wake(lv_event_t *e)
+{
+    if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+        asleep = false;
+        bsp_display_backlight_on();
+        panel_sync_soon();
+    } else {
+        lv_obj_delete_async(lv_event_get_target_obj(e));
+    }
+}
+
+static void check_sleep(lv_timer_t *timer)
+{
+    if (asleep || lv_display_get_inactive_time(NULL) < SLEEP_AFTER_MS) return;
+    asleep = true;
+    ui_home_sleep();
+    bsp_display_backlight_off();
+    // Lies on top of everything: the touch that wakes the display must not press a button in the dark.
+    lv_obj_t *cover = lv_obj_create(lv_layer_sys());
+    lv_obj_remove_style_all(cover);
+    lv_obj_set_size(cover, LV_PCT(100), LV_PCT(100));
+    lv_obj_add_event_cb(cover, on_wake, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(cover, on_wake, LV_EVENT_RELEASED, NULL);
 }
 
 void ui_init(void)
@@ -136,7 +173,10 @@ void ui_init(void)
     lv_display_t *display = bsp_display_start();
     ESP_ERROR_CHECK(display ? ESP_OK : ESP_FAIL);
     bsp_display_lock(0);
-    lv_display_set_theme(display, lv_theme_default_init(display, TURQUOISE, TURQUOISE_DARK, false, &lv_font_montserrat_20));
+    bsp_display_rotate(display, ROTATION);
+    lv_timer_create(check_sleep, 1000, NULL);
+    lv_obj_set_style_text_font(lv_layer_top(), &font_20, 0); // dialogs
+    lv_display_set_theme(display, lv_theme_default_init(display, TURQUOISE, TURQUOISE_DARK, false, &font_20));
     bsp_display_unlock();
     ESP_ERROR_CHECK(bsp_display_backlight_on());
 }
@@ -144,16 +184,16 @@ void ui_init(void)
 void ui_setup(const char *code, const char *error)
 {
     bsp_display_lock(0);
-    lv_obj_t *screen = show_screen();
-    text(screen, "Panel einrichten", &lv_font_montserrat_28);
-    text(screen, "In der App unter Haushalte auf \"Panel einrichten\" tippen und den Code scannen oder abtippen:", &lv_font_montserrat_20);
+    lv_obj_t *screen = ui_screen();
+    ui_text(screen, "Panel einrichten", &font_28);
+    ui_text(screen, "In der App unter Haushalte auf \"Panel einrichten\" tippen und den Code scannen oder abtippen:", &font_20);
     lv_obj_t *qr = lv_qrcode_create(screen);
     lv_qrcode_set_size(qr, 200);
     lv_qrcode_set_quiet_zone(qr, true);
     lv_qrcode_set_data(qr, code);
-    lv_obj_set_style_text_color(text(screen, code, &lv_font_montserrat_48), TURQUOISE, 0);
-    lv_obj_set_style_text_color(text(screen, error, &lv_font_montserrat_20), WARNING, 0);
-    button(screen, "Von Hand eingeben", LV_EVENT_CLICKED, on_by_hand, NULL);
+    lv_obj_set_style_text_color(ui_text(screen, code, &lv_font_montserrat_48), TURQUOISE, 0);
+    lv_obj_set_style_text_color(ui_text(screen, error, &font_20), WARNING, 0);
+    ui_button(screen, "Von Hand eingeben", LV_EVENT_CLICKED, on_by_hand, NULL);
     bsp_display_unlock();
 }
 
@@ -171,10 +211,10 @@ void ui_networks(const char *names)
 void ui_status(const char *title, const char *detail)
 {
     bsp_display_lock(0);
-    lv_obj_t *screen = show_screen();
-    text(screen, title, &lv_font_montserrat_28);
-    text(screen, detail, &lv_font_montserrat_20);
+    lv_obj_t *screen = ui_screen();
+    ui_text(screen, title, &font_28);
+    ui_text(screen, detail, &font_20);
     // Held, not tapped: it deletes the panel's settings.
-    button(screen, "Neu einrichten (halten)", LV_EVENT_LONG_PRESSED, on_reset, NULL);
+    ui_button(screen, "Neu einrichten (halten)", LV_EVENT_LONG_PRESSED, ui_on_reset, NULL);
     bsp_display_unlock();
 }

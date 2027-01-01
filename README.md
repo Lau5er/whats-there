@@ -223,12 +223,15 @@ existing ones and extend `MigrationTest`. The exported schemas in `frontend/shar
 git. Updates must never drop local data, since the outbox may hold changes that are not synced yet.
 
 ### Pantry panel
-`firmware/` runs on Espressif's ESP32-P4-Function-EV-Board (chip revision 3.x) with its 7" touchscreen. So far it
-can be set up, from the app (Households > Set up panel) or at the touchscreen; it registers its own user.
+`firmware/` runs on Espressif's ESP32-P4-Function-EV-Board (chip revision 3.x) with its 7" touchscreen. It
+shows the household's pantry, with buttons to change the quantities and a search, and its shopping lists to tick off.
+It is set up from the app (Households > Set up panel) or at the touchscreen and registers its own user, which can never
+be an admin. The "Scan" page only tests whether the camera can read barcodes.
 On NixOS, with ESP-IDF v6.1 installed in `~/.espressif`:
 ```
-nix run .#idf -- -C firmware -p /dev/ttyACM0 flash monitor
+nix run .#idf -- -p /dev/ttyACM0 flash monitor
 ```
+`firmware/test/run.sh` tests its sync logic on the PC (after a build, which fetches cJSON).
 
 ## Releasing
 

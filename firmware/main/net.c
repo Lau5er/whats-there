@@ -1,3 +1,5 @@
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "cJSON.h"
@@ -13,11 +15,13 @@
 #include "panel.h"
 
 #define CONNECTED BIT0
+#define MAX_ANSWER (4 * 1024 * 1024)
 
 static const char *TAG = "net";
 static EventGroupHandle_t events;
 static httpd_handle_t server;
 static char problem[64];
+static char access_token[1024];
 static volatile bool wanted; // stay connected to the home network
 
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
@@ -132,39 +136,145 @@ void net_disconnect(void)
     xEventGroupClearBits(events, CONNECTED);
 }
 
-// The answer holds tokens; they are not needed until the panel reads the pantry.
-static api_result_t post(const setup_t *setup, const char *path, cJSON *body)
+typedef struct {
+    char *data;
+    size_t length;
+} answer_t;
+
+static esp_err_t on_http(esp_http_client_event_t *event)
 {
+    answer_t *answer = event->user_data;
+    if (event->event_id != HTTP_EVENT_ON_DATA) return ESP_OK;
+    if (answer->length + event->data_len > MAX_ANSWER) return ESP_FAIL;
+    char *more = realloc(answer->data, answer->length + event->data_len + 1);
+    if (!more) return ESP_ERR_NO_MEM;
+    memcpy(more + answer->length, event->data, event->data_len);
+    answer->data = more;
+    answer->length += event->data_len;
+    answer->data[answer->length] = 0;
+    return ESP_OK;
+}
+
+static void set_token(esp_http_client_handle_t client)
+{
+    static char header[sizeof access_token + 8];
+    snprintf(header, sizeof header, "Bearer %s", access_token);
+    esp_http_client_set_header(client, "Authorization", header);
+}
+
+// Sends JSON and returns the HTTP status, 0 if the server was not reached. The connection stays open for the
+// next call. [answer] (may be NULL) gets the parsed body of a 200; the caller deletes it.
+static int post(const setup_t *setup, const char *path, const char *json, cJSON **answer)
+{
+    static esp_http_client_handle_t client;
+    static answer_t received;
     char url[192];
     snprintf(url, sizeof url, "%s%s", setup->server, path);
-    char *json = cJSON_PrintUnformatted(body);
-    cJSON_Delete(body);
-    esp_http_client_config_t cfg = {
-        .url = url,
-        .method = HTTP_METHOD_POST,
-        .crt_bundle_attach = esp_crt_bundle_attach,
-        .timeout_ms = 15000,
-        .disable_auto_redirect = true, // never hand credentials to another address
-    };
-    esp_http_client_handle_t client = esp_http_client_init(&cfg);
-    if (!json || !client) {
-        cJSON_free(json);
-        esp_http_client_cleanup(client);
-        return API_UNREACHABLE;
+    if (!client) {
+        esp_http_client_config_t cfg = {
+            .url = url,
+            .crt_bundle_attach = esp_crt_bundle_attach,
+            .timeout_ms = 15000,
+            .buffer_size_tx = 2048, // the access token is a long header
+            .keep_alive_enable = true,
+            .disable_auto_redirect = true, // never hand credentials to another address
+            .event_handler = on_http,
+            .user_data = &received,
+        };
+        client = esp_http_client_init(&cfg);
+        if (!client) return 0;
     }
+    esp_http_client_set_url(client, url);
+    esp_http_client_set_method(client, HTTP_METHOD_POST);
     esp_http_client_set_header(client, "Content-Type", "application/json");
     esp_http_client_set_post_field(client, json, strlen(json));
+    if (access_token[0]) set_token(client);
+    else esp_http_client_delete_header(client, "Authorization");
+
+    received.length = 0;
     esp_err_t err = esp_http_client_perform(client);
     int status = err == ESP_OK ? esp_http_client_get_status_code(client) : 0;
     // "Cannot connect" hides the reason: unknown host name, refused, or a certificate that is not trusted.
     esp_err_t cause = esp_http_client_get_and_clear_last_tls_error(client, NULL, NULL);
     if (status) snprintf(problem, sizeof problem, "HTTP %d", status);
     else snprintf(problem, sizeof problem, "%s", esp_err_to_name(cause != ESP_OK ? cause : err));
-    esp_http_client_cleanup(client);
-    cJSON_free(json);
-    ESP_LOGI(TAG, "%s: %s, %s", path, esp_err_to_name(err), problem);
+    if (status != 200) ESP_LOGW(TAG, "%s: %s", path, problem);
+    if (err != ESP_OK) esp_http_client_close(client);
+
+    if (status == 200 && answer) {
+        *answer = cJSON_ParseWithLength(received.data, received.length);
+        if (!*answer) {
+            snprintf(problem, sizeof problem, "unreadable answer");
+            status = 0;
+        }
+    }
+    free(received.data);
+    received = (answer_t){0};
+    return status;
+}
+
+// A picture: one of the household's photos (a path on our server, only for its members) or a product picture on
+// the web. The access token goes to our server only.
+int net_picture(const char *server, const char *address, char **data, size_t *length)
+{
+    static esp_http_client_handle_t clients[2]; // one per server: switching between them would reconnect each time
+    static answer_t received;
+    bool ours = !strncmp(address, "/api/v1/photos/", 15);
+    if (!ours && strncmp(address, "https://", 8)) return 400;
+    char url[512];
+    if (snprintf(url, sizeof url, "%s%s", ours ? server : "", address) >= (int)sizeof url) return 400;
+    // Open Food Facts has each picture in several sizes.
+    char *size = strstr(url, ".400.jpg");
+    if (size && strstr(url, "//images.openfoodfacts.org/")) memcpy(size, ".200", 4);
+
+    esp_http_client_handle_t client = clients[ours];
+    if (!client) {
+        esp_http_client_config_t cfg = {
+            .url = url,
+            .crt_bundle_attach = esp_crt_bundle_attach,
+            .timeout_ms = 10000,
+            .buffer_size_tx = 2048,
+            .keep_alive_enable = true,
+            .disable_auto_redirect = true,
+            .event_handler = on_http,
+            .user_data = &received,
+        };
+        client = clients[ours] = esp_http_client_init(&cfg);
+        if (!client) return 0;
+    }
+    esp_http_client_set_url(client, url);
+    if (ours) set_token(client);
+    else esp_http_client_delete_header(client, "Authorization");
+    received.length = 0;
+    esp_err_t err = esp_http_client_perform(client);
+    int status = err == ESP_OK ? esp_http_client_get_status_code(client) : 0;
+    if (err != ESP_OK) esp_http_client_close(client);
+    *data = received.data;
+    *length = received.length;
+    received = (answer_t){0};
+    return status;
+}
+
+static api_result_t result_of(int status)
+{
     if (status == 200) return API_OK;
     return status == 400 || status == 401 || status == 409 ? API_REJECTED : API_UNREACHABLE;
+}
+
+// Signing in and registering both answer with tokens. The refresh token is not needed: the panel has its password.
+static api_result_t sign_in(const setup_t *setup, const char *path, cJSON *body)
+{
+    char *json = cJSON_PrintUnformatted(body);
+    cJSON_Delete(body);
+    if (!json) return API_UNREACHABLE;
+    cJSON *answer = NULL;
+    access_token[0] = 0;
+    int status = post(setup, path, json, &answer);
+    cJSON_free(json);
+    const char *token = cJSON_GetStringValue(cJSON_GetObjectItem(answer, "accessToken"));
+    if (token) strlcpy(access_token, token, sizeof access_token);
+    cJSON_Delete(answer);
+    return result_of(status);
 }
 
 static cJSON *credentials(const account_t *account)
@@ -181,7 +291,7 @@ api_result_t api_register(const setup_t *setup, const account_t *account)
     cJSON *body = credentials(account);
     cJSON_AddStringToObject(body, "inviteCode", setup->invite);
     cJSON_AddBoolToObject(body, "isPanel", true); // the server never makes it an admin
-    return post(setup, "/api/v1/auth/register", body);
+    return sign_in(setup, "/api/v1/auth/register", body);
 }
 
 const char *api_problem(void)
@@ -191,5 +301,18 @@ const char *api_problem(void)
 
 api_result_t api_login(const setup_t *setup, const account_t *account)
 {
-    return post(setup, "/api/v1/auth/login", credentials(account));
+    return sign_in(setup, "/api/v1/auth/login", credentials(account));
+}
+
+api_result_t api_sync(const setup_t *setup, const account_t *account, const char *body, cJSON **answer)
+{
+    int status = access_token[0] ? post(setup, "/api/v1/sync", body, answer) : 401;
+    if (status == 401) { // the token lasts half an hour
+        api_result_t signed_in = api_login(setup, account);
+        if (signed_in != API_OK) return API_UNREACHABLE; // the changes must not be dropped for that
+        status = post(setup, "/api/v1/sync", body, answer);
+    }
+    // The server may have closed the idle connection: a new one, with the same body (its op ids make that safe).
+    if (!status) status = post(setup, "/api/v1/sync", body, answer);
+    return status == 400 ? API_REJECTED : status == 200 ? API_OK : API_UNREACHABLE;
 }
