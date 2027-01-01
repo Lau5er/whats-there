@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+# A new push to a pull request makes the run before it pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -29,13 +34,7 @@ jobs:
       - name: Unit tests and debug build
         working-directory: frontend
         # The app's logic lives in :shared now; its unit tests run as Android host tests.
-        run: ./gradlew :shared:detekt :shared:testAndroidHostTest assembleDebug assembleRelease :shared:wasmJsBrowserDistribution
-      - name: Web bundle size budget
-        # Everything a browser downloads on the first visit (without source maps); raise it on purpose only.
-        run: |
-          size=$(find frontend/shared/build/dist/wasmJs/productionExecutable -type f ! -name '*.map' -printf '%s\n' | awk '{s+=$1} END {print s}')
-          echo "web bundle: $((size / 1024 / 1024)) MiB"
-          test "$size" -lt $((24 * 1024 * 1024))
+        run: ./gradlew :shared:detekt :shared:testAndroidHostTest assembleDebug assembleRelease
       - uses: actions/upload-artifact@v7
         with:
           name: app-debug
@@ -103,6 +102,12 @@ jobs:
         run: |
           ./gradlew :shared:wasmJsBrowserDistribution
           cp -r shared/build/dist/wasmJs/productionExecutable ../backend/WhatsThere.Api/wwwroot
+      - name: Web bundle size budget
+        # Everything a browser downloads on the first visit (without source maps); raise it on purpose only.
+        run: |
+          size=$(find frontend/shared/build/dist/wasmJs/productionExecutable -type f ! -name '*.map' -printf '%s\n' | awk '{s+=$1} END {print s}')
+          echo "web bundle: $((size / 1024 / 1024)) MiB"
+          test "$size" -lt $((24 * 1024 * 1024))
       - name: Run the browser tests
         working-directory: frontend/e2e
         run: |
