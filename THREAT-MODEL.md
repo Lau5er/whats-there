@@ -65,6 +65,7 @@ Does not ship: `backend/WhatsThere.Api.Tests`, `frontend/e2e`, `docs`.
   - I5 An invite works once, until it expires, and only while its creator is a member of the household or an admin. Enforced: `Invites.cs` `RedeemAsync`.
   - I6 Whoever leaves a household keeps no access to its lists, not even as their former owner. Enforced: `HouseholdsController.cs` `RemoveMember`.
   - I7 Admin rights are read from the database on every request, not from the token. Enforced: `Access.cs` `IsAdminAsync`.
+  - I18 A pantry panel is never an admin, not even as the first user of a fresh server: its password can be read from the device. Enforced: `AuthController.cs` `Register`, `AdminController.cs` `SetAdmin`.
 - sinks: membership, admin role
 
 ### S3 Sync and photos

@@ -180,6 +180,7 @@ api_result_t api_register(const setup_t *setup, const account_t *account)
 {
     cJSON *body = credentials(account);
     cJSON_AddStringToObject(body, "inviteCode", setup->invite);
+    cJSON_AddBoolToObject(body, "isPanel", true); // the server never makes it an admin
     return post(setup, "/api/v1/auth/register", body);
 }
 
