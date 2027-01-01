@@ -1,0 +1,27 @@
+CONFIG_IDF_TARGET="esp32p4"
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+# The 1024x600 frame buffer lives in PSRAM; 200 MHz is needed to feed the panel.
+CONFIG_IDF_EXPERIMENTAL_FEATURES=y
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_SPEED_200M=y
+CONFIG_LV_FONT_MONTSERRAT_28=y
+CONFIG_LV_FONT_MONTSERRAT_20=y
+CONFIG_LV_FONT_MONTSERRAT_48=y
+# Recommended by ESP-Hosted for the link to the Wi-Fi chip.
+CONFIG_FREERTOS_HZ=1000
+# HTTPS runs in the main task.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=10240
+CONFIG_LV_USE_QRCODE=y
+# Let's Encrypt's newer certificates lead to a root in the bundle only through a cross-signature.
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_CROSS_SIGNED_VERIFY=y
+# Portrait, turned by the P4's graphics hardware.
+CONFIG_LVGL_PORT_ENABLE_PPA=y
+# Long lists need more than LVGL's own 64 KB pool.
+CONFIG_LV_USE_CLIB_MALLOC=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+# Updates: a new firmware that does not work is replaced by the one before (update.c).
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+# Internal memory is for the Wi-Fi link (which stops the panel when it finds none) and the display.
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=64

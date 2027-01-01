@@ -68,8 +68,9 @@ public class AuthController(AppDbContext db, TokenService tokens, IOptions<JwtOp
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Take the write lock before counting users, so two first-run registrations can't both become admin.
         var seq = await SyncSequence.LockAsync(db, DateTime.UtcNow, ct);
-        var isFirstUser = !await db.Users.AnyAsync(ct);
-        var user = Users.Add(db, body.Username, body.Password, isAdmin: isFirstUser);
+        // A panel always needs an invite: it must not become the admin of a fresh server.
+        var isFirstUser = !body.IsPanel && !await db.Users.AnyAsync(ct);
+        var user = Users.Add(db, body.Username, body.Password, isAdmin: isFirstUser, body.IsPanel);
         if (isFirstUser)
         {
             // First run: no invite needed; the new admin gets a household and, if asked, a first shared list.

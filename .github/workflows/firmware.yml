@@ -1,0 +1,60 @@
+name: Firmware
+
+# The pantry panel (firmware/). Called by the release with a version; on its own only when something there changes.
+on:
+  push:
+    branches: [main]
+    paths: ["firmware/**", ".github/workflows/firmware.yml"]
+  pull_request:
+    paths: ["firmware/**", ".github/workflows/firmware.yml"]
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v6.1
+    defaults:
+      run:
+        shell: bash
+        working-directory: firmware
+    steps:
+      - uses: actions/checkout@v7
+      # Compiler results and the downloaded components; a release can use what main has stored.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            .ccache
+            firmware/managed_components
+          key: firmware-${{ hashFiles('firmware/dependencies.lock', 'firmware/sdkconfig.defaults') }}-${{ github.sha }}
+          restore-keys: |
+            firmware-${{ hashFiles('firmware/dependencies.lock', 'firmware/sdkconfig.defaults') }}-
+            firmware-
+      - name: Build
+        env:
+          TAG: ${{ inputs.version || 'dev' }}
+          IDF_CCACHE_ENABLE: 1
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_MAXSIZE: 500M
+        run: |
+          export PANEL_VERSION="${TAG#v}"
+          . "$IDF_PATH/export.sh"
+          idf.py build
+          ccache --show-stats
+      - name: Test the sync logic
+        run: test/run.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: firmware/build/whatsthere_panel.bin
+          if-no-files-found: error

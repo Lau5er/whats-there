@@ -30,5 +30,20 @@
           '';
         };
       });
+
+      # Runs idf.py in firmware/, from the ESP-IDF v6.1 in ~/.espressif. From the repository folder: nix run .#idf -- build
+      # Espressif's prebuilt tools and Python venv expect a normal Linux layout, hence the FHS env.
+      packages.x86_64-linux.idf =
+        let pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        in pkgs.buildFHSEnv {
+          name = "idf";
+          targetPkgs = p: with p; [ python313 git gnumake libusb1 systemd zlib stdenv.cc.cc.lib ];
+          # Not every ESP-IDF component can cope with spaces in the path of the repository.
+          extraBwrapArgs = [ ''--bind "$PWD/firmware" /firmware'' "--chdir /firmware" ];
+          runScript = pkgs.writeShellScript "idf" ''
+            # The activation script refuses to run unless $0 is "bash".
+            exec bash -c '. "$HOME/.espressif/tools/activate_idf_v6.1.sh" >/dev/null && exec python "$IDF_PATH/tools/idf.py" "$@"' bash "$@"
+          '';
+        };
     };
 }

@@ -27,7 +27,7 @@ private external object Scanner {
     fun startCamera(video: HTMLVideoElement, onError: (String) -> Unit): () -> Unit
 }
 
-actual class BarcodeAnalyzer actual constructor(private val onBarcodeDetected: (String) -> Unit) {
+actual class BarcodeAnalyzer actual constructor(qrCodes: Boolean, private val onBarcodeDetected: (String) -> Unit) {
     private var detected = false
     private var stop: (() -> Unit)? = null
 

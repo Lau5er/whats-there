@@ -107,6 +107,10 @@ components:
           description: |
             Random key the app keeps on this device. After a successful sign-in the device is known, and
             wrong passwords from elsewhere no longer lock the user out on it.
+        isPanel:
+          type: boolean
+          default: false
+          description: Set by the pantry panel (firmware/). Such a user can never be an admin.
 
     RefreshRequest:
       type: object
@@ -313,6 +317,10 @@ components:
           format: date-time
           nullable: true
           description: Set while sign-in is locked after repeated wrong passwords (see the login's 429).
+        isPanel:
+          type: boolean
+          default: false
+          description: A pantry panel; it cannot be made an admin.
 
     FailedLoginDto:
       type: object

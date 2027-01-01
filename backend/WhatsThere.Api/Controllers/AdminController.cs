@@ -49,6 +49,7 @@ public class AdminController(AppDbContext db, ILogger<AdminController> logger) :
                 Id = u.Id,
                 Username = u.Username,
                 IsAdmin = u.IsAdmin,
+                IsPanel = u.IsPanel,
                 CreatedAt = DateTime.SpecifyKind(u.CreatedAt, DateTimeKind.Utc),
                 HouseholdIds = u.Memberships.Select(m => m.HouseholdId).ToList()
             })
@@ -113,6 +114,8 @@ public class AdminController(AppDbContext db, ILogger<AdminController> logger) :
         var user = await db.Users.FindAsync([userId], Ct);
         if (user is null)
             return NotFound();
+        if (user.IsPanel && body.IsAdmin)
+            return BadRequest(ApiErrors.Of("panel_cannot_be_admin", "A pantry panel cannot be an admin"));
         // Admin rights are checked against the database on every request, so this applies at once.
         user.IsAdmin = body.IsAdmin;
         await db.SaveChangesAsync(Ct);

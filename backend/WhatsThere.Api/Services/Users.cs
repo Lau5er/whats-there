@@ -24,7 +24,7 @@ public static partial class Users
     public static Task<bool> ExistsAsync(AppDbContext db, string username, CancellationToken ct) =>
         db.Users.AnyAsync(u => u.Username == username, ct);
 
-    public static User Add(AppDbContext db, string username, string password, bool isAdmin)
+    public static User Add(AppDbContext db, string username, string password, bool isAdmin, bool isPanel = false)
     {
         var user = new User
         {
@@ -32,6 +32,7 @@ public static partial class Users
             Username = username,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
             IsAdmin = isAdmin,
+            IsPanel = isPanel,
             CreatedAt = DateTime.UtcNow
         };
         db.Users.Add(user);

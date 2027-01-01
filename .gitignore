@@ -37,3 +37,5 @@ dist/
 
 # Web app build output, copied in by the release workflow
 backend/WhatsThere.Api/wwwroot/
+# Panel firmware, likewise
+backend/WhatsThere.Api/panel/

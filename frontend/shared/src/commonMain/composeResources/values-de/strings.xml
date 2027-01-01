@@ -410,4 +410,16 @@
     <string name="remove_photo">Foto entfernen</string>
     <string name="photo_failed">Das Foto konnte nicht gelesen werden.</string>
     <string name="photo_needs_https">Die Kamera geht nur, wenn die Seite über HTTPS geöffnet ist. „Foto auswählen“ geht trotzdem.</string>
+    <string name="panel_setup">Panel einrichten</string>
+    <string name="panel_setup_hint">Schalte das Panel ein und scanne seinen QR-Code oder tippe den Code darunter ab. Dein Handy verbindet sich dafür kurz mit dem WLAN des Panels.</string>
+    <string name="panel_code">Code auf dem Panel</string>
+    <string name="wifi_name">WLAN-Name (2,4 GHz)</string>
+    <string name="wifi_password">WLAN-Passwort</string>
+    <string name="panel_connect">Verbinden</string>
+    <string name="panel_sent">Gesendet. Das Panel zeigt jetzt, ob die Verbindung klappt.</string>
+    <string name="panel_not_reached">Das Panel wurde nicht erreicht. Ist es in der Nähe und stimmt der Code?</string>
+    <string name="wifi_nearby">WLANs in der Nähe anzeigen</string>
+    <string name="wifi_searching">Suche WLANs …</string>
+    <string name="wifi_none_found">Keins gefunden. Ist der Standort an und (genau) erlaubt? Du kannst den Namen auch eintippen.</string>
+    <string name="panel_scan">QR-Code scannen</string>
 </resources>

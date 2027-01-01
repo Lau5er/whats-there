@@ -65,6 +65,8 @@ Does not ship: `backend/WhatsThere.Api.Tests`, `frontend/e2e`, `docs`.
   - I5 An invite works once, until it expires, and only while its creator is a member of the household or an admin. Enforced: `Invites.cs` `RedeemAsync`.
   - I6 Whoever leaves a household keeps no access to its lists, not even as their former owner. Enforced: `HouseholdsController.cs` `RemoveMember`.
   - I7 Admin rights are read from the database on every request, not from the token. Enforced: `Access.cs` `IsAdminAsync`.
+  - I19 Only panels get the firmware file. Enforced: `PanelController.cs` `Firmware`.
+  - I18 A pantry panel is never an admin, not even as the first user of a fresh server: its password can be read from the device. Enforced: `AuthController.cs` `Register`, `AdminController.cs` `SetAdmin`.
 - sinks: membership, admin role
 
 ### S3 Sync and photos
@@ -94,6 +96,18 @@ Does not ship: `backend/WhatsThere.Api.Tests`, `frontend/e2e`, `docs`.
   - I13 A new session stays only if the local data was checked to belong to its user. Enforced: `AuthRepository.kt` `startSession`.
   - I14 The access token goes only to the configured server. Enforced: `ApiFactory.kt` `authenticatedClient`.
 - sinks: sending passwords, the local database, the outbox
+
+### S7 The pantry panel
+- paths: `firmware/main/**`, `frontend/shared/src/**/PanelSetup*`, `backend/WhatsThere.Api/Controllers/PanelController.cs`
+- reached by: whoever is in radio range during setup, whoever can touch the panel
+- input: Wi-Fi name and password, server address, invite code
+- invariants:
+  - I16 The setup data travels only inside the panel's own WPA2 network, whose key is new at every start and shown only on its screen. Enforced: `firmware/main/main.c` `app_main`, `net.c` `net_setup_start`.
+  - I17 The panel accepts a setup only while it is in no other network. Enforced: `firmware/main/main.c` `run_setup`.
+- accepted: whoever stands at the panel can change quantities and tick items off without signing in.
+- accepted: the panel's flash is not encrypted, so whoever takes it can read the Wi-Fi password and the panel's own account. The account is an ordinary member and can be deleted by an admin.
+- accepted: the panel runs whatever firmware its server gives it (over HTTPS, without a further signature). Whoever controls the server has the household's data anyway.
+- sinks: sending the invite code and the panel's password, its flash
 
 ### S6 Build and deployment
 - paths: `.github/workflows/**`, `deploy/**`, `compose.yaml`, `backend/WhatsThere.Api/Dockerfile`

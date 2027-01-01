@@ -2,6 +2,7 @@ package de.lau5er.whatsthere.ui
 
 import de.lau5er.whatsthere.resources.*
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,7 +34,7 @@ fun ConnectionStatusBanner(status: ConnectionStatus, syncError: String? = null) 
     ) {
         Text(
             text = message,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
             color = if (isSyncError || status == ConnectionStatus.OFFLINE) {
                 MaterialTheme.colorScheme.onErrorContainer
             } else {

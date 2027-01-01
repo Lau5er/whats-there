@@ -109,6 +109,7 @@ public sealed class HttpSecurityTest : IAsyncLifetime
     [InlineData("GET", "/api/v1/admin/users")]
     [InlineData("GET", "/api/v1/admin/failed-logins")]
     [InlineData("POST", "/api/v1/households")]
+    [InlineData("GET", "/api/v1/panel/firmware")]
     [InlineData("GET", "/api/v1/maps/tiles/1/0/0.png")]
     [InlineData("GET", "/api/v1/geocoding/autocomplete?text=Berlin")]
     public async Task ProtectedEndpointsNeedALogin(string method, string path)
@@ -187,6 +188,56 @@ public sealed class HttpSecurityTest : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, (await SetAdmin(anna, malloryId, false)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await ListUsers(mallory)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await SetAdmin(anna, Guid.NewGuid(), true)).StatusCode);
+    }
+
+    [Fact]
+    public async Task APanelNeverBecomesAnAdmin()
+    {
+        var fresh = ClientFrom("10.0.0.3");
+        object Panel(string? inviteCode) => new { username = "Panel-ABC234", password = "password123", inviteCode, isPanel = true };
+        // Not even as the first user of a fresh server.
+        Assert.Equal(HttpStatusCode.BadRequest, (await fresh.PostAsJsonAsync("/api/v1/auth/register", Panel(null), Ct)).StatusCode);
+
+        var (client, anna, _, household) = await SetUpAsync();
+        var invite = await (await client.SendAsync(Request(HttpMethod.Post, $"/api/v1/households/{household}/invites", anna, new { }), Ct))
+            .Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var panel = await TokenAsync(client, "/api/v1/auth/register", Panel(invite.GetProperty("code").GetString()));
+        var users = await (await client.SendAsync(Request(HttpMethod.Get, "/api/v1/admin/users", anna), Ct)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var listed = users.EnumerateArray().Single(u => u.GetProperty("isPanel").GetBoolean());
+        Assert.Equal("Panel-ABC234", listed.GetProperty("username").GetString());
+
+        var promoted = await client.SendAsync(Request(HttpMethod.Put, $"/api/v1/admin/users/{listed.GetProperty("id").GetGuid()}/admin", anna, new { isAdmin = true }), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, promoted.StatusCode);
+        Assert.Equal("panel_cannot_be_admin", (await promoted.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(Request(HttpMethod.Get, "/api/v1/admin/users", panel), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task OnlyPanelsGetTheFirmware()
+    {
+        var (client, anna, _, household) = await SetUpAsync();
+        var invite = await (await client.SendAsync(Request(HttpMethod.Post, $"/api/v1/households/{household}/invites", anna, new { }), Ct))
+            .Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var panel = await TokenAsync(client, "/api/v1/auth/register",
+            new { username = "Panel-ABC234", password = "password123", inviteCode = invite.GetProperty("code").GetString(), isPanel = true });
+        Task<HttpResponseMessage> Get(HttpClient c, string token) => c.SendAsync(Request(HttpMethod.Get, "/api/v1/panel/firmware", token), Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await Get(client, anna)).StatusCode);
+        // A server built without one.
+        Assert.Equal(HttpStatusCode.NotFound, (await Get(client, panel)).StatusCode);
+
+        var file = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllBytesAsync(file, [0xE9, 1, 2, 3], Ct);
+            var withFirmware = _factory.WithWebHostBuilder(b => b.UseSetting("Panel:Firmware", file)).CreateClient();
+            Assert.Equal(HttpStatusCode.Forbidden, (await Get(withFirmware, anna)).StatusCode);
+            Assert.Equal([0xE9, 1, 2, 3], await (await Get(withFirmware, panel)).Content.ReadAsByteArrayAsync(Ct));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 
     [Fact]

@@ -19,7 +19,9 @@ import androidx.compose.material3.Surface
 
 import androidx.compose.material3.MaterialTheme
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.recalculateWindowInsets
 
 import androidx.compose.foundation.layout.fillMaxWidth
 
@@ -143,7 +145,8 @@ fun App() {
                 onSignedOutEverywhere = { scope.launch { logOutAndLeave(authRepository, appContainer, session, navController) } },
                 onServerConnected = { scope.launch { session.reload() } },
                 onLoginCompleted = { scope.launch { session.reload() } },
-                modifier = Modifier.weight(1f)
+                // A banner below already keeps clear of the system buttons; then the page leaves no gap for them.
+                modifier = Modifier.weight(1f).fillMaxWidth().recalculateWindowInsets()
             )
 
             if (session.isLoggedIn) NearbyStorePrompt(appContainer, stores, shoppingStoreFilter) { store, locationId ->
@@ -350,7 +353,10 @@ private fun VersionHintBanner(appContainer: AppContainer, navController: NavCont
         else -> Res.string.version_hint_server
     }
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.navigationBarsPadding().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(stringResource(text, server), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             if (hint == VersionHint.AppOutdated) {
                 TextButton(onClick = { navController.navigate("about") }) { Text(stringResource(Res.string.version_hint_check)) }
@@ -368,7 +374,10 @@ private fun VersionHintBanner(appContainer: AppContainer, navController: NavCont
 private fun SecurityAlertBanner(alerts: List<SecurityAlerts.Alert>, onShow: () -> Unit, onDismiss: () -> Unit) {
     val invalidName = stringResource(Res.string.failed_login_invalid_name)
     Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.navigationBarsPadding().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             // Short: the details (and how the lock works) are on the failed sign-ins page.
             Text(
                 stringResource(

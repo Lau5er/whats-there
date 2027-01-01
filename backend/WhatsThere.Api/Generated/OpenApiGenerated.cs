@@ -349,6 +349,12 @@ namespace WhatsThere.Generated
         [System.ComponentModel.DataAnnotations.StringLength(128, MinimumLength = 32)]
         public string DeviceKey { get; set; }
 
+        /// <summary>
+        /// Set by the pantry panel (firmware/). Such a user can never be an admin.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("isPanel", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool IsPanel { get; set; } = false;
+
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 
         [Newtonsoft.Json.JsonExtensionData]
@@ -733,6 +739,12 @@ namespace WhatsThere.Generated
         /// </summary>
         [Newtonsoft.Json.JsonProperty("lockedUntil", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public System.DateTimeOffset? LockedUntil { get; set; }
+
+        /// <summary>
+        /// A pantry panel; it cannot be made an admin.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("isPanel", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool IsPanel { get; set; } = false;
 
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 

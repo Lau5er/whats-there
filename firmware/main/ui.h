@@ -1,0 +1,24 @@
+#pragma once
+#include "lvgl.h"
+
+// Shared by the screens (ui.c). The app's light colours (AppColors.kt).
+#define TURQUOISE lv_color_hex(0x008577)
+#define TURQUOISE_DARK lv_color_hex(0x00695E)
+#define TURQUOISE_LIGHT lv_color_hex(0xC8F2EC)
+#define BACKGROUND lv_color_hex(0xF5F7F7)
+#define SURFACE lv_color_hex(0xFFFFFF)
+#define TEXT_DARK lv_color_hex(0x1A1C1C)
+#define TEXT_MEDIUM lv_color_hex(0x5B6261)
+#define WARNING lv_color_hex(0xC62828)
+
+// Montserrat with umlauts; symbols come from LVGL's own fonts. Made with lv_font_conv, see the files.
+LV_FONT_DECLARE(font_20)
+LV_FONT_DECLARE(font_24)
+LV_FONT_DECLARE(font_28)
+#define SYMBOL_CART "\xEF\x81\xBA"
+#define SYMBOL_SEARCH "\xEF\x80\x82"
+
+lv_obj_t *ui_text(lv_obj_t *parent, const char *value, const lv_font_t *font);
+lv_obj_t *ui_button(lv_obj_t *parent, const char *label, lv_event_code_t when, lv_event_cb_t action, void *data);
+lv_obj_t *ui_screen(void); // a new, empty screen that replaces the current one
+void ui_on_reset(lv_event_t *e);

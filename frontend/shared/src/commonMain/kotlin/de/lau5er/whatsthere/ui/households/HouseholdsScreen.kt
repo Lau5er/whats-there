@@ -1,5 +1,6 @@
 package de.lau5er.whatsthere.ui.households
 
+import de.lau5er.whatsthere.data.canSetUpPanel
 import de.lau5er.whatsthere.data.local.HouseholdEntity
 import de.lau5er.whatsthere.ui.SubPageTopBar
 import de.lau5er.whatsthere.resources.*
@@ -45,6 +46,7 @@ import de.lau5er.whatsthere.ui.InviteDialog
 import de.lau5er.whatsthere.ui.TextInputDialog
 import de.lau5er.whatsthere.ui.inviteLink
 import de.lau5er.whatsthere.ui.readableWidth
+import de.lau5er.whatsthere.ui.rememberLocalNetworkAccess
 import de.lau5er.whatsthere.ui.theme.SurfaceWhite
 import de.lau5er.whatsthere.ui.theme.TextMedium
 import de.lau5er.whatsthere.ui.theme.Turquoise
@@ -56,6 +58,7 @@ private sealed interface HouseholdDialog {
     data class Rename(val id: String, val name: String) : HouseholdDialog
     data class Leave(val id: String, val name: String) : HouseholdDialog
     data class RestockList(val householdId: String, val current: String?) : HouseholdDialog
+    data class SetUpPanel(val householdId: String) : HouseholdDialog
     data class NewList(val householdId: String?) : HouseholdDialog
     data class RenameList(val list: ShoppingListEntity) : HouseholdDialog
     data class ShareList(val list: ShoppingListEntity) : HouseholdDialog
@@ -200,6 +203,9 @@ private fun HouseholdCard(
         TextButton(onClick = { onDialog(HouseholdDialog.RestockList(household.id, household.restockListId)) }) {
             Text(stringResource(Res.string.restock_list))
         }
+        if (canSetUpPanel) {
+            TextButton(onClick = { onDialog(HouseholdDialog.SetUpPanel(household.id)) }) { Text(stringResource(Res.string.panel_setup)) }
+        }
         TextButton(onClick = { onDialog(HouseholdDialog.Leave(household.id, household.name)) }) { Text(stringResource(Res.string.leave)) }
     }
 }
@@ -259,6 +265,12 @@ private fun HouseholdDialogs(
             noneLabel = stringResource(Res.string.restock_list_default),
             onDismiss = close
         ) { viewModel.setRestockList(d.householdId, it); close() }
+        is HouseholdDialog.SetUpPanel -> {
+            val withLocalNetwork = rememberLocalNetworkAccess(onDenied = viewModel::localNetworkDenied)
+            PanelSetupDialog(onDismiss = close) { code, ssid, password ->
+                withLocalNetwork { viewModel.setUpPanel(d.householdId, code, ssid, password); close() }
+            }
+        }
         is HouseholdDialog.Leave -> ConfirmDialog(
             stringResource(Res.string.leave_household_title, d.name), stringResource(Res.string.leave_household_text),
             stringResource(Res.string.leave), onDismiss = close

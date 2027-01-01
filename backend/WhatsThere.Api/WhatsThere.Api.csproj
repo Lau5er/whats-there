@@ -39,4 +39,9 @@
         <Exec Command="$(NSwagExe_Net80) openapi2cscontroller /input:@(OpenApiSpec) /output:Generated/OpenApiGenerated.cs /namespace:WhatsThere.Generated /controllerStyle:Abstract /useActionResultType:true /operationGenerationMode:MultipleClientsFromFirstTagAndOperationId" EnvironmentVariables="DOTNET_ROLL_FORWARD=Major" />
     </Target>
 
+  <!-- The panel's firmware, put there by the release workflow. -->
+  <ItemGroup>
+    <Content Include="panel/**" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

@@ -3,9 +3,9 @@ package de.lau5er.whatsthere.ui.scan
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
-// Reports one barcode at a time (EAN/UPC); after a code it waits for reset(). ML Kit on Android,
+// Reports one barcode at a time (EAN/UPC, or only QR codes; Android only); after a code it waits for reset(). ML Kit on Android,
 // BarcodeDetector (or its zxing-wasm stand-in) in the browser.
-expect class BarcodeAnalyzer(onBarcodeDetected: (String) -> Unit) {
+expect class BarcodeAnalyzer(qrCodes: Boolean = false, onBarcodeDetected: (String) -> Unit) {
     fun reset()
     fun close()
 }

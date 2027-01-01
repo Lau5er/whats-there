@@ -1,0 +1,72 @@
+#pragma once
+#include <stdbool.h>
+
+#include "cJSON.h"
+
+// What the panel knows of the household, and the changes made on it that the server does not have yet
+// (docs/SYNC.md). Kept in memory only. Not thread-safe: use it while holding the display lock.
+
+#define ID_SIZE 37
+
+typedef struct {
+    char id[ID_SIZE];
+    char household[ID_SIZE];
+    char *name;
+    char *barcode;     // NULL = none
+    char *picture;     // address, or NULL
+    char location[12]; // fridge, freezer, cupboard or empty
+    int quantity;      // as the server last said
+    int target;        // -1 = none
+    int sent, pending; // changes in the request under way, and made since
+} pantry_item_t;
+
+typedef struct {
+    char id[ID_SIZE];
+    char list[ID_SIZE];
+    char restock_for[ID_SIZE]; // pantry item, or empty
+    char *name;
+    char *barcode;
+    char *note;
+    char *picture;
+    int category; // index into store_categories
+    int quantity;
+    bool bought;
+    signed char sent, pending; // new value of bought, -1 = unchanged
+} shopping_item_t;
+
+typedef struct {
+    char id[ID_SIZE];
+    char *name;
+} shopping_list_t;
+
+typedef struct {
+    pantry_item_t *pantry; // by name
+    int pantry_count;
+    shopping_item_t *shopping; // by category, then name
+    int shopping_count;
+    shopping_list_t *lists; // shared with the household, by name
+    int list_count;
+    char restock_list[ID_SIZE];
+} store_t;
+
+extern store_t store;
+
+int pantry_quantity(const pantry_item_t *item);
+int pantry_on_list(const pantry_item_t *item); // how many are still to buy, on all lists
+pantry_item_t *pantry_find(const char *id);
+bool pantry_matches(const pantry_item_t *item, const char *typed); // in any case, umlauts also as their base letter
+pantry_item_t *pantry_find_barcode(const char *barcode);
+void pantry_change(const char *id, int delta); // never below 0
+
+bool shopping_bought(const shopping_item_t *item);
+shopping_item_t *shopping_find(const char *id);
+const char *shopping_picture(const shopping_item_t *item); // NULL = none
+void shopping_set_bought(const char *id, bool bought);
+
+// The body of the next sync (free with cJSON_free). Send exactly this until the server has answered:
+// its op ids keep a repeated request from being applied twice.
+char *store_request(void);
+bool store_apply(const cJSON *response); // the answer to store_request; false if nothing visible changed
+void store_rejected(void);               // the server refused the request as a whole
+
+void new_uuid(char out[ID_SIZE]); // provided by main.c and the test

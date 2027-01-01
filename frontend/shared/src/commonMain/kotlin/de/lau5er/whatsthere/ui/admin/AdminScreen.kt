@@ -256,15 +256,18 @@ private fun UserCard(
         Text(stringResource(Res.string.locked_until, time), color = MaterialTheme.colorScheme.error)
         TextButton(onClick = onUnlock) { Text(stringResource(Res.string.unlock)) }
     }
-    val switchLabel = stringResource(Res.string.admin_role_of, user.username)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(Res.string.admin), modifier = Modifier.weight(1f))
-        Switch(
-            checked = user.isAdmin,
-            onCheckedChange = onAdminChange,
-            enabled = !isYou,
-            modifier = Modifier.semantics { contentDescription = switchLabel }
-        )
+    // The server refuses to make a pantry panel an admin.
+    if (user.isPanel != true) {
+        val switchLabel = stringResource(Res.string.admin_role_of, user.username)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(Res.string.admin), modifier = Modifier.weight(1f))
+            Switch(
+                checked = user.isAdmin,
+                onCheckedChange = onAdminChange,
+                enabled = !isYou,
+                modifier = Modifier.semantics { contentDescription = switchLabel }
+            )
+        }
     }
     Row {
         TextButton(onClick = { onDialog(AdminDialog.Password(user)) }) { Text(stringResource(Res.string.set_password)) }
