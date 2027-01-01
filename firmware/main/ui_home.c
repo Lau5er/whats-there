@@ -5,15 +5,15 @@
 #include "nvs.h"
 #include "panel.h"
 #include "pictures.h"
-#include "scan.h"
 #include "store.h"
 #include "ui.h"
+#include "update.h"
 
 // The pages once the panel is signed in. Everything here runs in LVGL's task or holds its lock.
 
-enum { PANTRY, SHOPPING, SCAN, PAGE_COUNT };
-static const char *const page_titles[] = {"Vorrat", "Einkaufsliste", "Scan-Test"};
-static const char *const tab_map[] = {LV_SYMBOL_HOME "  Vorrat", SYMBOL_CART "  Einkauf", LV_SYMBOL_IMAGE "  Scan", ""};
+enum { PANTRY, SHOPPING, PAGE_COUNT };
+static const char *const page_titles[] = {"Vorrat", "Einkaufsliste"};
+static const char *const tab_map[] = {LV_SYMBOL_HOME "  Vorrat", SYMBOL_CART "  Einkauf", ""};
 
 static const char *const filter_map[] = {"Alle", "Kühlschrank", "Tiefkühler", "Schrank", ""};
 static const char *const filter_keys[] = {"", "fridge", "freezer", "cupboard"};
@@ -34,7 +34,7 @@ typedef struct {
 
 static lv_obj_t *title, *status, *tabs, *filter, *list_picker;
 static lv_obj_t *pages[PAGE_COUNT]; // the scrolling lists
-static row_t *rows[SCAN];           // what the buttons in them refer to
+static row_t *rows[PAGE_COUNT];     // what the buttons in them refer to
 static bool stale;                  // the lists no longer show what is in the store
 static int page;
 static uint32_t filter_index;
@@ -378,8 +378,6 @@ static void add_search_keys(lv_obj_t *screen)
 
 static void show_page(int next)
 {
-    if (next == SCAN && page != SCAN) scan_start();
-    if (next != SCAN && page == SCAN) scan_stop();
     page = next;
     lv_label_set_text(title, page_titles[page]);
     for (int i = 0; i < PAGE_COUNT; i++) lv_obj_set_flag(pages[i], LV_OBJ_FLAG_HIDDEN, i != page);
@@ -431,14 +429,21 @@ static void on_close(lv_event_t *e)
     lv_msgbox_close_async(lv_event_get_user_data(e));
 }
 
+static void on_update(lv_event_t *e)
+{
+    panel_update();
+    on_close(e);
+}
+
 static void on_settings(lv_event_t *e)
 {
     lv_obj_t *dialog = lv_msgbox_create(NULL);
     lv_obj_set_width(dialog, LV_PCT(90));
     lv_msgbox_add_title(dialog, "Panel");
     lv_obj_t *text = lv_msgbox_add_text(dialog, "");
-    lv_label_set_text_fmt(text, "Angemeldet als %s\n%s\n\n„Neu einrichten“ gedrückt halten, um WLAN und Anmeldung zu löschen.", account_name, server_address);
+    lv_label_set_text_fmt(text, "Angemeldet als %s\n%s\nVersion %s\n\n„Neu einrichten“ gedrückt halten, um WLAN und Anmeldung zu löschen.", account_name, server_address, update_version());
     lv_obj_add_event_cb(lv_msgbox_add_footer_button(dialog, "Neu einrichten"), ui_on_reset, LV_EVENT_LONG_PRESSED, NULL);
+    lv_obj_add_event_cb(lv_msgbox_add_footer_button(dialog, "Update"), on_update, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(lv_msgbox_add_footer_button(dialog, "Schließen"), on_close, LV_EVENT_CLICKED, dialog);
     lv_obj_set_height(lv_msgbox_get_footer(dialog), 76);
 }
@@ -511,7 +516,6 @@ void ui_home(const char *account, const char *server)
     }
     lv_obj_set_scroll_snap_y(pages[PANTRY], LV_SCROLL_SNAP_START);
     add_hint(pages[PANTRY], "Lade ...");
-    scan_page(pages[SCAN]);
 
     tabs = choice(screen, tab_map, 88, on_tab);
     lv_obj_set_style_bg_color(tabs, SURFACE, 0);
@@ -520,6 +524,13 @@ void ui_home(const char *account, const char *server)
     add_search_keys(screen);
     show_page(PANTRY);
     lv_timer_create(refresh, 200, NULL);
+    ui_unlock();
+}
+
+void ui_message(const char *text)
+{
+    ui_lock();
+    lv_label_set_text(status, text);
     ui_unlock();
 }
 

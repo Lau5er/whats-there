@@ -162,6 +162,12 @@ static void set_token(esp_http_client_handle_t client)
     esp_http_client_set_header(client, "Authorization", header);
 }
 
+esp_err_t net_authorize(esp_http_client_handle_t client)
+{
+    set_token(client);
+    return ESP_OK;
+}
+
 // Sends JSON and returns the HTTP status, 0 if the server was not reached. The connection stays open for the
 // next call. [answer] (may be NULL) gets the parsed body of a 200; the caller deletes it.
 static int post(const setup_t *setup, const char *path, const char *json, cJSON **answer)

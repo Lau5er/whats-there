@@ -109,6 +109,7 @@ public sealed class HttpSecurityTest : IAsyncLifetime
     [InlineData("GET", "/api/v1/admin/users")]
     [InlineData("GET", "/api/v1/admin/failed-logins")]
     [InlineData("POST", "/api/v1/households")]
+    [InlineData("GET", "/api/v1/panel/firmware")]
     [InlineData("GET", "/api/v1/maps/tiles/1/0/0.png")]
     [InlineData("GET", "/api/v1/geocoding/autocomplete?text=Berlin")]
     public async Task ProtectedEndpointsNeedALogin(string method, string path)
@@ -209,6 +210,34 @@ public sealed class HttpSecurityTest : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, promoted.StatusCode);
         Assert.Equal("panel_cannot_be_admin", (await promoted.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
         Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(Request(HttpMethod.Get, "/api/v1/admin/users", panel), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task OnlyPanelsGetTheFirmware()
+    {
+        var (client, anna, _, household) = await SetUpAsync();
+        var invite = await (await client.SendAsync(Request(HttpMethod.Post, $"/api/v1/households/{household}/invites", anna, new { }), Ct))
+            .Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var panel = await TokenAsync(client, "/api/v1/auth/register",
+            new { username = "Panel-ABC234", password = "password123", inviteCode = invite.GetProperty("code").GetString(), isPanel = true });
+        Task<HttpResponseMessage> Get(HttpClient c, string token) => c.SendAsync(Request(HttpMethod.Get, "/api/v1/panel/firmware", token), Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await Get(client, anna)).StatusCode);
+        // A server built without one.
+        Assert.Equal(HttpStatusCode.NotFound, (await Get(client, panel)).StatusCode);
+
+        var file = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllBytesAsync(file, [0xE9, 1, 2, 3], Ct);
+            var withFirmware = _factory.WithWebHostBuilder(b => b.UseSetting("Panel:Firmware", file)).CreateClient();
+            Assert.Equal(HttpStatusCode.Forbidden, (await Get(withFirmware, anna)).StatusCode);
+            Assert.Equal([0xE9, 1, 2, 3], await (await Get(withFirmware, panel)).Content.ReadAsByteArrayAsync(Ct));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 
     [Fact]

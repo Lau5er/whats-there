@@ -226,11 +226,16 @@ git. Updates must never drop local data, since the outbox may hold changes that 
 `firmware/` runs on Espressif's ESP32-P4-Function-EV-Board (chip revision 3.x) with its 7" touchscreen. It
 shows the household's pantry, with buttons to change the quantities and a search, and its shopping lists to tick off.
 It is set up from the app (Households > Set up panel) or at the touchscreen and registers its own user, which can never
-be an admin. The "Scan" page only tests whether the camera can read barcodes.
+be an admin.
+
+Updates come with the server: the server image carries the firmware of the same release, and a signed-in panel
+installs it while its display is dark (looking once an hour), or at once with the "Update" button behind the gear. A new
+firmware that cannot reach the server is replaced by the one before. Only the first installation needs USB:
 On NixOS, with ESP-IDF v6.1 installed in `~/.espressif`:
 ```
 nix run .#idf -- -p /dev/ttyACM0 flash monitor
 ```
+A build from the repository calls itself "dev" and does not update on its own; set `PANEL_VERSION` to change that.
 `firmware/test/run.sh` tests its sync logic on the PC (after a build, which fetches cJSON).
 
 ## Releasing
@@ -251,7 +256,7 @@ Release builds are minified with R8 and only talk to servers over HTTPS.
    of everything: the app shows it, the image and the GitHub release are named after it. The `Release` workflow
    - builds signed APKs and attaches them to a GitHub release: one per CPU type (most phones need
      `arm64-v8a`, about 29 MB) and a universal one that runs everywhere (about 73 MB), and
-   - builds the web app and publishes the server image with it to `ghcr.io/<owner>/<repo>` as
+   - builds the web app and the panel's firmware and publishes the server image with them to `ghcr.io/<owner>/<repo>` as
      `1.0.0`, `1.0` and `latest`.
 4. After the first release, make the image public once: GitHub → your profile → *Packages* →
    the package → *Package settings* → *Change visibility* → Public. New packages start private.

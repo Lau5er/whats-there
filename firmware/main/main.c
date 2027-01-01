@@ -5,6 +5,7 @@
 #include "esp_log.h"
 #include "esp_random.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
@@ -13,10 +14,12 @@
 #include "pictures.h"
 #include "soc/cache_struct.h"
 #include "store.h"
+#include "update.h"
 
 static const char *TAG = "panel";
 static QueueHandle_t setups;
 static TaskHandle_t sync_task;
+static volatile bool update_asked;
 
 // The P4's data cache can lock up when both cores use it, which shows as an access fault at a valid address.
 // 0 is the setting Espressif recommends (github.com/espressif/esp-idf/issues/19369); ESP-IDF 6.1 sets 2.
@@ -139,6 +142,31 @@ void panel_sync_soon(void)
     if (sync_task) xTaskNotifyGive(sync_task);
 }
 
+void panel_update(void)
+{
+    update_asked = true;
+    panel_sync_soon();
+}
+
+// Once an hour while the display is dark, or when someone asks for it. Everything has been sent by then.
+static void update_if_due(const char *server)
+{
+    static int64_t last;
+    static bool ready;
+    int64_t now = esp_timer_get_time();
+    bool asked = update_asked;
+    if (!ready && (asked || (ui_is_asleep() && (!last || now - last > 3600 * 1000000LL)))) {
+        last = now;
+        update_asked = false;
+        if (asked) ui_message("Suche Update ...");
+        update_result_t result = update_install(server, asked);
+        ready = result == UPDATE_READY;
+        if (asked) ui_message(ready ? "Starte neu ..." : result == UPDATE_NONE ? "Kein Update da" : "Update fehlgeschlagen");
+        if (asked) vTaskDelay(pdMS_TO_TICKS(3000));
+    }
+    if (ready && (asked || ui_is_asleep())) esp_restart();
+}
+
 static void sync_forever(const setup_t *setup, const account_t *account)
 {
     sync_task = xTaskGetCurrentTaskHandle();
@@ -165,6 +193,9 @@ static void sync_forever(const setup_t *setup, const account_t *account)
         }
         if (changed) ESP_LOGI(TAG, "pantry %d, shopping %d, heap %u, internal %u", store.pantry_count, store.shopping_count,
                               (unsigned)esp_get_free_heap_size(), (unsigned)esp_get_free_internal_heap_size());
+
+        update_confirm(result == API_OK);
+        if (result == API_OK) update_if_due(setup->server);
 
         // Pictures in the time between, one at a time: a tap does not wait for all of them.
         bool shown = false;
@@ -215,6 +246,7 @@ void app_main(void)
         net_connect(&setup, 30000);
         api_result_t result;
         while ((result = api_login(&setup, &account)) != API_OK) {
+            update_confirm(false);
             ui_status("Keine Verbindung", result == API_REJECTED
                 ? "Der Server lehnt das Konto des Panels ab. Neuer Versuch in 15 Sekunden."
                 : "WLAN oder Server antwortet nicht. Neuer Versuch in 15 Sekunden.");
@@ -223,7 +255,7 @@ void app_main(void)
     } else {
         run_setup(&setup, &account, code);
     }
-    ESP_LOGI(TAG, "signed in as %s", account.username);
+    ESP_LOGI(TAG, "version %s, signed in as %s", update_version(), account.username);
     ui_home(account.username, setup.server);
     sync_forever(&setup, &account);
 }

@@ -5,4 +5,3 @@ dependencies:
   # Wi-Fi runs on the board's ESP32-C6. 2.x still talks to its factory firmware; 3.x reports a mismatch.
   espressif/esp_wifi_remote: "1.6.3"
   espressif/esp_hosted: "~2.13"
-  espressif/esp_vision_libs: "0.1.0"

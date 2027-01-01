@@ -25,6 +25,7 @@ typedef enum { API_OK, API_REJECTED, API_UNREACHABLE } api_result_t;
 bool setup_submit(const char *ssid, const char *wifi_password, const char *server, const char *invite);
 void setup_request_scan(void); // the main task answers with ui_networks
 void panel_reset(void);
+void panel_update(void); // look for a new firmware now
 void panel_sync_soon(void); // something was changed, or someone is looking
 
 // net.c
@@ -39,6 +40,8 @@ const char *api_problem(void); // why the last call was API_UNREACHABLE, for the
 api_result_t api_login(const setup_t *setup, const account_t *account);
 // On API_OK the caller deletes the answer. API_REJECTED: the server will never accept this body.
 api_result_t api_sync(const setup_t *setup, const account_t *account, const char *body, cJSON **answer);
+struct esp_http_client;
+int net_authorize(struct esp_http_client *client); // adds the access token; for requests to our server only
 // Returns the HTTP status (0: not reached); the caller frees the data.
 int net_picture(const char *server, const char *address, char **data, size_t *length);
 
@@ -53,5 +56,6 @@ void ui_status(const char *title, const char *detail);
 
 // ui_home.c
 void ui_home(const char *account, const char *server);
+void ui_message(const char *text); // in the header, until the next sync; takes the lock itself
 void ui_home_sleep(void);              // back to the first page, before the display goes dark
 void ui_home_update(bool data_changed, const char *offline_reason); // reason NULL = connected; holding the lock
