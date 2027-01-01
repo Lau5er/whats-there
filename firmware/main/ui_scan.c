@@ -101,7 +101,6 @@ static void button(const char *label, lv_event_cb_t action, bool quiet)
 {
     lv_obj_t *b = ui_button(page, label, LV_EVENT_CLICKED, action, NULL);
     lv_obj_set_width(b, LV_PCT(80));
-    lv_obj_set_style_text_font(b, &font_24, 0);
     if (!quiet) return;
     lv_obj_set_style_bg_color(b, TURQUOISE_LIGHT, 0);
     lv_obj_set_style_text_color(b, TURQUOISE_DARK, 0);
