@@ -30,8 +30,10 @@ typedef struct {
     char *picture;
     int category; // index into store_categories
     int quantity;
+    int more_sent, more_pending; // added to the quantity here
     bool bought;
     signed char sent, pending; // new value of bought, -1 = unchanged
+    enum { ON_SERVER, NEW, NEW_SENT } state;
 } shopping_item_t;
 
 typedef struct {
@@ -58,10 +60,13 @@ bool pantry_matches(const pantry_item_t *item, const char *typed); // in any cas
 pantry_item_t *pantry_find_barcode(const char *barcode);
 void pantry_change(const char *id, int delta); // never below 0
 
+int shopping_quantity(const shopping_item_t *item);
 bool shopping_bought(const shopping_item_t *item);
 shopping_item_t *shopping_find(const char *id);
 const char *shopping_picture(const shopping_item_t *item); // NULL = none
 void shopping_set_bought(const char *id, bool bought);
+// Puts a pantry item on a list; if it is on it already (not ticked off), its quantity goes up, as in the app.
+void shopping_add(const char *list, const char *pantry_id, int quantity);
 
 // The body of the next sync (free with cJSON_free). Send exactly this until the server has answered:
 // its op ids keep a repeated request from being applied twice.

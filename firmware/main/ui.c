@@ -218,3 +218,36 @@ void ui_status(const char *title, const char *detail)
     ui_button(screen, "Neu einrichten (halten)", LV_EVENT_LONG_PRESSED, ui_on_reset, NULL);
     bsp_display_unlock();
 }
+
+void ui_update(const char *text, int percent)
+{
+    static lv_obj_t *page, *message, *bar, *number;
+    bsp_display_lock(0);
+    if (!text) {
+        if (page) lv_obj_delete(page);
+        page = NULL;
+    } else {
+        if (!page) {
+            page = lv_obj_create(lv_layer_top());
+            lv_obj_set_size(page, LV_PCT(100), LV_PCT(100));
+            lv_obj_set_style_radius(page, 0, 0);
+            lv_obj_set_style_border_width(page, 0, 0);
+            lv_obj_set_style_bg_color(page, BACKGROUND, 0);
+            lv_obj_set_style_text_color(page, TEXT_DARK, 0);
+            lv_obj_set_style_pad_row(page, 28, 0);
+            lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
+            lv_obj_set_flex_align(page, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+            lv_obj_set_style_text_color(ui_text(page, "Update", &font_28), TURQUOISE, 0);
+            message = ui_text(page, "", &font_24);
+            bar = lv_bar_create(page);
+            lv_obj_set_size(bar, LV_PCT(80), 18);
+            number = ui_text(page, "", &font_28);
+        }
+        lv_label_set_text(message, text);
+        lv_obj_set_flag(bar, LV_OBJ_FLAG_HIDDEN, percent < 0);
+        lv_obj_set_flag(number, LV_OBJ_FLAG_HIDDEN, percent < 0);
+        lv_bar_set_value(bar, percent, LV_ANIM_OFF);
+        lv_label_set_text_fmt(number, "%d %%", percent);
+    }
+    bsp_display_unlock();
+}

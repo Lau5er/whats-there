@@ -25,3 +25,5 @@ CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 # Internal memory is for the Wi-Fi link (which stops the panel when it finds none) and the display.
 CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
 CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=64
+# A steady picture while an update is written (display_refresh.c).
+CONFIG_LCD_DSI_ISR_CACHE_SAFE=y

@@ -147,7 +147,7 @@ int pantry_on_list(const pantry_item_t *item)
 {
     int sum = 0;
     for (int i = 0; i < store.shopping_count; i++)
-        if (!shopping_bought(&store.shopping[i]) && same_product(item, &store.shopping[i])) sum += store.shopping[i].quantity;
+        if (!shopping_bought(&store.shopping[i]) && same_product(item, &store.shopping[i])) sum += shopping_quantity(&store.shopping[i]);
     return sum;
 }
 
@@ -221,6 +221,43 @@ static void remove_shopping(int i)
     store.shopping[i] = store.shopping[--store.shopping_count];
 }
 
+int shopping_quantity(const shopping_item_t *item)
+{
+    return item->quantity + item->more_sent + item->more_pending;
+}
+
+static shopping_item_t *new_shopping(const char *id)
+{
+    store.shopping = grow(store.shopping, store.shopping_count, sizeof *store.shopping);
+    shopping_item_t *item = &store.shopping[store.shopping_count++];
+    snprintf(item->id, sizeof item->id, "%s", id);
+    item->sent = item->pending = -1;
+    return item;
+}
+
+void shopping_add(const char *list, const char *pantry_id, int quantity)
+{
+    const pantry_item_t *pantry = pantry_find(pantry_id);
+    if (!pantry || !list[0] || quantity < 1) return;
+    for (int i = 0; i < store.shopping_count; i++) {
+        shopping_item_t *item = &store.shopping[i];
+        if (strcmp(item->list, list) || shopping_bought(item) || !same_product(pantry, item)) continue;
+        item->more_pending += quantity;
+        return;
+    }
+    char id[ID_SIZE];
+    new_uuid(id);
+    shopping_item_t *item = new_shopping(id);
+    item->state = NEW;
+    snprintf(item->list, sizeof item->list, "%s", list);
+    replace(&item->name, pantry->name);
+    replace(&item->barcode, pantry->barcode);
+    replace(&item->picture, pantry->picture);
+    item->category = CATEGORY_COUNT;
+    item->more_pending = quantity;
+    qsort(store.shopping, store.shopping_count, sizeof *store.shopping, by_category);
+}
+
 static void apply_shopping(const cJSON *row)
 {
     const char *id = text(row, "id"), *name = text(row, "name"), *category = text(row, "category");
@@ -230,12 +267,8 @@ static void apply_shopping(const cJSON *row)
         if (item) remove_shopping(item - store.shopping);
         return;
     }
-    if (!item) {
-        store.shopping = grow(store.shopping, store.shopping_count, sizeof *item);
-        item = &store.shopping[store.shopping_count++];
-        copy_text(item->id, sizeof item->id, row, "id");
-        item->sent = item->pending = -1;
-    }
+    if (!item) item = new_shopping(id);
+    item->state = ON_SERVER;
     copy_text(item->list, sizeof item->list, row, "listId");
     copy_text(item->restock_for, sizeof item->restock_for, row, "restockForPantryItemId");
     replace(&item->name, name);
@@ -309,12 +342,29 @@ char *store_request(void)
     ops = cJSON_AddArrayToObject(body, "shoppingItemOps");
     for (int i = 0; i < store.shopping_count; i++) {
         shopping_item_t *item = &store.shopping[i];
-        if (item->pending < 0) continue;
+        if (item->pending < 0 && !item->more_pending) continue;
         cJSON *op = new_op(ops, item->id);
-        cJSON_AddItemToArray(cJSON_AddArrayToObject(op, "fields"), cJSON_CreateString("isBought"));
-        cJSON_AddBoolToObject(op, "isBought", item->pending);
+        cJSON *fields = cJSON_AddArrayToObject(op, "fields");
+        if (item->state == NEW) {
+            cJSON_AddItemToArray(fields, cJSON_CreateString("listId"));
+            cJSON_AddStringToObject(op, "listId", item->list);
+            cJSON_AddItemToArray(fields, cJSON_CreateString("name"));
+            cJSON_AddStringToObject(op, "name", item->name);
+            if (item->barcode) {
+                cJSON_AddItemToArray(fields, cJSON_CreateString("barcode"));
+                cJSON_AddStringToObject(op, "barcode", item->barcode);
+            }
+            item->state = NEW_SENT;
+        }
+        if (item->pending >= 0) {
+            cJSON_AddItemToArray(fields, cJSON_CreateString("isBought"));
+            cJSON_AddBoolToObject(op, "isBought", item->pending);
+        }
+        if (item->more_pending) cJSON_AddNumberToObject(op, "quantityDelta", item->more_pending);
         item->sent = item->pending;
         item->pending = -1;
+        item->more_sent = item->more_pending;
+        item->more_pending = 0;
     }
     char *json = cJSON_PrintUnformatted(body);
     cJSON_Delete(body);
@@ -322,10 +372,28 @@ char *store_request(void)
     return json;
 }
 
-void store_rejected(void)
+// The request is settled: what it changed now comes from the server, if it was accepted.
+static void forget_sent(void)
 {
     for (int i = 0; i < store.pantry_count; i++) store.pantry[i].sent = 0;
-    for (int i = 0; i < store.shopping_count; i++) store.shopping[i].sent = -1;
+    for (int i = 0; i < store.shopping_count; i++) {
+        store.shopping[i].sent = -1;
+        store.shopping[i].more_sent = 0;
+    }
+}
+
+// New items the server did not take; called after its rows were applied.
+static void drop_refused(void)
+{
+    for (int i = store.shopping_count - 1; i >= 0; i--)
+        if (store.shopping[i].state == NEW_SENT) remove_shopping(i);
+    if (store.shopping_count) qsort(store.shopping, store.shopping_count, sizeof *store.shopping, by_category);
+}
+
+void store_rejected(void)
+{
+    forget_sent();
+    drop_refused();
 }
 
 bool store_apply(const cJSON *response)
@@ -340,12 +408,13 @@ bool store_apply(const cJSON *response)
 
     // Applied or refused, either way these are settled: the rows below are the result.
     for (int i = 0; i < store.pantry_count; i++) changed |= store.pantry[i].sent != 0;
-    for (int i = 0; i < store.shopping_count; i++) changed |= store.shopping[i].sent >= 0;
-    store_rejected();
+    for (int i = 0; i < store.shopping_count; i++) changed |= store.shopping[i].sent >= 0 || store.shopping[i].more_sent;
+    forget_sent();
 
     cJSON_ArrayForEach(row, lists) apply_list(row);
     cJSON_ArrayForEach(row, pantry) apply_pantry(row);
     cJSON_ArrayForEach(row, shopping) apply_shopping(row);
+    drop_refused();
 
     // The full lists of what may be seen: everything else is no longer ours.
     for (int i = store.list_count - 1; i >= 0; i--)

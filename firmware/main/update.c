@@ -36,7 +36,7 @@ static bool wanted(const esp_app_desc_t *offered, bool asked)
     return asked || !failed_before(offered->version);
 }
 
-update_result_t update_install(const char *server, bool asked)
+update_result_t update_install(const char *server, bool asked, void (*progress)(const char *version, int percent))
 {
     if (!asked && !strcmp(update_version(), "dev")) return UPDATE_NONE;
     char url[192];
@@ -61,7 +61,13 @@ update_result_t update_install(const char *server, bool asked)
         return err == ESP_OK || status == 404 ? UPDATE_NONE : UPDATE_FAILED;
     }
     ESP_LOGI(TAG, "%s -> %s", update_version(), offered.version);
-    while ((err = esp_https_ota_perform(ota)) == ESP_ERR_HTTPS_OTA_IN_PROGRESS) {}
+    int size = esp_https_ota_get_image_size(ota), shown = -1;
+    progress(offered.version, size > 0 ? 0 : -1);
+    while ((err = esp_https_ota_perform(ota)) == ESP_ERR_HTTPS_OTA_IN_PROGRESS) {
+        int percent = size > 0 ? (int)(100LL * esp_https_ota_get_image_len_read(ota) / size) : -1;
+        if (percent != shown) progress(offered.version, percent);
+        shown = percent;
+    }
     if (err != ESP_OK || !esp_https_ota_is_complete_data_received(ota)) {
         ESP_LOGW(TAG, "download: %s", esp_err_to_name(err));
         esp_https_ota_abort(ota);

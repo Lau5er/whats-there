@@ -53,9 +53,10 @@ void ui_init(void);
 void ui_setup(const char *code, const char *error);
 void ui_networks(const char *names);
 void ui_status(const char *title, const char *detail);
+// A page over everything else, with a bar if percent is not -1; text NULL closes it.
+void ui_update(const char *text, int percent);
 
 // ui_home.c
 void ui_home(const char *account, const char *server);
-void ui_message(const char *text); // in the header, until the next sync; takes the lock itself
 void ui_home_sleep(void);              // back to the first page, before the display goes dark
 void ui_home_update(bool data_changed, const char *offline_reason); // reason NULL = connected; holding the lock

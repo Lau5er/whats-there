@@ -148,23 +148,37 @@ void panel_update(void)
     panel_sync_soon();
 }
 
+static void show_progress(const char *version, int percent)
+{
+    char text[96];
+    snprintf(text, sizeof text, "Version %s wird installiert.\nBitte nicht ausstecken.", version);
+    ui_update(text, percent);
+}
+
 // Once an hour while the display is dark, or when someone asks for it. Everything has been sent by then.
 static void update_if_due(const char *server)
 {
     static int64_t last;
-    static bool ready;
     int64_t now = esp_timer_get_time();
     bool asked = update_asked;
-    if (!ready && (asked || (ui_is_asleep() && (!last || now - last > 3600 * 1000000LL)))) {
-        last = now;
-        update_asked = false;
-        if (asked) ui_message("Suche Update ...");
-        update_result_t result = update_install(server, asked);
-        ready = result == UPDATE_READY;
-        if (asked) ui_message(ready ? "Starte neu ..." : result == UPDATE_NONE ? "Kein Update da" : "Update fehlgeschlagen");
-        if (asked) vTaskDelay(pdMS_TO_TICKS(3000));
+    if (!asked && (!ui_is_asleep() || (last && now - last < 3600 * 1000000LL))) return;
+    last = now;
+    update_asked = false;
+    if (asked) ui_update("Suche nach einer neuen Version ...", -1);
+    update_result_t result = update_install(server, asked, show_progress);
+    if (result == UPDATE_READY) {
+        ui_update("Fertig. Das Panel startet neu.", 100);
+        vTaskDelay(pdMS_TO_TICKS(asked ? 2000 : 0));
+        esp_restart();
     }
-    if (ready && (asked || ui_is_asleep())) esp_restart();
+    if (asked) {
+        char text[96];
+        if (result == UPDATE_NONE) snprintf(text, sizeof text, "Version %s ist die neueste.", update_version());
+        else snprintf(text, sizeof text, "Das hat nicht geklappt.\nDas Panel läuft mit Version %s weiter.", update_version());
+        ui_update(text, -1);
+        vTaskDelay(pdMS_TO_TICKS(4000));
+    }
+    ui_update(NULL, -1);
 }
 
 static void sync_forever(const setup_t *setup, const account_t *account)

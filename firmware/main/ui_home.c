@@ -174,6 +174,70 @@ static void on_tick(lv_event_t *e)
     panel_sync_soon();
 }
 
+// ---------- onto the shopping list ----------
+
+static char add_id[ID_SIZE]; // the pantry item the dialog is about
+static int add_count;
+static lv_obj_t *add_number;
+
+static void on_close(lv_event_t *e)
+{
+    lv_msgbox_close_async(lv_event_get_user_data(e));
+}
+
+static void on_add_step(lv_event_t *e)
+{
+    int next = add_count + (lv_obj_has_flag(lv_event_get_target_obj(e), LV_OBJ_FLAG_USER_1) ? 1 : -1);
+    if (next >= 1 && next <= 99) add_count = next;
+    lv_label_set_text_fmt(add_number, "%d", add_count);
+}
+
+static void on_add(lv_event_t *e)
+{
+    shopping_add(shown_list, add_id, add_count);
+    stale = true;
+    panel_sync_soon();
+    on_close(e);
+}
+
+static void on_item(lv_event_t *e)
+{
+    const row_t *row = lv_event_get_user_data(e);
+    const pantry_item_t *item = pantry_find(row->id);
+    if (!item) return;
+    lv_obj_t *dialog = lv_msgbox_create(NULL);
+    lv_obj_set_width(dialog, LV_PCT(90));
+    lv_msgbox_add_title(dialog, item->name);
+    const char *list = NULL;
+    for (int i = 0; i < store.list_count; i++) if (!strcmp(store.lists[i].id, shown_list)) list = store.lists[i].name;
+    if (!list) {
+        lv_msgbox_add_text(dialog, "Es gibt keine mit dem Haushalt geteilte Einkaufsliste.");
+    } else {
+        strcpy(add_id, item->id);
+        int on_list = pantry_on_list(item), missing = item->target - pantry_quantity(item) - on_list;
+        add_count = missing > 1 ? missing : 1;
+        lv_obj_t *text = lv_msgbox_add_text(dialog, "");
+        if (on_list) lv_label_set_text_fmt(text, "Auf „%s“ setzen? %d stehen schon auf einer Liste.", list, on_list);
+        else lv_label_set_text_fmt(text, "Auf „%s“ setzen?", list);
+        lv_obj_t *steps = box(lv_msgbox_get_content(dialog), LV_FLEX_FLOW_ROW);
+        lv_obj_set_size(steps, LV_PCT(100), 90);
+        lv_obj_set_flex_align(steps, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        for (int up = 0; up < 2; up++) {
+            lv_obj_t *b = ui_button(steps, up ? LV_SYMBOL_PLUS : LV_SYMBOL_MINUS, LV_EVENT_CLICKED, on_add_step, NULL);
+            lv_obj_set_style_pad_all(b, 0, 0);
+            lv_obj_set_size(b, 72, 60);
+            lv_obj_set_flag(b, LV_OBJ_FLAG_USER_1, up);
+            if (up) break;
+            add_number = ui_text(steps, "", &font_28);
+            lv_obj_set_width(add_number, 90);
+            lv_label_set_text_fmt(add_number, "%d", add_count);
+        }
+    }
+    lv_obj_add_event_cb(lv_msgbox_add_footer_button(dialog, "Abbrechen"), on_close, LV_EVENT_CLICKED, dialog);
+    if (list) lv_obj_add_event_cb(lv_msgbox_add_footer_button(dialog, "Auf die Liste"), on_add, LV_EVENT_CLICKED, dialog);
+    lv_obj_set_height(lv_msgbox_get_footer(dialog), 76);
+}
+
 static lv_obj_t *add_step(lv_obj_t *parent, const row_t *row, const char *symbol, bool up)
 {
     lv_obj_t *b = ui_button(parent, symbol, LV_EVENT_CLICKED, on_step, (void *)row);
@@ -207,6 +271,9 @@ static void fill_pantry(void)
                         : filter_index && strcmp(item->location, filter_keys[filter_index])) continue;
         strcpy(row->id, item->id);
         lv_obj_t *c = card(pages[PANTRY]);
+        lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_bg_color(c, TURQUOISE_LIGHT, LV_STATE_PRESSED);
+        lv_obj_add_event_cb(c, on_item, LV_EVENT_CLICKED, row);
         add_picture(c, item->picture);
         add_texts(c, row, item->name);
         add_step(c, row, LV_SYMBOL_MINUS, false);
@@ -268,7 +335,7 @@ static void fill_shopping(void)
         set_detail(row, item->note ? item->note : "");
         lv_obj_t *quantity = ui_text(c, "", &font_28);
         lv_obj_set_width(quantity, 56);
-        lv_label_set_text_fmt(quantity, "%d", item->quantity);
+        lv_label_set_text_fmt(quantity, "%d", shopping_quantity(item));
         show_shopping_item(row++, item);
     }
     if (row == rows[SHOPPING]) add_hint(pages[SHOPPING], shown_list[0] ? "Nichts einzukaufen." : "Es gibt keine mit dem Haushalt geteilte Einkaufsliste.");
@@ -424,11 +491,6 @@ static void on_pick_list(lv_event_t *e)
     stale = true;
 }
 
-static void on_close(lv_event_t *e)
-{
-    lv_msgbox_close_async(lv_event_get_user_data(e));
-}
-
 static void on_update(lv_event_t *e)
 {
     panel_update();
@@ -524,13 +586,6 @@ void ui_home(const char *account, const char *server)
     add_search_keys(screen);
     show_page(PANTRY);
     lv_timer_create(refresh, 200, NULL);
-    ui_unlock();
-}
-
-void ui_message(const char *text)
-{
-    ui_lock();
-    lv_label_set_text(status, text);
     ui_unlock();
 }
 

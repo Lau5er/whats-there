@@ -101,6 +101,39 @@ int main(void)
     free(store_request());
     assert(!apply("{\"cursor\":9," HOME LISTS "\"pantryItems\":[]}"));
 
+    // Onto the list: one that is there gets more, another becomes a new item, both at once.
+    shopping_add("l", "o", 1); // linked with s1, which has 2
+    assert(store.shopping_count == 3 && pantry_on_list(pantry_find("o")) == 3);
+    shopping_add("l", "z", 2);
+    shopping_add("l", "z", 1);
+    assert(store.shopping_count == 4 && pantry_on_list(pantry_find("z")) == 3);
+    const char *added = NULL;
+    for (int i = 0; i < store.shopping_count; i++) if (!strcmp(store.shopping[i].name, "Zucker")) added = store.shopping[i].id;
+    char id[ID_SIZE], row[400];
+    strcpy(id, added);
+    char *more = request_with("\"fields\":[\"listId\",\"name\"],\"listId\":\"l\",\"name\":\"Zucker\",\"quantityDelta\":3");
+    assert(strstr(more, "\"id\":\"s1\",\"fields\":[],\"quantityDelta\":1"));
+    free(more);
+    // One more while that is under way: no second "new", just one more.
+    shopping_add("l", "z", 1);
+    assert(pantry_on_list(pantry_find("z")) == 4);
+    snprintf(row, sizeof row, "{\"cursor\":9," HOME LISTS "\"shoppingItems\":["
+        "{\"id\":\"s1\",\"listId\":\"l\",\"name\":\"Oel\",\"quantity\":3,\"isBought\":false,\"isDeleted\":false,\"restockForPantryItemId\":\"o\"},"
+        "{\"id\":\"%s\",\"listId\":\"l\",\"name\":\"Zucker\",\"quantity\":3,\"isBought\":false,\"isDeleted\":false}]}", id);
+    assert(apply(row));
+    assert(pantry_on_list(pantry_find("o")) == 3 && pantry_on_list(pantry_find("z")) == 4);
+    more = request_with("\"fields\":[],\"quantityDelta\":1");
+    assert(!strstr(more, "listId"));
+    free(more);
+    // The server takes nothing of it: a new item it refused goes away again.
+    shopping_add("l", "n", 1); // ticked off on the list, so a new one
+    assert(store.shopping_count == 5);
+    assert(apply("{\"cursor\":9," HOME LISTS "\"pantryItems\":[]}"));
+    assert(store.shopping_count == 5 && pantry_on_list(pantry_find("n")) == 1); // not sent yet
+    free(request_with("\"name\":\"Nudeln\""));
+    assert(apply("{\"cursor\":9," HOME LISTS "\"pantryItems\":[]}"));
+    assert(store.shopping_count == 4 && pantry_on_list(pantry_find("n")) == 0);
+
     // Deleted items go, also with a change of ours still waiting.
     pantry_change("z", 1);
     assert(apply("{\"cursor\":10," HOME LISTS "\"pantryItems\":[{\"id\":\"z\",\"householdId\":\"h\",\"name\":\"Zucker\",\"quantity\":0,\"isDeleted\":true}]}"));
