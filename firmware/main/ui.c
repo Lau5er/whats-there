@@ -210,8 +210,13 @@ void ui_networks(const char *names)
 
 void ui_status(const char *title, const char *detail)
 {
+    extern const uint8_t logo[] asm("_binary_logo_png_start"), logo_end[] asm("_binary_logo_png_end");
+    static lv_image_dsc_t image = {.header = {.magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_RAW_ALPHA}};
+    image.data = logo;
+    image.data_size = logo_end - logo;
     bsp_display_lock(0);
     lv_obj_t *screen = ui_screen();
+    lv_image_set_src(lv_image_create(screen), &image);
     ui_text(screen, title, &font_28);
     ui_text(screen, detail, &font_20);
     // Held, not tapped: it deletes the panel's settings.
