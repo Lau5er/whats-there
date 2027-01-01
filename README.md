@@ -222,6 +222,14 @@ Changing the app's local database: raise `version` in `AppDatabase`, add a `Migr
 existing ones and extend `MigrationTest`. The exported schemas in `frontend/shared/schemas/` belong in
 git. Updates must never drop local data, since the outbox may hold changes that are not synced yet.
 
+### Pantry panel
+`firmware/` runs on Espressif's ESP32-P4-Function-EV-Board (chip revision 3.x) with its 7" touchscreen. So far it
+can be set up, from the app (Households > Set up panel) or at the touchscreen; it registers its own user.
+On NixOS, with ESP-IDF v6.1 installed in `~/.espressif`:
+```
+nix run .#idf -- -C firmware -p /dev/ttyACM0 flash monitor
+```
+
 ## Releasing
 
 Release builds are minified with R8 and only talk to servers over HTTPS.

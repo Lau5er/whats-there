@@ -1,0 +1,180 @@
+#include "bsp/esp-bsp.h"
+#include "panel.h"
+
+// shortcut: LVGL's built-in fonts have no umlauts, so the texts avoid them; add a font when showing pantry items.
+
+// The app's light colours (AppColors.kt).
+#define TURQUOISE lv_color_hex(0x008577)
+#define TURQUOISE_DARK lv_color_hex(0x00695E)
+#define BACKGROUND lv_color_hex(0xF5F7F7)
+#define TEXT_DARK lv_color_hex(0x1A1C1C)
+#define WARNING lv_color_hex(0xC62828)
+
+static lv_obj_t *fields[4]; // Wi-Fi name, Wi-Fi password, server, invite code
+static lv_obj_t *networks; // NULL while the form is closed
+static lv_obj_t *keyboard;
+static lv_obj_t *form_error;
+
+static lv_obj_t *text(lv_obj_t *parent, const char *value, const lv_font_t *font)
+{
+    lv_obj_t *label = lv_label_create(parent);
+    lv_label_set_text(label, value);
+    lv_obj_set_style_text_font(label, font, 0);
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_width(label, LV_PCT(100));
+    return label;
+}
+
+static lv_obj_t *button(lv_obj_t *parent, const char *label, lv_event_code_t when, lv_event_cb_t action, void *data)
+{
+    lv_obj_t *b = lv_button_create(parent);
+    lv_obj_set_style_pad_all(b, 18, 0);
+    lv_obj_set_style_pad_hor(b, 32, 0);
+    lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
+    lv_obj_center(lv_label_create(b));
+    lv_label_set_text(lv_obj_get_child(b, 0), label);
+    lv_obj_add_event_cb(b, action, when, data);
+    return b;
+}
+
+// A new, empty screen that replaces the current one.
+static lv_obj_t *show_screen(void)
+{
+    lv_obj_t *screen = lv_obj_create(NULL);
+    lv_obj_set_style_text_font(screen, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_bg_color(screen, BACKGROUND, 0);
+    lv_obj_set_style_text_color(screen, TEXT_DARK, 0);
+    lv_obj_set_style_pad_all(screen, 24, 0);
+    lv_obj_set_style_pad_row(screen, 14, 0);
+    lv_obj_set_flex_flow(screen, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(screen, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_screen_load_anim(screen, LV_SCREEN_LOAD_ANIM_NONE, 0, 0, true);
+    return screen;
+}
+
+static void on_connect(lv_event_t *e)
+{
+    if (!setup_submit(lv_textarea_get_text(fields[0]), lv_textarea_get_text(fields[1]),
+                      lv_textarea_get_text(fields[2]), lv_textarea_get_text(fields[3])))
+        lv_label_set_text(form_error, "Bitte alles eintragen. Die Serveradresse beginnt mit https://");
+}
+
+static void on_focus(lv_event_t *e)
+{
+    lv_keyboard_set_textarea(keyboard, lv_event_get_target_obj(e));
+}
+
+static void on_network(lv_event_t *e)
+{
+    char name[33];
+    if (lv_dropdown_get_selected(networks) == 0) return; // the hint
+    lv_dropdown_get_selected_str(networks, name, sizeof name);
+    lv_textarea_set_text(fields[0], name);
+    lv_obj_send_event(fields[1], LV_EVENT_FOCUSED, NULL); // the password is next
+}
+
+static void on_form_deleted(lv_event_t *e)
+{
+    networks = NULL;
+}
+
+static void on_close_form(lv_event_t *e)
+{
+    lv_obj_delete_async(lv_event_get_user_data(e));
+}
+
+// Covers the setup screen, which goes on waiting for the app underneath.
+static void on_by_hand(lv_event_t *e)
+{
+    static const char *const names[] = {"WLAN-Name", "WLAN-Passwort", "Serveradresse", "Einladungscode"};
+    lv_obj_t *form = lv_obj_create(lv_screen_active());
+    lv_obj_add_flag(form, LV_OBJ_FLAG_FLOATING);
+    lv_obj_set_size(form, BSP_LCD_H_RES, BSP_LCD_V_RES);
+    lv_obj_center(form);
+    lv_obj_set_style_pad_all(form, 12, 0);
+    lv_obj_set_style_pad_row(form, 10, 0);
+    lv_obj_add_event_cb(form, on_form_deleted, LV_EVENT_DELETE, NULL);
+    lv_obj_set_style_radius(form, 0, 0);
+    lv_obj_set_style_border_width(form, 0, 0);
+    lv_obj_set_style_bg_color(form, BACKGROUND, 0);
+    lv_obj_set_flex_flow(form, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(form, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
+
+    networks = lv_dropdown_create(form);
+    lv_dropdown_set_options(networks, "Suche WLANs ...");
+    lv_obj_set_width(networks, LV_PCT(100));
+    lv_obj_add_event_cb(networks, on_network, LV_EVENT_VALUE_CHANGED, NULL);
+
+    keyboard = lv_keyboard_create(form);
+    for (int i = 0; i < 4; i++) {
+        fields[i] = lv_textarea_create(form);
+        lv_textarea_set_one_line(fields[i], true);
+        lv_textarea_set_placeholder_text(fields[i], names[i]);
+        lv_textarea_set_max_length(fields[i], i == 2 ? 128 : i == 1 ? 63 : 32);
+        lv_obj_set_width(fields[i], LV_PCT(48));
+        lv_obj_add_event_cb(fields[i], on_focus, LV_EVENT_FOCUSED, NULL);
+    }
+    lv_textarea_set_password_mode(fields[1], true);
+    lv_textarea_set_text(fields[2], "https://");
+    form_error = text(form, "", &lv_font_montserrat_20);
+    lv_obj_set_style_text_color(form_error, WARNING, 0);
+    button(form, "Abbrechen", LV_EVENT_CLICKED, on_close_form, form);
+    button(form, "Verbinden", LV_EVENT_CLICKED, on_connect, NULL);
+    lv_obj_move_to_index(keyboard, -1);
+    lv_obj_set_size(keyboard, LV_PCT(100), 250);
+    lv_keyboard_set_textarea(keyboard, fields[0]);
+    setup_request_scan();
+}
+
+static void on_reset(lv_event_t *e)
+{
+    panel_reset();
+}
+
+void ui_init(void)
+{
+    lv_display_t *display = bsp_display_start();
+    ESP_ERROR_CHECK(display ? ESP_OK : ESP_FAIL);
+    bsp_display_lock(0);
+    lv_display_set_theme(display, lv_theme_default_init(display, TURQUOISE, TURQUOISE_DARK, false, &lv_font_montserrat_20));
+    bsp_display_unlock();
+    ESP_ERROR_CHECK(bsp_display_backlight_on());
+}
+
+void ui_setup(const char *code, const char *error)
+{
+    bsp_display_lock(0);
+    lv_obj_t *screen = show_screen();
+    text(screen, "Panel einrichten", &lv_font_montserrat_28);
+    text(screen, "In der App unter Haushalte auf \"Panel einrichten\" tippen und den Code scannen oder abtippen:", &lv_font_montserrat_20);
+    lv_obj_t *qr = lv_qrcode_create(screen);
+    lv_qrcode_set_size(qr, 200);
+    lv_qrcode_set_quiet_zone(qr, true);
+    lv_qrcode_set_data(qr, code);
+    lv_obj_set_style_text_color(text(screen, code, &lv_font_montserrat_48), TURQUOISE, 0);
+    lv_obj_set_style_text_color(text(screen, error, &lv_font_montserrat_20), WARNING, 0);
+    button(screen, "Von Hand eingeben", LV_EVENT_CLICKED, on_by_hand, NULL);
+    bsp_display_unlock();
+}
+
+void ui_networks(const char *names)
+{
+    bsp_display_lock(0);
+    if (networks) {
+        static char options[1100];
+        snprintf(options, sizeof options, names[0] ? "WLAN in der Liste antippen\n%s" : "Kein WLAN gefunden, Name unten eintippen", names);
+        lv_dropdown_set_options(networks, options);
+    }
+    bsp_display_unlock();
+}
+
+void ui_status(const char *title, const char *detail)
+{
+    bsp_display_lock(0);
+    lv_obj_t *screen = show_screen();
+    text(screen, title, &lv_font_montserrat_28);
+    text(screen, detail, &lv_font_montserrat_20);
+    // Held, not tapped: it deletes the panel's settings.
+    button(screen, "Neu einrichten (halten)", LV_EVENT_LONG_PRESSED, on_reset, NULL);
+    bsp_display_unlock();
+}
