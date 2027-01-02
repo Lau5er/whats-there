@@ -118,7 +118,7 @@ static void draw(void)
     lv_obj_clean(page);
 
     const pantry_item_t *item = id[0] ? pantry_find(id) : NULL;
-    line(putting ? LV_SYMBOL_DOWNLOAD "  Einräumen" : "Herausnehmen", &font_28, TURQUOISE);
+    line(putting ? SYMBOL_BOX "  Einräumen" : "Herausnehmen", &font_28, TURQUOISE);
     if (!code[0]) {
         line("Packungen nacheinander vor den Scanner halten.", &font_24, TEXT_DARK);
     } else if (!item) {
@@ -145,7 +145,7 @@ static void draw(void)
         else if (ui_home_has_list() && missing(item) > 0) button(SYMBOL_CART "  Auf die Liste", on_list, false);
         if (booked) button("Rückgängig", on_undo, true);
     }
-    if (!putting) button(LV_SYMBOL_DOWNLOAD "  Einräumen", on_put, true);
+    if (!putting) button(SYMBOL_BOX "  Einräumen", on_put, true);
     button(putting ? "Fertig" : "Schließen", on_close, true);
 }
 

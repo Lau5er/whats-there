@@ -135,6 +135,12 @@ static void set_detail(const row_t *row, const char *value)
     lv_obj_set_flag(row->detail, LV_OBJ_FLAG_HIDDEN, !value[0]);
 }
 
+static bool is_open(const pantry_item_t *item)
+{
+    const pantry_item_t *open = open_group[0] ? pantry_find(open_group) : NULL;
+    return open && pantry_together(open, item);
+}
+
 static void show_pantry_item(const row_t *row, const pantry_item_t *item)
 {
     // The target and what is on the list are the group's; its alternatives only show their own stock.
@@ -145,7 +151,8 @@ static void show_pantry_item(const row_t *row, const pantry_item_t *item)
     char target[24] = "", cart[24] = "", detail[64];
     if (wanted > 0) snprintf(target, sizeof target, "Soll %d", wanted);
     if (on_list) snprintf(cart, sizeof cart, SYMBOL_CART " %d", on_list);
-    snprintf(detail, sizeof detail, "%s%s%s", cart, cart[0] && target[0] ? "    " : "", target);
+    const char *arrow = !row->group ? "" : is_open(item) ? LV_SYMBOL_UP "    " : LV_SYMBOL_DOWN "    ";
+    snprintf(detail, sizeof detail, "%s%s%s%s", arrow, cart, cart[0] && target[0] ? "    " : "", target);
     set_detail(row, detail);
     lv_label_set_text_fmt(row->value, "%d", quantity);
     lv_obj_set_style_text_color(row->value, low ? WARNING : TEXT_DARK, 0);
@@ -159,12 +166,6 @@ static void show_shopping_item(const row_t *row, const shopping_item_t *item)
     lv_obj_set_style_bg_opa(check, bought ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     lv_obj_set_style_text_decor(row->name, bought ? LV_TEXT_DECOR_STRIKETHROUGH : LV_TEXT_DECOR_NONE, 0);
     lv_obj_set_style_text_color(row->name, bought ? TEXT_MEDIUM : TEXT_DARK, 0);
-}
-
-static bool is_open(const pantry_item_t *item)
-{
-    const pantry_item_t *open = open_group[0] ? pantry_find(open_group) : NULL;
-    return open && pantry_together(open, item);
 }
 
 static void on_step(lv_event_t *e)
@@ -317,22 +318,32 @@ static bool searching_on(int which)
     return page == which && searching();
 }
 
-static void add_pantry_row(row_t *row, const pantry_item_t *item, bool group)
+// A group and its open alternatives look like one block: each row reaches under the next one, down to the [last].
+static void join_rows(lv_obj_t *c, bool group, bool last)
+{
+    lv_obj_set_style_bg_color(c, GROUPED, 0);
+    lv_obj_set_style_border_color(c, TURQUOISE, 0);
+    lv_obj_set_style_border_width(c, 6, 0);
+    lv_obj_set_style_border_side(c, LV_BORDER_SIDE_LEFT, 0);
+    if (!group) lv_obj_set_style_pad_left(c, 40, 0);
+    if (last) return;
+    const int under = ROW_GAP + 14;
+    lv_obj_set_height(c, ROW_HEIGHT + under);
+    lv_obj_set_style_pad_bottom(c, under, 0);
+    lv_obj_set_style_margin_bottom(c, -under, 0);
+}
+
+static void add_pantry_row(row_t *row, const pantry_item_t *item, bool group, bool last)
 {
     strcpy(row->id, item->id);
     row->group = group;
     lv_obj_t *c = card(pages[PANTRY]);
-    if (!group && pantry_grouped(item)) { // indented below its group
-        lv_obj_set_width(c, LV_PCT(94));
-        lv_obj_set_style_margin_left(c, 34, 0);
-    }
+    if (pantry_grouped(item)) join_rows(c, group, last);
     lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_bg_color(c, TURQUOISE_LIGHT, LV_STATE_PRESSED);
     lv_obj_add_event_cb(c, group ? on_group : on_item, LV_EVENT_CLICKED, row);
     ui_picture(c, item->picture);
-    char name[256];
-    snprintf(name, sizeof name, "%s  %s", group ? item->group : item->name, group ? is_open(item) ? LV_SYMBOL_UP : LV_SYMBOL_DOWN : "");
-    add_texts(c, row, name);
+    add_texts(c, row, group ? item->group : item->name);
     add_step(c, row, LV_SYMBOL_MINUS, false);
     row->value = ui_text(c, "", &font_28);
     lv_obj_set_width(row->value, 44);
@@ -356,8 +367,8 @@ static void fill_pantry(void)
         bool wanted = false;
         for (next = i; next < store.pantry_count && pantry_together(item, &store.pantry[next]); next++) wanted |= is_wanted(&store.pantry[next]);
         if (!wanted) continue;
-        if (next - i > 1) add_pantry_row(row++, item, true);
-        for (int j = i; j < next && (next - i == 1 || is_open(item)); j++) add_pantry_row(row++, &store.pantry[j], false);
+        if (next - i > 1) add_pantry_row(row++, item, true, !is_open(item));
+        for (int j = i; j < next && (next - i == 1 || is_open(item)); j++) add_pantry_row(row++, &store.pantry[j], false, j == next - 1);
     }
     if (row == rows[PANTRY]) add_hint(pages[PANTRY], searching_on(PANTRY) ? "Nichts gefunden." : filter_index ? "Hier ist nichts eingetragen." : "Der Vorrat ist leer. Neue Artikel legst du in der App an.");
 }
@@ -649,19 +660,25 @@ void ui_home(const char *account, const char *server)
     lv_obj_set_flex_align(header, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_bg_color(header, TURQUOISE, 0);
     lv_obj_set_style_bg_opa(header, LV_OPA_COVER, 0);
-    lv_obj_set_style_pad_hor(header, 20, 0);
+    lv_obj_set_style_pad_hor(header, 14, 0);
+    lv_obj_set_style_pad_column(header, 10, 0);
     lv_obj_set_style_text_color(header, SURFACE, 0);
+    extern const uint8_t logo[] asm("_binary_logo_small_png_start"), logo_end[] asm("_binary_logo_small_png_end");
+    static lv_image_dsc_t image;
+    ui_png(header, &image, logo, logo_end);
     title = ui_text(header, "", &font_28);
     lv_obj_set_width(title, LV_SIZE_CONTENT);
     status = ui_text(header, "", &font_20);
     lv_obj_set_width(status, 0);
     lv_obj_set_flex_grow(status, 1);
-    put_button = ui_button(header, LV_SYMBOL_DOWNLOAD, LV_EVENT_CLICKED, on_put, NULL);
-    lv_obj_set_style_shadow_width(put_button, 0, 0);
+    put_button = ui_button(header, SYMBOL_BOX, LV_EVENT_CLICKED, on_put, NULL);
     search_button = ui_button(header, SYMBOL_SEARCH, LV_EVENT_CLICKED, on_search, NULL);
-    lv_obj_set_style_shadow_width(search_button, 0, 0);
     lv_obj_t *settings = ui_button(header, LV_SYMBOL_SETTINGS, LV_EVENT_CLICKED, on_settings, NULL);
-    lv_obj_set_style_shadow_width(settings, 0, 0);
+    lv_obj_t *const buttons[] = {put_button, search_button, settings};
+    for (int i = 0; i < 3; i++) { // narrow: all three fit beside the longer title and "Offline"
+        lv_obj_set_style_shadow_width(buttons[i], 0, 0);
+        lv_obj_set_style_pad_hor(buttons[i], 17, 0);
+    }
 
     filter = choice(screen, filter_map, 72, on_filter);
     lv_buttonmatrix_set_button_ctrl(filter, filter_index, LV_BUTTONMATRIX_CTRL_CHECKED);
