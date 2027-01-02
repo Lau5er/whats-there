@@ -53,6 +53,10 @@ Only the list owner may delete a list or change who it is shared with. Any membe
 Shopping items carry `createdByUserId` (set by the server on create). The app uses it to notify about
 items other members added to shared lists; it skips this on a full sync.
 
+Pantry items of a household with the same `groupName` are alternatives to each other (other brands or stores).
+Each has its own quantity; for restocking the server compares their sum with the largest `targetQuantity` among
+them and keeps one shopping item for all. The app writes the same target to every item of a group.
+
 While applying ops the server also records history (`GET /api/v1/history`): ticking an item off is a
 purchase (unticking takes it back), lowering a pantry count is usage. Events are kept for 365 days and
 are visible to the household, or only to the owner for private lists. History is not part of sync.

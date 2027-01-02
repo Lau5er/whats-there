@@ -21,6 +21,7 @@ West), then finished into an app a family can actually run.
 - **Where things are kept:** the pantry is grouped by fridge, freezer and cupboard.
 - **Share a list as text** with someone who doesn't use the app, e.g. in a messenger.
 - **Restock:** give a pantry item a target amount and it lands on the shopping list when it runs low.
+- **Alternatives:** other brands or stores of a product form one entry. Each keeps its own stock, the target amount counts for all.
 - **Notifications:** "Ben added bread" when someone adds to a shared list while the app is closed.
 - **History:** who bought and used up what, plus what you buy most often and roughly how often
   (kept for a year on your server).
