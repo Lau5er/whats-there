@@ -9,8 +9,8 @@ import de.lau5er.whatsthere.ui.SearchMatchText
 import de.lau5er.whatsthere.ui.GroupHeader
 import de.lau5er.whatsthere.resources.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -50,6 +51,8 @@ import de.lau5er.whatsthere.ui.UndoDeleteSnackbars
 import de.lau5er.whatsthere.ui.groupedRows
 import de.lau5er.whatsthere.ui.readableWidth
 import de.lau5er.whatsthere.ui.theme.BackgroundLight
+import de.lau5er.whatsthere.ui.theme.Turquoise
+import de.lau5er.whatsthere.ui.theme.TurquoiseLight
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import org.jetbrains.compose.resources.stringResource
@@ -256,24 +259,25 @@ private fun LazyListScope.pantryRows(
         is GroupedRow.Item -> {
             val entry = row.item
             val open = entry.id in openGroups
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // What belongs together is in one frame.
+            val frame = RoundedCornerShape(14.dp)
+            val grouped = Modifier.background(TurquoiseLight, frame).border(1.dp, Turquoise, frame).padding(8.dp)
+            Column(if (entry.alternatives.isEmpty()) Modifier else grouped, Arrangement.spacedBy(8.dp)) {
                 if (entry.alternatives.isNotEmpty())
                     PantryGroupCard(
                         entry, open, { onGroupOpen(entry.id, it) }, onQuantityChange, { onGroupRename(entry) }
                     ) { onAddToShoppingList(entry) }
                 val cards = entry.alternatives.ifEmpty { listOf(entry) }.takeIf { entry.alternatives.isEmpty() || open }.orEmpty()
                 cards.forEach { item ->
-                    Box(Modifier.padding(start = if (item === entry) 0.dp else 20.dp)) {
-                        PantryItemCard(
-                            item = if (item === entry) item else item.copy(targetQuantity = null), // the target is the group's
-                            storeName = stores.firstOrNull { it.chain.id == item.storeId }?.chain?.name,
-                            onQuantityChange = { onQuantityChange(item, it) },
-                            onDelete = { onDelete(item) },
-                            onImageClick = { item.barcode?.let(onShowProduct) },
-                            onAddToShoppingList = { onAddToShoppingList(item) },
-                            onEdit = { onEdit(item) }
-                        )
-                    }
+                    PantryItemCard(
+                        item = if (item === entry) item else item.copy(targetQuantity = null), // the target is the group's
+                        storeName = stores.firstOrNull { it.chain.id == item.storeId }?.chain?.name,
+                        onQuantityChange = { onQuantityChange(item, it) },
+                        onDelete = { onDelete(item) },
+                        onImageClick = { item.barcode?.let(onShowProduct) },
+                        onAddToShoppingList = { onAddToShoppingList(item) },
+                        onEdit = { onEdit(item) }
+                    )
                 }
             }
         }
