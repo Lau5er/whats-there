@@ -65,7 +65,9 @@ int pantry_on_list(const pantry_item_t *item); // how many are still to buy, on 
 pantry_item_t *pantry_only_one_left(const pantry_item_t *item); // the only one of them in stock; NULL if several or none
 
 pantry_item_t *pantry_find(const char *id);
-bool pantry_matches(const pantry_item_t *item, const char *typed); // its name or its group's, in any case, umlauts also as their base letter
+// What a search for [typed] finds: by name, and by group or note. A single letter finds words starting with it.
+bool pantry_matches(const pantry_item_t *item, const char *typed);
+bool shopping_matches(const shopping_item_t *item, const char *typed);
 // Several items can have the same barcode: if one is to be taken out, one of which there is some.
 pantry_item_t *pantry_find_barcode(const char *barcode, bool take);
 void pantry_change(const char *id, int delta); // never below 0

@@ -311,6 +311,12 @@ static bool searching(void)
     return !lv_obj_has_flag(search_bar, LV_OBJ_FLAG_HIDDEN);
 }
 
+// The search is about the page that is open.
+static bool searching_on(int which)
+{
+    return page == which && searching();
+}
+
 static void add_pantry_row(row_t *row, const pantry_item_t *item, bool group)
 {
     strcpy(row->id, item->id);
@@ -337,7 +343,7 @@ static void add_pantry_row(row_t *row, const pantry_item_t *item, bool group)
 static bool is_wanted(const pantry_item_t *item)
 {
     // A search looks everywhere, whatever place is chosen.
-    return searching() ? pantry_matches(item, lv_textarea_get_text(search_field))
+    return searching_on(PANTRY) ? pantry_matches(item, lv_textarea_get_text(search_field))
                        : !filter_index || !strcmp(item->location, filter_keys[filter_index]);
 }
 
@@ -353,7 +359,7 @@ static void fill_pantry(void)
         if (next - i > 1) add_pantry_row(row++, item, true);
         for (int j = i; j < next && (next - i == 1 || is_open(item)); j++) add_pantry_row(row++, &store.pantry[j], false);
     }
-    if (row == rows[PANTRY]) add_hint(pages[PANTRY], searching() ? "Nichts gefunden." : filter_index ? "Hier ist nichts eingetragen." : "Der Vorrat ist leer. Neue Artikel legst du in der App an.");
+    if (row == rows[PANTRY]) add_hint(pages[PANTRY], searching_on(PANTRY) ? "Nichts gefunden." : filter_index ? "Hier ist nichts eingetragen." : "Der Vorrat ist leer. Neue Artikel legst du in der App an.");
 }
 
 // The list last picked, else the one the server puts restock items on.
@@ -381,6 +387,7 @@ static void fill_shopping(void)
     for (int i = 0; i < store.shopping_count; i++) {
         const shopping_item_t *item = &store.shopping[i];
         if (strcmp(item->list, shown_list)) continue;
+        if (searching_on(SHOPPING) && !shopping_matches(item, lv_textarea_get_text(search_field))) continue;
         if (item->category != category) {
             category = item->category;
             lv_obj_t *heading = ui_text(pages[SHOPPING], category_names[category], &font_20);
@@ -409,7 +416,7 @@ static void fill_shopping(void)
         lv_label_set_text_fmt(quantity, "%d", shopping_quantity(item));
         show_shopping_item(row++, item);
     }
-    if (row == rows[SHOPPING]) add_hint(pages[SHOPPING], shown_list[0] ? "Nichts einzukaufen." : "Es gibt keine mit dem Haushalt geteilte Einkaufsliste.");
+    if (row == rows[SHOPPING]) add_hint(pages[SHOPPING], searching_on(SHOPPING) ? "Nichts gefunden." : shown_list[0] ? "Nichts einzukaufen." : "Es gibt keine mit dem Haushalt geteilte Einkaufsliste.");
 }
 
 // The list stops with a whole row at the top; the last one to stop at is the one that shows the end of the list.
@@ -446,7 +453,7 @@ static void show_search(bool open)
 {
     if (open == searching()) return;
     lv_obj_set_flag(search_bar, LV_OBJ_FLAG_HIDDEN, !open);
-    lv_obj_set_flag(filter, LV_OBJ_FLAG_HIDDEN, open);
+    lv_obj_set_flag(filter, LV_OBJ_FLAG_HIDDEN, open || page != PANTRY);
     lv_textarea_set_text(search_field, ""); // redraws the list
     show_keys(open);
 }
@@ -459,8 +466,8 @@ static void on_search(lv_event_t *e)
 static void on_search_field(lv_event_t *e)
 {
     if (lv_event_get_code(e) == LV_EVENT_VALUE_CHANGED) {
-        lv_obj_scroll_to_y(pages[PANTRY], 0, LV_ANIM_OFF);
-        rebuild(PANTRY);
+        lv_obj_scroll_to_y(pages[page], 0, LV_ANIM_OFF);
+        rebuild(page);
     } else {
         show_keys(lv_event_get_code(e) == LV_EVENT_CLICKED); // else done or cancelled on the keyboard
     }
@@ -492,7 +499,7 @@ static void add_search(lv_obj_t *screen)
     search_field = lv_textarea_create(search_bar);
     lv_textarea_set_one_line(search_field, true);
     lv_textarea_set_max_length(search_field, 30);
-    lv_textarea_set_placeholder_text(search_field, "Im Vorrat suchen");
+    lv_textarea_set_placeholder_text(search_field, "Suchen (ein Buchstabe: fängt so an)");
     lv_obj_set_flex_grow(search_field, 1);
     lv_obj_t *close = ui_button(search_bar, LV_SYMBOL_CLOSE, LV_EVENT_CLICKED, on_search, NULL);
     lv_obj_set_style_pad_all(close, 0, 0);
@@ -516,12 +523,11 @@ static void add_search_keys(lv_obj_t *screen)
 
 static void show_page(int next)
 {
+    if (next != page) show_search(false);
     page = next;
     lv_label_set_text(title, page_titles[page]);
     for (int i = 0; i < PAGE_COUNT; i++) lv_obj_set_flag(pages[i], LV_OBJ_FLAG_HIDDEN, i != page);
-    if (page != PANTRY) show_search(false);
     lv_obj_set_flag(filter, LV_OBJ_FLAG_HIDDEN, page != PANTRY || searching());
-    lv_obj_set_flag(search_button, LV_OBJ_FLAG_HIDDEN, page != PANTRY);
     lv_obj_set_flag(list_picker, LV_OBJ_FLAG_HIDDEN, page != SHOPPING || store.list_count < 2);
     lv_buttonmatrix_set_button_ctrl(tabs, page, LV_BUTTONMATRIX_CTRL_CHECKED);
 }

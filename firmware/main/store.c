@@ -126,15 +126,25 @@ pantry_item_t *pantry_find_barcode(const char *barcode, bool take)
     return found;
 }
 
-bool pantry_matches(const pantry_item_t *item, const char *typed)
+// In any case, umlauts also as their base letter. A single letter has to start a word: a quick way to what begins with it.
+static bool matches(const char *value, const char *typed)
 {
     char name[256], part[64]; // names have up to 200 characters
-    sort_key(item->name, name, sizeof name);
+    sort_key(value, name, sizeof name);
     sort_key(typed, part, sizeof part);
-    if (strstr(name, part)) return true;
-    if (!item->group) return false;
-    sort_key(item->group, name, sizeof name);
-    return strstr(name, part);
+    const char *at = strstr(name, part);
+    if (part[0] && !part[1]) while (at && at != name && !strchr(" (-", at[-1])) at = strstr(at + 1, part);
+    return at;
+}
+
+bool pantry_matches(const pantry_item_t *item, const char *typed)
+{
+    return matches(item->name, typed) || (item->group && matches(item->group, typed));
+}
+
+bool shopping_matches(const shopping_item_t *item, const char *typed)
+{
+    return matches(item->name, typed) || (item->note && matches(item->note, typed));
 }
 
 int pantry_quantity(const pantry_item_t *item)

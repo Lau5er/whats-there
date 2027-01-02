@@ -171,7 +171,9 @@ int main(void)
     pantry_change("b1", 1);
     assert(pantry_total(z1) == 4 && !pantry_only_one_left(b1));
     assert(pantry_matches(b1, "tomat") && pantry_matches(b1, "bare") && !pantry_matches(b1, "salz"));
+    assert(pantry_matches(b1, "b") && pantry_matches(b1, "t") && !pantry_matches(b1, "a")); // one letter: the start
     shopping_add("l", "b1", 2);
+    assert(shopping_matches(&store.shopping[0], "T") && shopping_matches(&store.shopping[0], "maten") && !shopping_matches(&store.shopping[0], "m"));
     shopping_add("l", "z1", 1); // the same entry
     assert(store.shopping_count == 1 && !strcmp(store.shopping[0].name, "Tomaten") && !store.shopping[0].barcode);
     assert(pantry_on_list(b1) == 3 && pantry_on_list(z1) == 3);
