@@ -473,12 +473,11 @@ static void on_search_field(lv_event_t *e)
     }
 }
 
-// Lower case only: the search does not care.
+// Lower case only: the search does not care. No digits: names are found without them.
 static const char *const key_map[] = {
     "q", "w", "e", "r", "t", "z", "u", "i", "o", "p", "ü", "\n",
     "a", "s", "d", "f", "g", "h", "j", "k", "l", "ö", "ä", "\n",
     "y", "x", "c", "v", "b", "n", "m", "ß", LV_SYMBOL_BACKSPACE, "\n",
-    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n",
     " ", LV_SYMBOL_OK, ""};
 #define KEY(width) ((lv_buttonmatrix_ctrl_t)(LV_BUTTONMATRIX_CTRL_POPOVER | (width)))
 #define WIDE(width) ((lv_buttonmatrix_ctrl_t)(width))
@@ -486,7 +485,6 @@ static const lv_buttonmatrix_ctrl_t key_widths[] = {
     KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1),
     KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1),
     KEY(2), KEY(2), KEY(2), KEY(2), KEY(2), KEY(2), KEY(2), KEY(2), WIDE(5),
-    KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1),
     WIDE(4), WIDE(1)};
 
 static void add_search(lv_obj_t *screen)
@@ -510,7 +508,7 @@ static void add_search(lv_obj_t *screen)
 static void add_search_keys(lv_obj_t *screen)
 {
     search_keys = lv_keyboard_create(screen);
-    lv_obj_set_size(search_keys, LV_PCT(100), 340);
+    lv_obj_set_size(search_keys, LV_PCT(100), 272);
     lv_keyboard_set_map(search_keys, LV_KEYBOARD_MODE_TEXT_LOWER, key_map, key_widths);
     lv_keyboard_set_textarea(search_keys, search_field);
     lv_obj_add_flag(search_keys, LV_OBJ_FLAG_HIDDEN);
