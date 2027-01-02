@@ -488,4 +488,89 @@ public sealed class SyncServiceTest : IAsyncLifetime
 
         Assert.Equal(1, (await OpenRestockItem(pantryId))!.Quantity);
     }
+
+    private static PantryItemOp InGroup(Guid id, string? group, int? target = null) => new()
+    {
+        OpId = Guid.NewGuid(), Id = id, Fields = ["groupName", "targetQuantity"], GroupName = group, TargetQuantity = target
+    };
+
+    private static PantryItemOp Stock(Guid id, int delta) => new() { OpId = Guid.NewGuid(), Id = id, Fields = [], QuantityDelta = delta };
+
+    private Task<List<ShoppingListItem>> OpenItems() =>
+        _db.ShoppingListItems.AsNoTracking().Where(i => !i.IsDeleted && !i.IsBought).ToListAsync(Ct);
+
+    // Two brands of tomatoes, 2 + 1 in stock, together at least 3.
+    private async Task<(Guid Oro, Guid Baresa)> TomatoesAsync()
+    {
+        var (oro, baresa, lidl) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var inLidl = NewPantry(baresa, _family, "Baresa", 1);
+        inLidl.Fields.Add("storeId");
+        inLidl.StoreId = lidl;
+        await SyncAsync(_anna, new SyncRequest
+        {
+            StoreChainOps = [new StoreChainOp { OpId = Guid.NewGuid(), Id = lidl, Fields = ["name"], Name = "Lidl" }],
+            ShoppingListOps = [NewList(Guid.NewGuid(), "Groceries", _family)],
+            PantryItemOps = [NewPantry(oro, _family, "Oro", 2), inLidl, InGroup(oro, "Tomatoes", 3), InGroup(baresa, "Tomatoes", 3)]
+        });
+        return (oro, baresa);
+    }
+
+    [Fact]
+    public async Task AlternativesCountTogetherAndAreBoughtAsOneItem()
+    {
+        var (oro, baresa) = await TomatoesAsync();
+        Assert.Empty(await OpenItems());
+
+        var pulled = await SyncAsync(_ben, new SyncRequest { PantryItemOps = [Stock(baresa, -1)] });
+        Assert.All(pulled.PantryItems, p => Assert.Equal("Tomatoes", p.GroupName));
+        var item = Assert.Single(await OpenItems());
+        Assert.Equal(("Tomatoes", 1, "Baresa (Lidl), Oro", null, null), (item.Name, item.Quantity, item.Note, item.Barcode, item.StoreId));
+        Assert.Equal(baresa, item.RestockForPantryItemId);
+
+        await SyncAsync(_anna, new SyncRequest { PantryItemOps = [Stock(oro, -2)] });
+        Assert.Equal(3, Assert.Single(await OpenItems()).Quantity);
+        // Any of them fills it up.
+        await SyncAsync(_anna, new SyncRequest { PantryItemOps = [Stock(oro, 3)] });
+        Assert.Empty(await OpenItems());
+    }
+
+    [Fact]
+    public async Task GroupingItemsAlreadyOnTheListLeavesOneOfThem()
+    {
+        var (a, b) = (Guid.NewGuid(), Guid.NewGuid());
+        await SyncAsync(_anna, new SyncRequest
+        {
+            ShoppingListOps = [NewList(Guid.NewGuid(), "Groceries", _family)],
+            PantryItemOps = [NewPantry(a, _family, "A", 0), NewPantry(b, _family, "B", 1), InGroup(a, null, 2), InGroup(b, null, 2)]
+        });
+        Assert.Equal(2, (await OpenItems()).Count);
+
+        await SyncAsync(_anna, new SyncRequest { PantryItemOps = [InGroup(a, "Milk", 2), InGroup(b, "Milk", 2)] });
+        var item = Assert.Single(await OpenItems());
+        Assert.Equal(("Milk", 1, "A, B"), (item.Name, item.Quantity, item.Note));
+    }
+
+    [Fact]
+    public async Task LeavingOrDeletingFromAGroupKeepsTheListRight()
+    {
+        var (oro, baresa) = await TomatoesAsync();
+        await SyncAsync(_anna, new SyncRequest { PantryItemOps = [Stock(baresa, -1)] });
+
+        // The entry belonged to Baresa; Oro is still one short.
+        await SyncAsync(_anna, new SyncRequest { PantryItemOps = [new PantryItemOp { OpId = Guid.NewGuid(), Id = baresa, Delete = true }] });
+        var item = Assert.Single(await OpenItems());
+        Assert.Equal((oro, 1, null), (item.RestockForPantryItemId, item.Quantity, item.Note));
+
+        await SyncAsync(_anna, new SyncRequest { PantryItemOps = [InGroup(oro, null, 2)] });
+        Assert.Empty(await OpenItems());
+    }
+
+    [Fact]
+    public async Task AnItemThatLeavesItsGroupIsBoughtOnItsOwn()
+    {
+        var (oro, baresa) = await TomatoesAsync();
+        await SyncAsync(_anna, new SyncRequest { PantryItemOps = [Stock(baresa, -1), InGroup(baresa, null, 1)] });
+        var items = (await OpenItems()).OrderBy(i => i.Name).ToList();
+        Assert.Equal([("Baresa", 1, (Guid?)baresa), ("Oro", 1, oro)], items.Select(i => (i.Name, i.Quantity, i.RestockForPantryItemId)));
+    }
 }

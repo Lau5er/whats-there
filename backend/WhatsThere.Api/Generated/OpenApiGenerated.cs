@@ -1126,6 +1126,12 @@ namespace WhatsThere.Generated
         public int? TargetQuantity { get; set; }
 
         /// <summary>
+        /// Items of a household with the same group name are alternatives to each other (other brands or stores). Their stock counts together against the largest target quantity among them.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("groupName", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string GroupName { get; set; }
+
+        /// <summary>
         /// Where it is kept at home - fridge, freezer or cupboard; null = not set.
         /// </summary>
         [Newtonsoft.Json.JsonProperty("location", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
@@ -1412,6 +1418,12 @@ namespace WhatsThere.Generated
         /// </summary>
         [Newtonsoft.Json.JsonProperty("location", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string Location { get; set; }
+
+        /// <summary>
+        /// Items of a household with the same group name are alternatives to each other (other brands or stores).
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("groupName", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string GroupName { get; set; }
 
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 

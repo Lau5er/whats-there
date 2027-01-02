@@ -291,6 +291,9 @@ namespace WhatsThere.Api.Migrations
                     b.Property<string>("CustomName")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("GroupName")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("HouseholdId")
                         .HasColumnType("TEXT");
 

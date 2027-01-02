@@ -547,6 +547,10 @@ components:
           nullable: true
           minimum: 0
           description: Keep at least this many; below it the server adds the rest to the restock list.
+        groupName:
+          type: string
+          nullable: true
+          description: Items of a household with the same group name are alternatives to each other (other brands or stores). Their stock counts together against the largest target quantity among them.
         location:
           type: string
           nullable: true
@@ -765,6 +769,10 @@ components:
           type: string
           nullable: true
           description: Where it is kept at home - fridge, freezer or cupboard; null = not set.
+        groupName:
+          type: string
+          nullable: true
+          description: Items of a household with the same group name are alternatives to each other (other brands or stores).
 
     SyncRequest:
       type: object

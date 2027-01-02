@@ -13,6 +13,7 @@ namespace WhatsThere.Api.Services.Sync;
 public sealed class SyncService(AppDbContext db)
 {
     private const int MaxNameLength = 200;
+    private const int MaxNoteLength = 200;
     private const int MaxListNameLength = 100;
     public const int HistoryDays = 365;
 
@@ -279,7 +280,7 @@ public sealed class SyncService(AppDbContext db)
             if (Has(op.Fields, "barcode"))
                 item.Barcode = CleanOptional(op.Barcode, 64);
             if (Has(op.Fields, "note"))
-                item.Note = CleanOptional(op.Note, 200);
+                item.Note = CleanOptional(op.Note, MaxNoteLength);
             if (Has(op.Fields, "category"))
                 item.Category = op.Category is { } c && ProductCategories.All.Contains(c) ? c : null;
             if (Has(op.Fields, "isBought"))
@@ -342,7 +343,11 @@ public sealed class SyncService(AppDbContext db)
         }
 
         var oldQuantity = item.Quantity;
-        var oldTarget = item.TargetQuantity;
+        var (oldHousehold, oldGroup) = (item.HouseholdId, item.GroupName);
+        var newGroup = Has(op.Fields, "groupName") ? CleanOptional(op.GroupName, MaxNameLength) : oldGroup;
+        var wasBelowTarget = IsBelowTarget(await AlternativesAsync(item, oldHousehold, oldGroup, ct));
+        var groupWasBelowTarget = newGroup is not null && newGroup != oldGroup
+            && IsBelowTarget(await AlternativesAsync(null, item.HouseholdId, newGroup, ct));
         var oldImageUrl = item.ImageUrl;
         if (op.Delete)
             item.IsDeleted = true;
@@ -350,6 +355,7 @@ public sealed class SyncService(AppDbContext db)
         {
             if (Has(op.Fields, "targetQuantity"))
                 item.TargetQuantity = op.TargetQuantity is >= 0 ? op.TargetQuantity : null;
+            item.GroupName = newGroup;
             if (Has(op.Fields, "location"))
                 item.Location = op.Location is "fridge" or "freezer" or "cupboard" ? op.Location : null;
             if (Has(op.Fields, "householdId"))
@@ -390,35 +396,65 @@ public sealed class SyncService(AppDbContext db)
                 Kind = HistoryEvent.Used, Name = item.CustomName ?? string.Empty, Barcode = string.IsNullOrEmpty(item.Barcode) ? null : item.Barcode,
                 Quantity = oldQuantity - item.Quantity, At = DateTime.UtcNow
             });
-        await RestockAsync(item, wasBelowTarget: oldTarget is { } t && oldQuantity < t, ctx, ct);
+        var moved = (item.HouseholdId, item.GroupName) != (oldHousehold, oldGroup);
+        if (moved && oldGroup is not null && await AlternativesAsync(null, oldHousehold, oldGroup, ct) is { Count: > 0 } left)
+            await RestockAsync(left, item, wasBelowTarget, regrouped: true, ctx, ct);
+        var counted = await AlternativesAsync(item, item.HouseholdId, item.GroupName, ct);
+        // A group just founded takes over from its first item.
+        var wasBelow = !moved || (oldGroup is null && counted.Count == 1) ? wasBelowTarget : groupWasBelowTarget;
+        await RestockAsync(counted, item, wasBelow, moved || (op.Delete && oldGroup is not null), ctx, ct);
         await DeletePhotoIfUnusedAsync(item, oldImageUrl, ct); // only now: a rejected op keeps the old photo
         return true;
     }
 
-    // Keeps the automatic shopping item of a pantry item in line with its target quantity:
+    // The items whose stock counts together: a group's, or [single] alone if there is no group.
+    private async Task<List<PantryItem>> AlternativesAsync(PantryItem? single, Guid householdId, string? group, CancellationToken ct)
+    {
+        if (group is null)
+            return single is null || single.IsDeleted ? [] : [single];
+        // Also look at changes made earlier in this request, which are not in the database yet.
+        return (await db.PantryItems.Where(p => p.HouseholdId == householdId && p.GroupName == group).ToListAsync(ct))
+            .Concat(db.PantryItems.Local)
+            .Where(p => p.HouseholdId == householdId && p.GroupName == group && !p.IsDeleted)
+            .DistinctBy(p => p.Id)
+            .OrderBy(p => p.CustomName)
+            .ToList();
+    }
+
+    private static int? Shortfall(List<PantryItem> items) => items.Max(p => p.TargetQuantity) - items.Sum(p => p.Quantity);
+
+    private static bool IsBelowTarget(List<PantryItem> items) => Shortfall(items) > 0;
+
+    // Keeps the automatic shopping item of a pantry item (or of a group of alternatives) in line with its target quantity:
     // created when stock falls below target, follows the shortfall while open, removed once stock is back.
     // Deleting it by hand wins: it only comes back after stock was full and falls below target again.
-    private async Task RestockAsync(PantryItem pantry, bool wasBelowTarget, ApplyContext ctx, CancellationToken ct)
+    private async Task RestockAsync(
+        List<PantryItem> items, PantryItem changed, bool wasBelowTarget, bool regrouped, ApplyContext ctx, CancellationToken ct)
     {
         // Also look at items added earlier in this request, which are not in the database yet.
-        var linked = await db.ShoppingListItems.Where(i => i.RestockForPantryItemId == pantry.Id).ToListAsync(ct);
-        var open = linked.Concat(db.ShoppingListItems.Local.Where(i => i.RestockForPantryItemId == pantry.Id))
-            .FirstOrDefault(i => !i.IsDeleted && !i.IsBought);
-
-        if (pantry.IsDeleted || pantry.TargetQuantity is not { } target || pantry.Quantity >= target)
+        var ids = items.Select(p => p.Id).Append(changed.Id).ToHashSet();
+        bool IsOpen(ShoppingListItem i) => i.RestockForPantryItemId is { } id && ids.Contains(id) && !i.IsDeleted && !i.IsBought;
+        var linked = await db.ShoppingListItems.Where(i => i.RestockForPantryItemId != null && ids.Contains(i.RestockForPantryItemId.Value)).ToListAsync(ct);
+        var allOpen = linked.Concat(db.ShoppingListItems.Local).Where(IsOpen).DistinctBy(i => i.Id).ToList();
+        var isBelow = IsBelowTarget(items);
+        var open = isBelow ? allOpen.FirstOrDefault() : null;
+        // Items that were on the list one by one before they became a group are there once now.
+        foreach (var obsolete in allOpen.Where(i => i != open))
         {
-            if (open is not null)
-            {
-                open.IsDeleted = true;
-                ctx.Seq.Touch(open);
-            }
-            return;
+            obsolete.IsDeleted = true;
+            ctx.Seq.Touch(obsolete);
         }
+        if (!isBelow)
+            return;
 
-        var shortfall = target - pantry.Quantity;
+        var shortfall = Shortfall(items)!.Value;
+        // Of several, the one used last: most likely the one bought again.
+        var pantry = items.Contains(changed) ? changed : items[0];
         if (open is not null)
         {
-            if (open.Quantity != shortfall)
+            if (regrouped)
+                await DescribeAsync(open, items, pantry, ct);
+            if (regrouped || open.Quantity != shortfall)
             {
                 open.Quantity = shortfall;
                 ctx.Seq.Touch(open);
@@ -439,22 +475,33 @@ public sealed class SyncService(AppDbContext db)
         if (list is null)
             return;
 
-        var item = new ShoppingListItem
-        {
-            Id = Guid.NewGuid(),
-            ListId = list.Id,
-            Name = pantry.CustomName ?? pantry.Barcode,
-            Barcode = string.IsNullOrEmpty(pantry.Barcode) ? null : pantry.Barcode,
-            StoreId = pantry.StoreId,
-            Quantity = shortfall,
-            RestockForPantryItemId = pantry.Id,
-            Category = string.IsNullOrEmpty(pantry.Barcode)
-                ? null
-                : (await db.Products.AsNoTracking().FirstOrDefaultAsync(pr => pr.Barcode == pantry.Barcode, ct))?.Category,
-            CreatedAt = DateTime.UtcNow
-        };
+        var item = new ShoppingListItem { Id = Guid.NewGuid(), ListId = list.Id, Quantity = shortfall, CreatedAt = DateTime.UtcNow };
+        await DescribeAsync(item, items, pantry, ct);
         db.ShoppingListItems.Add(item);
         ctx.Seq.Touch(item);
+    }
+
+    // What to buy: the product, or for a group its name and what to choose from.
+    private async Task DescribeAsync(ShoppingListItem item, List<PantryItem> items, PantryItem pantry, CancellationToken ct)
+    {
+        var barcodes = items.Select(p => p.Barcode).Where(b => b != "").ToList();
+        item.RestockForPantryItemId = pantry.Id;
+        item.Category = (await db.Products.AsNoTracking()
+            .Where(pr => barcodes.Contains(pr.Barcode) && pr.Category != null).OrderBy(pr => pr.Barcode).FirstOrDefaultAsync(ct))?.Category;
+        item.StoreId = items.All(p => p.StoreId == pantry.StoreId) ? pantry.StoreId : null;
+        if (items.Count == 1)
+        {
+            item.Name = pantry.CustomName ?? pantry.Barcode;
+            item.Barcode = string.IsNullOrEmpty(pantry.Barcode) ? null : pantry.Barcode;
+            item.Note = null;
+            return;
+        }
+        item.Name = pantry.GroupName!;
+        item.Barcode = null;
+        var choices = new List<string>();
+        foreach (var p in items)
+            choices.Add(p.StoreId is { } id && await db.Stores.FindAsync([id], ct) is { } store ? $"{p.CustomName} ({store.Name})" : p.CustomName ?? p.Barcode);
+        item.Note = CleanOptional(string.Join(", ", choices), MaxNoteLength);
     }
 
     // Undo a half-applied op: detach a new entity, reload an existing one.
@@ -572,7 +619,7 @@ public sealed class SyncService(AppDbContext db)
                 Id = p.Id, HouseholdId = p.HouseholdId, Name = p.CustomName ?? p.Barcode,
                 Barcode = string.IsNullOrEmpty(p.Barcode) ? null : p.Barcode,
                 ImageUrl = p.ImageUrl ?? productImages.GetValueOrDefault(p.Barcode),
-                Quantity = p.Quantity, TargetQuantity = p.TargetQuantity, Location = p.Location, StoreId = p.StoreId,
+                Quantity = p.Quantity, TargetQuantity = p.TargetQuantity, Location = p.Location, GroupName = p.GroupName, StoreId = p.StoreId,
                 IsDeleted = p.IsDeleted, UpdatedAt = Utc(p.UpdatedAt)
             }).ToList(),
             CheckoffEvents = checkoffs.Select(e => new CheckoffEventDto
