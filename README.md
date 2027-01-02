@@ -225,7 +225,9 @@ git. Updates must never drop local data, since the outbox may hold changes that 
 
 ### Pantry panel
 `firmware/` runs on Espressif's ESP32-P4-Function-EV-Board (chip revision 3.x) with its 7" touchscreen. It
-shows the household's pantry, with buttons to change the quantities and a search, and its shopping lists to tick off.
+shows the household's pantry, with buttons to change the quantities and a search, and its shopping lists to tick off. Tapping a pantry item puts
+it on the list. With a GM67 barcode scanner on the pin header (`firmware/main/scanner.h`) packages are booked out, or in, by holding
+them in front of it. `firmware/enclosure/panel.scad` is a case to print.
 It is set up from the app (Households > Set up panel) or at the touchscreen and registers its own user, which can never
 be an admin.
 
