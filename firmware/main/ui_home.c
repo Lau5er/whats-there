@@ -186,6 +186,15 @@ static void on_close(lv_event_t *e)
     lv_msgbox_close_async(lv_event_get_user_data(e));
 }
 
+static lv_obj_t *open_dialog(const char *heading)
+{
+    lv_obj_t *dialog = lv_msgbox_create(NULL);
+    lv_obj_set_width(dialog, LV_PCT(90));
+    lv_msgbox_add_title(dialog, heading);
+    lv_obj_add_event_cb(lv_obj_get_parent(dialog), on_close, LV_EVENT_CLICKED, dialog); // a tap beside it
+    return dialog;
+}
+
 static void on_add_step(lv_event_t *e)
 {
     int next = add_count + (lv_obj_has_flag(lv_event_get_target_obj(e), LV_OBJ_FLAG_USER_1) ? 1 : -1);
@@ -221,9 +230,7 @@ static void on_item(lv_event_t *e)
     const row_t *row = lv_event_get_user_data(e);
     const pantry_item_t *item = pantry_find(row->id);
     if (!item) return;
-    lv_obj_t *dialog = lv_msgbox_create(NULL);
-    lv_obj_set_width(dialog, LV_PCT(90));
-    lv_msgbox_add_title(dialog, item->name);
+    lv_obj_t *dialog = open_dialog(item->name);
     const char *list = NULL;
     for (int i = 0; i < store.list_count; i++) if (!strcmp(store.lists[i].id, shown_list)) list = store.lists[i].name;
     if (!list) {
@@ -545,9 +552,7 @@ static void add_scanner_settings(lv_obj_t *dialog)
 
 static void on_settings(lv_event_t *e)
 {
-    lv_obj_t *dialog = lv_msgbox_create(NULL);
-    lv_obj_set_width(dialog, LV_PCT(90));
-    lv_msgbox_add_title(dialog, "Panel");
+    lv_obj_t *dialog = open_dialog("Panel");
     lv_obj_t *text = lv_msgbox_add_text(dialog, "");
     lv_label_set_text_fmt(text, "Angemeldet als %s\n%s\nVersion %s\n\n„Neu einrichten“ gedrückt halten, um WLAN und Anmeldung zu löschen.", account_name, server_address, update_version());
     if (scanner_present()) add_scanner_settings(dialog);
