@@ -12,6 +12,7 @@ typedef struct {
     char id[ID_SIZE];
     char household[ID_SIZE];
     char *name;
+    char *group;       // alternatives to each other (other brands) have the same one; NULL = none
     char *barcode;     // NULL = none
     char *picture;     // address, or NULL
     char location[12]; // fridge, freezer, cupboard or empty
@@ -42,7 +43,7 @@ typedef struct {
 } shopping_list_t;
 
 typedef struct {
-    pantry_item_t *pantry; // by name
+    pantry_item_t *pantry; // by name; those of a group next to each other, in the place of the group's name
     int pantry_count;
     shopping_item_t *shopping; // by category, then name
     int shopping_count;
@@ -54,9 +55,17 @@ typedef struct {
 extern store_t store;
 
 int pantry_quantity(const pantry_item_t *item);
+// These are about the item together with its alternatives, if it has any.
+bool pantry_together(const pantry_item_t *a, const pantry_item_t *b); // the same item, or alternatives
+bool pantry_grouped(const pantry_item_t *item);                       // it has alternatives
+const char *pantry_title(const pantry_item_t *item);                  // the group's name
+int pantry_total(const pantry_item_t *item);
+int pantry_target(const pantry_item_t *item);  // -1 = none
 int pantry_on_list(const pantry_item_t *item); // how many are still to buy, on all lists
+pantry_item_t *pantry_only_one_left(const pantry_item_t *item); // the only one of them in stock; NULL if several or none
+
 pantry_item_t *pantry_find(const char *id);
-bool pantry_matches(const pantry_item_t *item, const char *typed); // in any case, umlauts also as their base letter
+bool pantry_matches(const pantry_item_t *item, const char *typed); // its name or its group's, in any case, umlauts also as their base letter
 // Several items can have the same barcode: if one is to be taken out, one of which there is some.
 pantry_item_t *pantry_find_barcode(const char *barcode, bool take);
 void pantry_change(const char *id, int delta); // never below 0
@@ -66,7 +75,7 @@ bool shopping_bought(const shopping_item_t *item);
 shopping_item_t *shopping_find(const char *id);
 const char *shopping_picture(const shopping_item_t *item); // NULL = none
 void shopping_set_bought(const char *id, bool bought);
-// Puts a pantry item on a list; if it is on it already (not ticked off), its quantity goes up, as in the app.
+// Puts a pantry item (or its group) on a list; if it is on it already (not ticked off), its quantity goes up, as in the app.
 void shopping_add(const char *list, const char *pantry_id, int quantity);
 
 // The body of the next sync (free with cJSON_free). Send exactly this until the server has answered:

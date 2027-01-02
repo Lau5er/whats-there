@@ -84,7 +84,11 @@ static int compare(const char *name_a, const char *name_b, const char *id_a, con
 static int by_name(const void *x, const void *y)
 {
     const pantry_item_t *a = x, *b = y;
-    return compare(a->name, b->name, a->id, b->id);
+    int order = compare(a->group ? a->group : a->name, b->group ? b->group : b->name, "", "");
+    if (!order) order = !a->group - !b->group; // nothing else in between
+    if (!order && a->group) order = strcmp(a->group, b->group);
+    if (!order && a->group) order = strcmp(a->household, b->household);
+    return order ? order : compare(a->name, b->name, a->id, b->id);
 }
 
 static int by_category(const void *x, const void *y)
@@ -127,6 +131,9 @@ bool pantry_matches(const pantry_item_t *item, const char *typed)
     char name[256], part[64]; // names have up to 200 characters
     sort_key(item->name, name, sizeof name);
     sort_key(typed, part, sizeof part);
+    if (strstr(name, part)) return true;
+    if (!item->group) return false;
+    sort_key(item->group, name, sizeof name);
     return strstr(name, part);
 }
 
@@ -150,17 +157,76 @@ static bool same_product(const pantry_item_t *pantry, const shopping_item_t *sho
     return !strcasecmp(pantry->name, shopping->name);
 }
 
+bool pantry_together(const pantry_item_t *a, const pantry_item_t *b)
+{
+    return a == b || (a->group && b->group && !strcmp(a->group, b->group) && !strcmp(a->household, b->household));
+}
+
+// The next one after [last] (NULL = the first) that belongs together with [item].
+static pantry_item_t *next_together(const pantry_item_t *item, const pantry_item_t *last)
+{
+    for (int i = last ? last - store.pantry + 1 : 0; i < store.pantry_count; i++)
+        if (pantry_together(item, &store.pantry[i])) return &store.pantry[i];
+    return NULL;
+}
+
+bool pantry_grouped(const pantry_item_t *item)
+{
+    return next_together(item, next_together(item, NULL));
+}
+
+const char *pantry_title(const pantry_item_t *item)
+{
+    return pantry_grouped(item) ? item->group : item->name;
+}
+
+int pantry_total(const pantry_item_t *item)
+{
+    int sum = 0;
+    for (const pantry_item_t *i = next_together(item, NULL); i; i = next_together(item, i)) sum += pantry_quantity(i);
+    return sum;
+}
+
+int pantry_target(const pantry_item_t *item)
+{
+    int target = -1;
+    for (const pantry_item_t *i = next_together(item, NULL); i; i = next_together(item, i))
+        if (i->target > target) target = i->target;
+    return target;
+}
+
+pantry_item_t *pantry_only_one_left(const pantry_item_t *item)
+{
+    pantry_item_t *left = NULL;
+    for (pantry_item_t *i = next_together(item, NULL); i; i = next_together(item, i)) {
+        if (!pantry_quantity(i)) continue;
+        if (left) return NULL;
+        left = i;
+    }
+    return left;
+}
+
+// Is this what to buy for the item or one of its alternatives?
+static bool is_for(const pantry_item_t *item, const shopping_item_t *shopping)
+{
+    if (!shopping->restock_for[0] && pantry_grouped(item) && !strcasecmp(item->group, shopping->name)) return true;
+    for (const pantry_item_t *i = next_together(item, NULL); i; i = next_together(item, i))
+        if (same_product(i, shopping)) return true;
+    return false;
+}
+
 int pantry_on_list(const pantry_item_t *item)
 {
     int sum = 0;
     for (int i = 0; i < store.shopping_count; i++)
-        if (!shopping_bought(&store.shopping[i]) && same_product(item, &store.shopping[i])) sum += shopping_quantity(&store.shopping[i]);
+        if (!shopping_bought(&store.shopping[i]) && is_for(item, &store.shopping[i])) sum += shopping_quantity(&store.shopping[i]);
     return sum;
 }
 
 static void remove_pantry(int i)
 {
     free(store.pantry[i].name);
+    free(store.pantry[i].group);
     free(store.pantry[i].barcode);
     free(store.pantry[i].picture);
     store.pantry[i] = store.pantry[--store.pantry_count];
@@ -183,6 +249,7 @@ static void apply_pantry(const cJSON *row)
     copy_text(item->household, sizeof item->household, row, "householdId");
     copy_text(item->location, sizeof item->location, row, "location");
     replace(&item->name, name);
+    replace(&item->group, text(row, "groupName"));
     replace(&item->barcode, text(row, "barcode"));
     replace(&item->picture, text(row, "imageUrl"));
     item->quantity = number(row, "quantity", 0);
@@ -248,7 +315,7 @@ void shopping_add(const char *list, const char *pantry_id, int quantity)
     if (!pantry || !list[0] || quantity < 1) return;
     for (int i = 0; i < store.shopping_count; i++) {
         shopping_item_t *item = &store.shopping[i];
-        if (strcmp(item->list, list) || shopping_bought(item) || !same_product(pantry, item)) continue;
+        if (strcmp(item->list, list) || shopping_bought(item) || !is_for(pantry, item)) continue;
         item->more_pending += quantity;
         return;
     }
@@ -257,8 +324,8 @@ void shopping_add(const char *list, const char *pantry_id, int quantity)
     shopping_item_t *item = new_shopping(id);
     item->state = NEW;
     snprintf(item->list, sizeof item->list, "%s", list);
-    replace(&item->name, pantry->name);
-    replace(&item->barcode, pantry->barcode);
+    replace(&item->name, pantry_title(pantry));
+    replace(&item->barcode, pantry_grouped(pantry) ? NULL : pantry->barcode); // any of them will do
     replace(&item->picture, pantry->picture);
     item->category = CATEGORY_COUNT;
     item->more_pending = quantity;

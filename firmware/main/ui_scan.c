@@ -81,8 +81,8 @@ static void on_put(lv_event_t *e)
 // How many are still missing on the shopping list.
 static int missing(const pantry_item_t *item)
 {
-    int wanted = item->target > 0 ? item->target : item->target < 0 ? 1 : 0;
-    return wanted - pantry_quantity(item) - pantry_on_list(item);
+    int target = pantry_target(item), wanted = target > 0 ? target : target < 0 ? 1 : 0;
+    return wanted - pantry_total(item) - pantry_on_list(item);
 }
 
 static void on_list(lv_event_t *e)
@@ -129,10 +129,14 @@ static void draw(void)
         ui_picture(page, item->picture);
         line(item->name, &font_28, TEXT_DARK);
         char text[64];
-        int quantity = pantry_quantity(item), on_any_list = pantry_on_list(item);
+        int quantity = pantry_quantity(item), total = pantry_total(item), on_any_list = pantry_on_list(item);
         snprintf(text, sizeof text, "%d", quantity);
-        line(text, &lv_font_montserrat_48, quantity < item->target || !quantity ? WARNING : TURQUOISE);
+        line(text, &lv_font_montserrat_48, total < pantry_target(item) || !total ? WARNING : TURQUOISE);
         line(undone ? "Rückgängig gemacht" : !booked ? "Stand schon auf 0" : putting ? "jetzt da" : "noch da", &font_24, TEXT_DARK);
+        if (pantry_grouped(item)) {
+            snprintf(text, sizeof text, "%.40s zusammen: %d", item->group, total);
+            line(text, &font_20, TEXT_MEDIUM);
+        }
         if (on_any_list) {
             snprintf(text, sizeof text, SYMBOL_CART "  %d auf der Einkaufsliste", on_any_list);
             line(text, &font_20, TEXT_MEDIUM);

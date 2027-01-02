@@ -155,5 +155,25 @@ int main(void)
     assert(pantry_find_barcode("77", true) == pantry_find("b") && pantry_find_barcode("77", false) == pantry_find("a"));
     pantry_change("b", -1);
     assert(pantry_find_barcode("77", true) == pantry_find("a"));
+    // Alternatives: next to each other under the group's name, and counted together.
+    assert(apply("{\"cursor\":14," HOME "\"shoppingListIds\":[\"l\"],\"shoppingLists\":[{\"id\":\"l\",\"householdId\":\"h\",\"name\":\"L\",\"isDeleted\":false}],\"pantryItems\":["
+        "{\"id\":\"a\",\"isDeleted\":true,\"name\":\"A\"},{\"id\":\"b\",\"isDeleted\":true,\"name\":\"B\"},"
+        "{\"id\":\"z1\",\"householdId\":\"h\",\"name\":\"Zoro\",\"groupName\":\"Tomaten\",\"quantity\":3,\"targetQuantity\":4,\"barcode\":\"1\",\"isDeleted\":false},"
+        "{\"id\":\"t\",\"householdId\":\"h\",\"name\":\"Tomaten\",\"quantity\":9,\"isDeleted\":false},"
+        "{\"id\":\"b1\",\"householdId\":\"h\",\"name\":\"Baresa\",\"groupName\":\"Tomaten\",\"quantity\":0,\"targetQuantity\":4,\"barcode\":\"2\",\"isDeleted\":false},"
+        "{\"id\":\"s\",\"householdId\":\"h\",\"name\":\"Salz\",\"groupName\":\"Salze\",\"quantity\":1,\"isDeleted\":false}]}"));
+    assert(store.pantry_count == 4 && !strcmp(store.pantry[0].id, "s") && !strcmp(store.pantry[1].id, "b1") && !strcmp(store.pantry[2].id, "z1"));
+    pantry_item_t *b1 = pantry_find("b1"), *z1 = pantry_find("z1"), *salt = pantry_find("s");
+    assert(pantry_grouped(b1) && pantry_together(b1, z1) && !pantry_grouped(pantry_find("t")));
+    assert(!pantry_grouped(salt) && !strcmp(pantry_title(salt), "Salz")); // a group of one is just the item
+    assert(pantry_total(b1) == 3 && pantry_target(b1) == 4 && !strcmp(pantry_title(b1), "Tomaten"));
+    assert(pantry_only_one_left(b1) == z1);
+    pantry_change("b1", 1);
+    assert(pantry_total(z1) == 4 && !pantry_only_one_left(b1));
+    assert(pantry_matches(b1, "tomat") && pantry_matches(b1, "bare") && !pantry_matches(b1, "salz"));
+    shopping_add("l", "b1", 2);
+    shopping_add("l", "z1", 1); // the same entry
+    assert(store.shopping_count == 1 && !strcmp(store.shopping[0].name, "Tomaten") && !store.shopping[0].barcode);
+    assert(pantry_on_list(b1) == 3 && pantry_on_list(z1) == 3);
     puts("store_test: ok");
 }

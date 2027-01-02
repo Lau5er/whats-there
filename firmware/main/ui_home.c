@@ -30,6 +30,7 @@ static const char *const category_names[] = {
 
 typedef struct {
     char id[ID_SIZE];
+    bool group; // stands for the item and its alternatives
     lv_obj_t *name, *detail, *value;
 } row_t;
 
@@ -39,6 +40,7 @@ static row_t *rows[PAGE_COUNT];     // what the buttons in them refer to
 static bool stale;                  // the lists no longer show what is in the store
 static int page;
 static uint32_t filter_index;
+static char open_group[ID_SIZE]; // an item of the group whose alternatives are shown, or empty
 static lv_obj_t *search_button, *put_button, *search_bar, *search_field, *search_keys;
 static char shown_list[ID_SIZE];
 static const char *account_name, *server_address;
@@ -135,10 +137,13 @@ static void set_detail(const row_t *row, const char *value)
 
 static void show_pantry_item(const row_t *row, const pantry_item_t *item)
 {
-    int quantity = pantry_quantity(item), on_list = pantry_on_list(item);
-    bool low = item->target >= 0 && quantity < item->target;
+    // The target and what is on the list are the group's; its alternatives only show their own stock.
+    bool alternative = !row->group && pantry_grouped(item);
+    int quantity = row->group ? pantry_total(item) : pantry_quantity(item);
+    int wanted = alternative ? -1 : pantry_target(item), on_list = alternative ? 0 : pantry_on_list(item);
+    bool low = wanted >= 0 && quantity < wanted;
     char target[24] = "", cart[24] = "", detail[64];
-    if (item->target > 0) snprintf(target, sizeof target, "Soll %d", item->target);
+    if (wanted > 0) snprintf(target, sizeof target, "Soll %d", wanted);
     if (on_list) snprintf(cart, sizeof cart, SYMBOL_CART " %d", on_list);
     snprintf(detail, sizeof detail, "%s%s%s", cart, cart[0] && target[0] ? "    " : "", target);
     set_detail(row, detail);
@@ -156,13 +161,36 @@ static void show_shopping_item(const row_t *row, const shopping_item_t *item)
     lv_obj_set_style_text_color(row->name, bought ? TEXT_MEDIUM : TEXT_DARK, 0);
 }
 
+static bool is_open(const pantry_item_t *item)
+{
+    const pantry_item_t *open = open_group[0] ? pantry_find(open_group) : NULL;
+    return open && pantry_together(open, item);
+}
+
 static void on_step(lv_event_t *e)
 {
     const row_t *row = lv_event_get_user_data(e);
-    pantry_change(row->id, lv_obj_has_flag(lv_event_get_target_obj(e), LV_OBJ_FLAG_USER_1) ? 1 : -1);
     const pantry_item_t *item = pantry_find(row->id);
-    if (item) show_pantry_item(row, item);
+    if (!item) return;
+    bool more = lv_obj_has_flag(lv_event_get_target_obj(e), LV_OBJ_FLAG_USER_1);
+    const pantry_item_t *which = row->group ? more ? NULL : pantry_only_one_left(item) : item;
+    if (!which) { // has to be chosen
+        strcpy(open_group, item->id);
+        stale = true;
+        return;
+    }
+    pantry_change(which->id, more ? 1 : -1);
+    show_pantry_item(row, item);
+    if (pantry_grouped(item)) stale = true; // the total, or the alternative's own row
     panel_sync_soon();
+}
+
+static void on_group(lv_event_t *e)
+{
+    const row_t *row = lv_event_get_user_data(e);
+    const pantry_item_t *item = pantry_find(row->id);
+    if (item) strcpy(open_group, is_open(item) ? "" : item->id);
+    stale = true;
 }
 
 static void on_tick(lv_event_t *e)
@@ -230,14 +258,14 @@ static void on_item(lv_event_t *e)
     const row_t *row = lv_event_get_user_data(e);
     const pantry_item_t *item = pantry_find(row->id);
     if (!item) return;
-    lv_obj_t *dialog = open_dialog(item->name);
+    lv_obj_t *dialog = open_dialog(pantry_title(item));
     const char *list = NULL;
     for (int i = 0; i < store.list_count; i++) if (!strcmp(store.lists[i].id, shown_list)) list = store.lists[i].name;
     if (!list) {
         lv_msgbox_add_text(dialog, "Es gibt keine mit dem Haushalt geteilte Einkaufsliste.");
     } else {
         strcpy(add_id, item->id);
-        int on_list = pantry_on_list(item), missing = item->target - pantry_quantity(item) - on_list;
+        int on_list = pantry_on_list(item), missing = pantry_target(item) - pantry_total(item) - on_list;
         add_count = missing > 1 ? missing : 1;
         lv_obj_t *text = lv_msgbox_add_text(dialog, "");
         if (on_list) lv_label_set_text_fmt(text, "Auf „%s“ setzen? %d stehen schon auf einer Liste.", list, on_list);
@@ -283,27 +311,47 @@ static bool searching(void)
     return !lv_obj_has_flag(search_bar, LV_OBJ_FLAG_HIDDEN);
 }
 
+static void add_pantry_row(row_t *row, const pantry_item_t *item, bool group)
+{
+    strcpy(row->id, item->id);
+    row->group = group;
+    lv_obj_t *c = card(pages[PANTRY]);
+    if (!group && pantry_grouped(item)) { // indented below its group
+        lv_obj_set_width(c, LV_PCT(94));
+        lv_obj_set_style_margin_left(c, 34, 0);
+    }
+    lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(c, TURQUOISE_LIGHT, LV_STATE_PRESSED);
+    lv_obj_add_event_cb(c, group ? on_group : on_item, LV_EVENT_CLICKED, row);
+    ui_picture(c, item->picture);
+    char name[256];
+    snprintf(name, sizeof name, "%s  %s", group ? item->group : item->name, group ? is_open(item) ? LV_SYMBOL_UP : LV_SYMBOL_DOWN : "");
+    add_texts(c, row, name);
+    add_step(c, row, LV_SYMBOL_MINUS, false);
+    row->value = ui_text(c, "", &font_28);
+    lv_obj_set_width(row->value, 44);
+    add_step(c, row, LV_SYMBOL_PLUS, true);
+    show_pantry_item(row, item);
+}
+
+static bool is_wanted(const pantry_item_t *item)
+{
+    // A search looks everywhere, whatever place is chosen.
+    return searching() ? pantry_matches(item, lv_textarea_get_text(search_field))
+                       : !filter_index || !strcmp(item->location, filter_keys[filter_index]);
+}
+
 static void fill_pantry(void)
 {
-    row_t *row = rows[PANTRY] = calloc(store.pantry_count + 1, sizeof *row);
+    row_t *row = rows[PANTRY] = calloc(2 * store.pantry_count + 1, sizeof *row);
     if (!row) abort();
-    for (int i = 0; i < store.pantry_count; i++) {
+    for (int i = 0, next; i < store.pantry_count; i = next) {
         const pantry_item_t *item = &store.pantry[i];
-        // A search looks everywhere, whatever place is chosen.
-        if (searching() ? !pantry_matches(item, lv_textarea_get_text(search_field))
-                        : filter_index && strcmp(item->location, filter_keys[filter_index])) continue;
-        strcpy(row->id, item->id);
-        lv_obj_t *c = card(pages[PANTRY]);
-        lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_bg_color(c, TURQUOISE_LIGHT, LV_STATE_PRESSED);
-        lv_obj_add_event_cb(c, on_item, LV_EVENT_CLICKED, row);
-        ui_picture(c, item->picture);
-        add_texts(c, row, item->name);
-        add_step(c, row, LV_SYMBOL_MINUS, false);
-        row->value = ui_text(c, "", &font_28);
-        lv_obj_set_width(row->value, 44);
-        add_step(c, row, LV_SYMBOL_PLUS, true);
-        show_pantry_item(row++, item);
+        bool wanted = false;
+        for (next = i; next < store.pantry_count && pantry_together(item, &store.pantry[next]); next++) wanted |= is_wanted(&store.pantry[next]);
+        if (!wanted) continue;
+        if (next - i > 1) add_pantry_row(row++, item, true);
+        for (int j = i; j < next && (next - i == 1 || is_open(item)); j++) add_pantry_row(row++, &store.pantry[j], false);
     }
     if (row == rows[PANTRY]) add_hint(pages[PANTRY], searching() ? "Nichts gefunden." : filter_index ? "Hier ist nichts eingetragen." : "Der Vorrat ist leer. Neue Artikel legst du in der App an.");
 }
