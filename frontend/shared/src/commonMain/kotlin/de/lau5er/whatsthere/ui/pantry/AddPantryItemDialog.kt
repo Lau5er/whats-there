@@ -128,6 +128,7 @@ private fun PantryItemDialog(
     footer: @Composable () -> Unit = {},
     header: @Composable () -> Unit
 ) = AppAlertDialog(
+    hasInput = true,
     onDismissRequest = onDismiss,
     title = { Text(stringResource(title)) },
     text = {

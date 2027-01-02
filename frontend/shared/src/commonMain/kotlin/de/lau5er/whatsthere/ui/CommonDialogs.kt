@@ -30,6 +30,7 @@ fun TextInputDialog(
     var value by remember { mutableStateOf(initial) }
     val valid = value.isNotBlank() && value.length >= minLength
     AppAlertDialog(
+        hasInput = true,
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -79,6 +80,7 @@ fun ChangePasswordDialog(onDismiss: () -> Unit, onConfirm: (current: String, new
     val canSubmit = current.isNotBlank() && new.length >= MIN_PASSWORD_LENGTH && repeat == new
     val submit = { if (canSubmit) onConfirm(current, new) }
     AppAlertDialog(
+        hasInput = true,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.change_password)) },
         text = {

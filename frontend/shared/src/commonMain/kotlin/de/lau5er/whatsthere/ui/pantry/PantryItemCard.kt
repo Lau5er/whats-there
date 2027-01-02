@@ -183,6 +183,7 @@ internal fun AddToShoppingListDialog(
     }
 
     AppAlertDialog(
+        hasInput = true,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.add_to_shopping_list)) },
         text = {

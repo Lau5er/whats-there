@@ -61,6 +61,7 @@ fun AddItemDialog(
     }
 
     AppAlertDialog(
+        hasInput = true,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.add_item)) },
         text = {
@@ -120,6 +121,7 @@ fun EditShoppingItemDialog(
     }
 
     AppAlertDialog(
+        hasInput = true,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.edit_item)) },
         text = {

@@ -192,6 +192,7 @@ private fun CreateUserDialog(
     var isAdmin by remember { mutableStateOf(false) }
     var householdId by remember { mutableStateOf<String?>(null) }
     AppAlertDialog(
+        hasInput = true,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.create_user)) },
         text = {

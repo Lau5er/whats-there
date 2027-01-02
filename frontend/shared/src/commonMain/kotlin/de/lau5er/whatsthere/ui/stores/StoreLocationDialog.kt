@@ -65,6 +65,7 @@ internal fun StoreLocationDialog(
     }
 
     AppAlertDialog(
+        hasInput = true,
         onDismissRequest = onDismiss,
         title = {
             Text(stringResource(

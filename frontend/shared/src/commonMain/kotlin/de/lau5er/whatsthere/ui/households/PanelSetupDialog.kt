@@ -47,6 +47,7 @@ fun PanelSetupDialog(onDismiss: () -> Unit, onConfirm: (code: String, ssid: Stri
     val valid = code != null && ssid.encodeToByteArray().size in 1..MAX_SSID_BYTES &&
         (password.isEmpty() || password.encodeToByteArray().size in WIFI_PASSWORD_LENGTH)
     AppAlertDialog(
+        hasInput = true,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.panel_setup)) },
         text = {

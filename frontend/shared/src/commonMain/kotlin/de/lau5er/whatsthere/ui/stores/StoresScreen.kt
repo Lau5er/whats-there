@@ -200,6 +200,7 @@ private fun StoreManagementDialog(
 ) {
     var name by remember(store.chain.id) { mutableStateOf(store.chain.name) }
     AppAlertDialog(
+        hasInput = true,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.edit_named, store.chain.name)) },
         text = {
@@ -262,6 +263,7 @@ private fun AddStoreDialog(
 ) {
     var name by remember(initialName) { mutableStateOf(initialName) }
     AppAlertDialog(
+        hasInput = true,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (initialName.isEmpty()) Res.string.add_store else Res.string.edit_store)) },
         text = {
