@@ -117,7 +117,7 @@ fun PantryItemCard(
 
 // The product picture, or a note when it cannot be loaded (offline, gone).
 @Composable
-private fun ProductThumbnail(url: String, onClick: () -> Unit) {
+internal fun ProductThumbnail(url: String, onClick: () -> Unit) {
     var loadFailed by remember(url) { mutableStateOf(false) }
     Box(Modifier.size(60.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         AsyncImage(
@@ -138,7 +138,7 @@ private fun ProductThumbnail(url: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun QuantityStepper(item: PantryItem, onQuantityChange: (Int) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+internal fun QuantityStepper(item: PantryItem, onQuantityChange: (Int) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
     IconButton(onClick = { onQuantityChange(maxOf(0, item.quantity - 1)) }, enabled = item.quantity > 0) {
         Icon(
             Icons.Default.Remove,

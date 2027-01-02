@@ -9,5 +9,7 @@ data class PantryItem(
     val location: String? = null,
     val brand: String? = null,
     val imageUrl: String? = null,
-    val storeId: String? = null
+    val storeId: String? = null,
+    val groupName: String? = null,
+    val alternatives: List<PantryItem> = emptyList() // set on a group's entry in the list, see groupAlternatives
 )

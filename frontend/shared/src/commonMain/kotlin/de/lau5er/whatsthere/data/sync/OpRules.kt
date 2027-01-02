@@ -101,6 +101,7 @@ object OpRules {
             customName = f.pick("name", op.name.orEmpty(), base.customName),
             targetQuantity = f.pick("targetQuantity", op.targetQuantity, base.targetQuantity),
             location = f.pick("location", op.location, base.location),
+            groupName = f.pick("groupName", op.groupName, base.groupName),
             barcode = f.pick("barcode", op.barcode, base.barcode),
             imageUrl = f.pick("imageUrl", op.imageUrl, base.imageUrl),
             storeId = f.pick("storeId", op.storeId, base.storeId),

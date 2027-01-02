@@ -23,6 +23,7 @@ import de.lau5er.whatsthere.ui.WindowBar
 import de.lau5er.whatsthere.ui.inviteLink
 import de.lau5er.whatsthere.ui.pantry.PantryScreen
 import de.lau5er.whatsthere.ui.pantry.PantryViewModel
+import de.lau5er.whatsthere.ui.shopping.ChooseAlternativeDialog
 import de.lau5er.whatsthere.ui.shopping.ShoppingListScreen
 import de.lau5er.whatsthere.ui.shopping.ShoppingListViewModel
 import kotlinx.coroutines.flow.StateFlow
@@ -52,6 +53,10 @@ internal fun ShoppingPage(
     invite?.let {
         InviteDialog(it.code, inviteLink(viewModel.serverUrl, it.code), it.expiresAt) { viewModel.invite.value = null }
     }
+    val choice by viewModel.choice.collectAsStateWithLifecycle()
+    choice?.let { (item, alternatives) ->
+        ChooseAlternativeDialog(alternatives, { viewModel.addBoughtItemToPantry(item.id, item.name, it) }) { viewModel.choice.value = null }
+    }
     ShoppingListScreen(
         items = items,
         menu = menu,
@@ -70,7 +75,7 @@ internal fun ShoppingPage(
         onAddClick = { navController.navigate("scan/shopping") },
         onPantryClick = if (alone) ({ navController.openPantry() }) else null,
         onItemBoughtChange = viewModel::toggleBought,
-        onAddBoughtItemToPantry = { viewModel.addBoughtItemToPantry(it.id, it.name) },
+        onAddBoughtItemToPantry = viewModel::putAway,
         onFinishShopping = viewModel::finishShopping,
         onScanBarcode = { navController.navigate("scan/link/shopping/${it.id}") },
         onShowProduct = onShowProduct,
@@ -115,10 +120,11 @@ internal fun PantryPage(
         onItemQuantityChange = { item, newQuantity -> viewModel.updateQuantity(item.id, newQuantity) },
         onScanBarcode = { navController.navigate("scan/link/pantry/${it.id}") },
         onConsumeClick = { navController.navigate("scan/consume") },
-        onItemEdit = { item, name, quantity, target, storeId, location ->
-            viewModel.updateItem(item.id, name, quantity, storeId, target, location)
+        onItemEdit = { item, name, quantity, target, storeId, location, group ->
+            viewModel.updateItem(item.id, name, quantity, storeId, target, location, group)
         },
         onItemDelete = viewModel::deleteItem,
+        onGroupRename = viewModel::renameGroup,
         photos = ItemPhotoActions(viewModel::addPhoto, viewModel::removePhoto),
         onShowProduct = onShowProduct,
         pendingDeletes = viewModel.pendingDeletes,

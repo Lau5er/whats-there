@@ -250,6 +250,12 @@
     <string name="hide_password">Hide password</string>
     <string name="target_quantity">Always keep (optional)</string>
     <string name="target_quantity_hint">Below this, the rest goes on the shopping list automatically</string>
+    <string name="alternative_to">Alternative to (optional)</string>
+    <string name="alternative_to_hint">Another brand or store of the same product. Stock counts together.</string>
+    <string name="rename_group">Rename group</string>
+    <string name="show_alternatives">Show alternatives</string>
+    <string name="hide_alternatives">Hide alternatives</string>
+    <string name="which_alternative">Which one did you buy?</string>
     <string name="restock_list">Restock list</string>
     <string name="restock_list_current">Restock list: %1$s</string>
     <string name="restock_list_none">none yet (share a list with this household)</string>

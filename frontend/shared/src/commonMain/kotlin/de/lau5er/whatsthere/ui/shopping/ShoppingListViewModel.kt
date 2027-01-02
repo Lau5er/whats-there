@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import de.lau5er.whatsthere.data.AppContainer
 import de.lau5er.whatsthere.data.SmartOrder
 import de.lau5er.whatsthere.data.local.HouseholdEntity
+import de.lau5er.whatsthere.data.local.PantryItemEntity
 import de.lau5er.whatsthere.data.local.ShoppingListEntity
 import de.lau5er.whatsthere.network.model.InviteResponse
 import de.lau5er.whatsthere.sync.SyncScheduler
@@ -139,8 +140,20 @@ class ShoppingListViewModel : ViewModel() {
         hidden.value -= id
     }
 
-    fun addBoughtItemToPantry(id: String, name: String) = run(Res.string.err_move_to_pantry) {
-        app.shopping.moveToPantry(id, requireHousehold())
+    // Set while the user has to say which of several alternatives a bought item is.
+    val choice = MutableStateFlow<Pair<ShoppingItem, List<PantryItemEntity>>?>(null)
+
+    fun putAway(item: ShoppingItem) {
+        viewModelScope.launch {
+            val alternatives = app.currentHousehold.first()?.let { app.shopping.alternativesFor(item.id, it.id) }.orEmpty()
+            if (alternatives.size > 1) choice.value = item to alternatives
+            else addBoughtItemToPantry(item.id, item.name)
+        }
+    }
+
+    fun addBoughtItemToPantry(id: String, name: String, pantryItemId: String? = null) = run(Res.string.err_move_to_pantry) {
+        choice.value = null
+        app.shopping.moveToPantry(id, requireHousehold(), pantryItemId)
         _messages.send(str(Res.string.added_to_pantry, name))
     }
 

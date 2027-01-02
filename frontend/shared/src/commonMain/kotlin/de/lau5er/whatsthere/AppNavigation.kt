@@ -287,8 +287,9 @@ private fun NavGraphBuilder.scanRoutes(
             stores = stores,
             target = "pantry",
             suggestNames = pantryViewModel::suggestNames,
+            suggestGroups = pantryViewModel::suggestGroups,
             onItemConfirmed = { d ->
-                pantryViewModel.addItem(d.name, d.quantity, d.barcode, d.imageUrl, d.storeId, d.targetQuantity, d.location)
+                pantryViewModel.addItem(d.name, d.quantity, d.barcode, d.imageUrl, d.storeId, d.targetQuantity, d.location, d.groupName)
                 back()
             },
             onBack = back

@@ -18,16 +18,17 @@ object CsvExport {
             "barcode",
             "category",
             "note",
-            "store"
+            "store",
+            "group"
         ))
         db.pantryItemDao().allActive().forEach {
             rows += listOf("pantry", households[it.householdId]?.name, it.customName, it.quantity.toString(), it.targetQuantity?.toString(),
-                null, it.barcode, null, null, store(it.storeId)).map { v -> v.orEmpty() }
+                null, it.barcode, null, null, store(it.storeId), it.groupName).map { v -> v.orEmpty() }
         }
         db.shoppingListItemDao().allActive().forEach {
             val list = lists[it.listId] ?: return@forEach
             rows += listOf("shopping", list.name, it.name, it.quantity.toString(), null, it.isBought.toString(),
-                it.barcode, it.category, it.note, store(it.storeId)).map { v -> v.orEmpty() }
+                it.barcode, it.category, it.note, store(it.storeId), null).map { v -> v.orEmpty() }
         }
         return rows.joinToString("\n") { row -> row.joinToString(",") { escape(it) } } + "\n"
     }

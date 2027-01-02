@@ -230,7 +230,7 @@ private fun ShoppingItemDto.toEntity(id: String) = ShoppingListItemEntity(
 
 private fun PantryItemDto.toEntity(id: String) = PantryItemEntity(
     id = id, householdId = householdId, customName = name, quantity = quantity,
-    targetQuantity = targetQuantity, location = location, barcode = barcode,
+    targetQuantity = targetQuantity, location = location, groupName = groupName, barcode = barcode,
     imageUrl = imageUrl, storeId = storeId,
     updatedAt = updatedAt.toEpochMilliseconds()
 )

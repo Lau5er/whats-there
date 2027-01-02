@@ -62,6 +62,7 @@ fun ScanScreen(
     target: String = "shopping",
     onItemConfirmed: (ItemDraft) -> Unit = {},
     suggestNames: suspend (String) -> List<String> = { emptyList() },
+    suggestGroups: suspend (String) -> List<String> = { emptyList() },
     onBack: () -> Unit,
     // Set when linking an existing item: the first scanned code is handed back instead of adding an item.
     onBarcodeLinked: ((barcode: String, product: ProductInfo?) -> Unit)? = null,
@@ -131,6 +132,7 @@ fun ScanScreen(
             result = result,
             stores = stores,
             suggestNames = suggestNames,
+            suggestGroups = suggestGroups,
             onConfirm = {
                 closeDialog(pauseScanning = false)
                 onItemConfirmed(it)
@@ -212,6 +214,7 @@ private fun AddDraftDialog(
     result: ScanResult,
     stores: List<StoreWithLocations>,
     suggestNames: suspend (String) -> List<String>,
+    suggestGroups: suspend (String) -> List<String>,
     onConfirm: (ItemDraft) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -228,11 +231,12 @@ private fun AddDraftDialog(
             suggestedLocation = Locations.fromCategory(product?.category),
             stores = stores,
             suggestNames = suggest,
-            onConfirm = { name, quantity, targetQuantity, storeId, location ->
+            suggestGroups = suggestGroups,
+            onConfirm = { name, quantity, targetQuantity, storeId, location, group ->
                 onConfirm(
                     ItemDraft(
                         name, quantity, result.barcode, product?.imageUrl, storeId, targetQuantity,
-                        category = product?.category, location = location
+                        category = product?.category, location = location, groupName = group
                     )
                 )
             },
@@ -264,7 +268,8 @@ data class ItemDraft(
     val targetQuantity: Int? = null,
     val note: String? = null,
     val category: String? = null,
-    val location: String? = null
+    val location: String? = null,
+    val groupName: String? = null
 )
 
 private const val RESCAN_PAUSE_MS = 2_000L

@@ -54,17 +54,18 @@ class MigrationTest {
             assertEquals("op-1", it.getText(0))
             assertEquals("{\"quantityDelta\":-1}", it.getText(1))
         }
-        db.prepare("SELECT customName, quantity, location FROM pantry_items").use {
+        db.prepare("SELECT customName, quantity, location, groupName FROM pantry_items").use {
             it.step()
             assertEquals("Milk", it.getText(0))
             assertEquals(2L, it.getLong(1))
             assertEquals(true, it.isNull(2))
+            assertEquals(true, it.isNull(3))
         }
         db.close()
     }
 
     private companion object {
         const val DB = "migration-test"
-        const val LATEST = 9
+        const val LATEST = 10
     }
 }

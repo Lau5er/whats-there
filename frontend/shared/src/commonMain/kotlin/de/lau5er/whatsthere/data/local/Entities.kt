@@ -62,7 +62,8 @@ data class PantryItemEntity(
     val storeId: String? = null,
     val isDeleted: Boolean = false,
     val updatedAt: Long = nowMillis(),
-    val location: String? = null
+    val location: String? = null,
+    val groupName: String? = null // alternatives to each other have the same one
 )
 
 @Entity(tableName = "store_chains")

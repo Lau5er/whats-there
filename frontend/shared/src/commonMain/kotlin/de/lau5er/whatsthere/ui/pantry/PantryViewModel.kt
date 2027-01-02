@@ -71,17 +71,19 @@ class PantryViewModel : ViewModel() {
     fun addItem(
         name: String, quantity: Int, barcode: String?, imageUrl: String? = null, storeId: String? = null,
         targetQuantity: Int? = null,
-        location: String? = null
+        location: String? = null,
+        groupName: String? = null
     ) = run(Res.string.err_add_item) {
-        app.pantry.add(requireHousehold(), name, quantity, barcode, imageUrl, storeId, targetQuantity, location)
+        app.pantry.add(requireHousehold(), name, quantity, barcode, imageUrl, storeId, targetQuantity, location, groupName)
     }
 
     fun updateQuantity(id: String, quantity: Int) = run(Res.string.err_update_item) {
         app.pantry.updateQuantity(id, quantity)
     }
 
-    fun updateItem(id: String, name: String, quantity: Int, storeId: String?, targetQuantity: Int?, location: String?) =
-        run(Res.string.err_update_item) { app.pantry.updateItem(id, name, quantity, storeId, targetQuantity, location) }
+    fun updateItem(
+        id: String, name: String, quantity: Int, storeId: String?, targetQuantity: Int?, location: String?, groupName: String?
+    ) = run(Res.string.err_update_item) { app.pantry.updateItem(id, name, quantity, storeId, targetQuantity, location, groupName) }
 
     fun linkBarcode(id: String, barcode: String, product: de.lau5er.whatsthere.data.ProductInfo?) = run(Res.string.err_update_item) {
         app.pantry.linkBarcode(id, barcode, product?.name, product?.imageUrl)
@@ -100,6 +102,14 @@ class PantryViewModel : ViewModel() {
 
     suspend fun suggestNames(prefix: String): List<String> =
         if (prefix.isBlank()) emptyList() else app.db.shoppingListItemDao().suggestNames(prefix.trim())
+
+    fun renameGroup(group: PantryItem, name: String) =
+        run(Res.string.err_update_item) { app.pantry.renameGroup(group.alternatives, name) }
+
+    suspend fun suggestGroups(typed: String): List<String> {
+        val household = app.currentHousehold.first() ?: return emptyList()
+        return suggestGroups(app.pantry.observeItems(household.id).first(), typed)
+    }
 
     // Scan-to-consume: one less of the scanned product; returns what to show under the camera.
     suspend fun consume(barcode: String): String {

@@ -250,6 +250,12 @@
     <string name="hide_password">Passwort verbergen</string>
     <string name="target_quantity">Immer vorrätig (optional)</string>
     <string name="target_quantity_hint">Darunter kommt der Rest automatisch auf die Einkaufsliste</string>
+    <string name="alternative_to">Alternative zu (optional)</string>
+    <string name="alternative_to_hint">Andere Marke oder anderer Laden. Der Bestand zählt zusammen.</string>
+    <string name="rename_group">Gruppe umbenennen</string>
+    <string name="show_alternatives">Alternativen anzeigen</string>
+    <string name="hide_alternatives">Alternativen ausblenden</string>
+    <string name="which_alternative">Was hast du gekauft?</string>
     <string name="restock_list">Nachkauf-Liste</string>
     <string name="restock_list_current">Nachkauf-Liste: %1$s</string>
     <string name="restock_list_none">noch keine (teile eine Liste mit diesem Haushalt)</string>

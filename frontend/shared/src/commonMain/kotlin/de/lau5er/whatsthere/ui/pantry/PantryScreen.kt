@@ -3,12 +3,15 @@ package de.lau5er.whatsthere.ui.pantry
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
+import de.lau5er.whatsthere.ui.TextInputDialog
 import de.lau5er.whatsthere.ui.SetupHint
 import de.lau5er.whatsthere.ui.SearchMatchText
 import de.lau5er.whatsthere.ui.GroupHeader
 import de.lau5er.whatsthere.resources.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -61,8 +64,9 @@ fun PantryScreen(
     onAddClick: () -> Unit = {},
     onShoppingClick: (() -> Unit)? = {}, // null: the other page is shown next to this one
     onItemQuantityChange: (PantryItem, Int) -> Unit = { _, _ -> },
-    onItemEdit: (PantryItem, String, Int, Int?, String?, String?) -> Unit = { _, _, _, _, _, _ -> },
+    onItemEdit: (PantryItem, String, Int, Int?, String?, String?, String?) -> Unit = { _, _, _, _, _, _, _ -> },
     onItemDelete: (PantryItem) -> Unit = {},
+    onGroupRename: (PantryItem, String) -> Unit = { _, _ -> },
     photos: ItemPhotoActions = ItemPhotoActions(),
     onAddToShoppingList: (PantryItem, Int) -> Unit = { _, _ -> },
     isSyncing: Boolean = false,
@@ -94,9 +98,14 @@ fun PantryScreen(
     LaunchedEffect(operationMessages) {
         operationMessages.collect { snackbarHostState.showSnackbar(it) }
     }
-    val filteredItems = remember(pantryItems, searchQuery) {
-        pantryItems.filter { searchQuery.isBlank() || it.name.contains(searchQuery, ignoreCase = true) }
+    val entries = remember(pantryItems) { groupAlternatives(pantryItems) }
+    val filteredItems = remember(entries, searchQuery) {
+        entries.filter { entry ->
+            searchQuery.isBlank() || (entry.alternatives + entry).any { it.name.contains(searchQuery, ignoreCase = true) }
+        }
     }
+    var renamingGroup by remember { mutableStateOf<PantryItem?>(null) }
+    var openGroups by remember { mutableStateOf(emptySet<String>()) }
 
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -133,11 +142,14 @@ fun PantryScreen(
             if (householdName == null) item { SetupHint(Res.string.no_household_hint, menu.onHouseholdsClick) }
             item { PageHeader(Res.string.pantry_items, itemCount = filteredItems.size) }
             item { PantryOrderChips(groupedByLocation, onGroupedByLocationChange, sort, onSortChange) }
-            if (isSearching && searchQuery.isNotEmpty()) item { SearchMatchText(filteredItems.size, pantryItems.size, searchQuery) }
+            if (isSearching && searchQuery.isNotEmpty()) item { SearchMatchText(filteredItems.size, entries.size, searchQuery) }
             pantryRows(
                 items = sortPantry(filteredItems, sort),
                 grouped = groupedByLocation,
                 stores = stores,
+                openGroups = openGroups,
+                onGroupOpen = { id, open -> openGroups = if (open) openGroups + id else openGroups - id },
+                onGroupRename = { renamingGroup = it },
                 onQuantityChange = { item, newQuantity ->
                     pantryItems = pantryItems.map { if (it.id == item.id) it.copy(quantity = newQuantity) else it }
                     onItemQuantityChange(item, newQuantity)
@@ -155,16 +167,25 @@ fun PantryScreen(
             item = item,
             stores = stores,
             onDismiss = { editingItem = null },
-            onConfirm = { name, quantity, target, storeId, location ->
-                onItemEdit(item, name, quantity, target, storeId, location)
+            onConfirm = { name, quantity, target, storeId, location, group ->
+                onItemEdit(item, name, quantity, target, storeId, location, group)
                 editingItem = null
             },
             onScanBarcode = {
                 editingItem = null
                 onScanBarcode(item)
             },
-            photos = photos
+            photos = photos,
+            suggestGroups = { suggestGroups(items, it, item.id) }
         )
+    }
+    renamingGroup?.let { group ->
+        TextInputDialog(
+            stringResource(Res.string.rename_group), stringResource(Res.string.name), group.name, onDismiss = { renamingGroup = null }
+        ) { name ->
+            onGroupRename(group, name)
+            renamingGroup = null
+        }
     }
     addingToShoppingList?.let { item ->
         AddToShoppingListDialog(
@@ -221,6 +242,9 @@ private fun LazyListScope.pantryRows(
     items: List<PantryItem>,
     grouped: Boolean,
     stores: List<StoreWithLocations>,
+    openGroups: Set<String>,
+    onGroupOpen: (String, Boolean) -> Unit,
+    onGroupRename: (PantryItem) -> Unit,
     onQuantityChange: (PantryItem, Int) -> Unit,
     onDelete: (PantryItem) -> Unit,
     onShowProduct: (String) -> Unit,
@@ -230,16 +254,28 @@ private fun LazyListScope.pantryRows(
     when (row) {
         is GroupedRow.Header -> GroupHeader(Locations.label(row.group))
         is GroupedRow.Item -> {
-            val item = row.item
-            PantryItemCard(
-                item = item,
-                storeName = stores.firstOrNull { it.chain.id == item.storeId }?.chain?.name,
-                onQuantityChange = { onQuantityChange(item, it) },
-                onDelete = { onDelete(item) },
-                onImageClick = { item.barcode?.let(onShowProduct) },
-                onAddToShoppingList = { onAddToShoppingList(item) },
-                onEdit = { onEdit(item) }
-            )
+            val entry = row.item
+            val open = entry.id in openGroups
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (entry.alternatives.isNotEmpty())
+                    PantryGroupCard(
+                        entry, open, { onGroupOpen(entry.id, it) }, onQuantityChange, { onGroupRename(entry) }
+                    ) { onAddToShoppingList(entry) }
+                val cards = entry.alternatives.ifEmpty { listOf(entry) }.takeIf { entry.alternatives.isEmpty() || open }.orEmpty()
+                cards.forEach { item ->
+                    Box(Modifier.padding(start = if (item === entry) 0.dp else 20.dp)) {
+                        PantryItemCard(
+                            item = if (item === entry) item else item.copy(targetQuantity = null), // the target is the group's
+                            storeName = stores.firstOrNull { it.chain.id == item.storeId }?.chain?.name,
+                            onQuantityChange = { onQuantityChange(item, it) },
+                            onDelete = { onDelete(item) },
+                            onImageClick = { item.barcode?.let(onShowProduct) },
+                            onAddToShoppingList = { onAddToShoppingList(item) },
+                            onEdit = { onEdit(item) }
+                        )
+                    }
+                }
+            }
         }
     }
 }

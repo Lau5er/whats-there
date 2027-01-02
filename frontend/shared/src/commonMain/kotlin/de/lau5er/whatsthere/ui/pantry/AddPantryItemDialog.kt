@@ -50,18 +50,20 @@ import org.jetbrains.compose.resources.stringResource
 
 // What the add and edit dialogs hold while typing.
 @Stable
-private class PantryItemForm(name: String, quantity: String, target: String, storeId: String?, location: String?) {
+private class PantryItemForm(name: String, quantity: String, target: String, storeId: String?, location: String?, group: String = "") {
     var name by mutableStateOf(TextFieldValue(name))
     var quantity by mutableStateOf(TextFieldValue(quantity))
     var target by mutableStateOf(target)
     var storeId by mutableStateOf(storeId)
     var location by mutableStateOf(location)
+    var group by mutableStateOf(group)
 
     private val quantityValue get() = quantity.text.toIntOrNull()?.takeIf { it >= 0 }
     val isValid get() = name.text.isNotBlank() && quantityValue != null
 
-    fun confirm(onConfirm: (name: String, quantity: Int, targetQuantity: Int?, storeId: String?, location: String?) -> Unit) {
-        quantityValue?.let { onConfirm(name.text.trim(), it, target.toIntOrNull()?.takeIf { t -> t > 0 }, storeId, location) }
+    fun confirm(onConfirm: (String, Int, Int?, String?, String?, String?) -> Unit) {
+        val targetValue = target.toIntOrNull()?.takeIf { it > 0 }
+        quantityValue?.let { onConfirm(name.text.trim(), it, targetValue, storeId, location, group.trim().ifEmpty { null }) }
     }
 }
 
@@ -75,7 +77,8 @@ fun AddPantryItemDialog(
     stores: List<StoreWithLocations> = emptyList(),
     suggestNames: suspend (String) -> List<String> = { emptyList() },
     suggestedLocation: String? = null,
-    onConfirm: (name: String, quantity: Int, targetQuantity: Int?, storeId: String?, location: String?) -> Unit,
+    suggestGroups: suspend (String) -> List<String> = { emptyList() },
+    onConfirm: (name: String, quantity: Int, targetQuantity: Int?, storeId: String?, location: String?, groupName: String?) -> Unit,
     onDismiss: () -> Unit
 ) {
     // Quantity 1: you are holding it.
@@ -84,7 +87,7 @@ fun AddPantryItemDialog(
         suggestedName?.takeIf { it.isNotBlank() }?.let { form.name = form.name.copy(text = it) }
     }
     LaunchedEffect(suggestedLocation) { form.location = suggestedLocation }
-    PantryItemDialog(Res.string.add_to_pantry, Res.string.confirm, form, stores, { form.confirm(onConfirm) }, onDismiss) {
+    PantryItemDialog(Res.string.add_to_pantry, Res.string.confirm, form, stores, suggestGroups, { form.confirm(onConfirm) }, onDismiss) {
         ProductPreview(suggestedImageUrl, suggestedBrand, barcode, lookupMessage)
         if (barcode == null) PantryNameField(form) { NameSuggestions(form.name.text, suggestNames) { form.name = TextFieldValue(it) } }
         else PantryNameField(form)
@@ -95,16 +98,18 @@ fun AddPantryItemDialog(
 fun EditPantryItemDialog(
     item: PantryItem,
     stores: List<StoreWithLocations>,
-    onConfirm: (String, Int, Int?, String?, String?) -> Unit,
+    onConfirm: (String, Int, Int?, String?, String?, String?) -> Unit,
     onDismiss: () -> Unit,
     onScanBarcode: () -> Unit = {},
-    photos: ItemPhotoActions = ItemPhotoActions()
+    photos: ItemPhotoActions = ItemPhotoActions(),
+    suggestGroups: suspend (String) -> List<String> = { emptyList() }
 ) {
     val form = remember(item.id) {
-        PantryItemForm(item.name, item.quantity.toString(), item.targetQuantity?.toString().orEmpty(), item.storeId, item.location)
+        PantryItemForm(item.name, item.quantity.toString(), item.targetQuantity?.toString().orEmpty(), item.storeId, item.location,
+            item.groupName.orEmpty())
     }
     PantryItemDialog(
-        Res.string.edit_pantry_item, Res.string.save, form, stores, { form.confirm(onConfirm) }, onDismiss,
+        Res.string.edit_pantry_item, Res.string.save, form, stores, suggestGroups, { form.confirm(onConfirm) }, onDismiss,
         footer = {
             TextButton(onClick = onScanBarcode) {
                 Text(stringResource(if (item.barcode == null) Res.string.scan_to_link else Res.string.scan_to_replace))
@@ -123,6 +128,7 @@ private fun PantryItemDialog(
     confirmLabel: StringResource,
     form: PantryItemForm,
     stores: List<StoreWithLocations>,
+    suggestGroups: suspend (String) -> List<String>,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     footer: @Composable () -> Unit = {},
@@ -140,6 +146,7 @@ private fun PantryItemDialog(
             StorePicker(stores = stores, selectedStoreId = form.storeId, onStoreSelected = { form.storeId = it })
             SelectAllTextField(form.quantity, { form.quantity = it }, stringResource(Res.string.quantity), KeyboardType.Number)
             TargetQuantityField(form.target) { form.target = it }
+            GroupField(form.group, { form.group = it }, suggestGroups)
             LocationPicker(form.location, { form.location = it })
             footer()
         }
@@ -195,6 +202,20 @@ private fun SelectAllTextField(
         if (it.isFocused) onValueChange(value.copy(selection = TextRange(0, value.text.length)))
     }
 )
+
+// Optional: the product this is another brand of; their stock counts together.
+@Composable
+private fun GroupField(value: String, onValueChange: (String) -> Unit, suggest: suspend (String) -> List<String>) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(stringResource(Res.string.alternative_to)) },
+        supportingText = { Text(stringResource(Res.string.alternative_to_hint)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
+    NameSuggestions(value, suggest, onValueChange)
+}
 
 // Optional target quantity: below it, the server puts the shortfall on the shopping list.
 @Composable

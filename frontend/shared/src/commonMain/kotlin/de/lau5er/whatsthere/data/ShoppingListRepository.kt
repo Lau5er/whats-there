@@ -5,6 +5,7 @@ import de.lau5er.whatsthere.ioDispatcher
 import kotlin.uuid.Uuid
 
 import de.lau5er.whatsthere.data.local.AppDatabase
+import de.lau5er.whatsthere.data.local.PantryItemEntity
 import de.lau5er.whatsthere.data.local.ShoppingListItemEntity
 import de.lau5er.whatsthere.data.sync.Outbox
 import de.lau5er.whatsthere.network.model.PantryItemOp
@@ -89,10 +90,21 @@ class ShoppingListRepository(private val db: AppDatabase, private val outbox: Ou
         outbox.submit(ShoppingItemOp(opId = newOpId(), id = id, delete = true))
     }
 
-    suspend fun moveToPantry(itemId: String, householdId: String) = withContext(ioDispatcher) {
+    // The pantry items a shopping item can have been bought as, if it stands for a group of alternatives.
+    suspend fun alternativesFor(itemId: String, householdId: String): List<PantryItemEntity> = withContext(ioDispatcher) {
+        dao.getById(itemId)?.let { alternativesFor(it, householdId) }.orEmpty()
+    }
+
+    private suspend fun alternativesFor(item: ShoppingListItemEntity, householdId: String): List<PantryItemEntity> {
+        val group = item.restockForPantryItemId?.let { db.pantryItemDao().getById(it)?.groupName } ?: item.name
+        return db.pantryItemDao().allActive().filter { it.householdId == householdId && it.groupName.equals(group, ignoreCase = true) }
+    }
+
+    // [pantryItemId]: which alternative it is; otherwise the best match.
+    suspend fun moveToPantry(itemId: String, householdId: String, pantryItemId: String? = null) = withContext(ioDispatcher) {
         val item = dao.getById(itemId)?.takeIf { !it.isDeleted && it.isBought }
             ?: throw IllegalArgumentException("Tick the item off before adding it to the pantry.")
-        outbox.submit(pantryOpFor(item, householdId), ShoppingItemOp(opId = newOpId(), id = itemId, delete = true))
+        outbox.submit(pantryOpFor(item, householdId, pantryItemId), ShoppingItemOp(opId = newOpId(), id = itemId, delete = true))
     }
 
     suspend fun moveBoughtToPantry(listId: String, householdId: String): Int = withContext(ioDispatcher) {
@@ -101,11 +113,12 @@ class ShoppingListRepository(private val db: AppDatabase, private val outbox: Ou
         bought.size
     }
 
-    private suspend fun pantryOpFor(item: ShoppingListItemEntity, householdId: String): PantryItemOp {
+    private suspend fun pantryOpFor(item: ShoppingListItemEntity, householdId: String, pantryItemId: String?): PantryItemOp {
         val quantity = item.quantity.coerceAtLeast(1)
         // A restock item goes back to the pantry item it was created for, whatever its name became.
-        val match = item.restockForPantryItemId?.let { db.pantryItemDao().getById(it) }?.takeIf { !it.isDeleted }
+        val match = (pantryItemId ?: item.restockForPantryItemId)?.let { db.pantryItemDao().getById(it) }?.takeIf { !it.isDeleted }
             ?: db.pantryItemDao().findMatchingActive(householdId, item.name, item.barcode, item.storeId)
+            ?: alternativesFor(item, householdId).firstOrNull()
         return if (match != null) PantryItemOp(opId = newOpId(), id = match.id, quantityDelta = quantity)
         else PantryItemOp(
             opId = newOpId(), id = Uuid.random().toString(),

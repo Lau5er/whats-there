@@ -22,7 +22,7 @@ import androidx.sqlite.execSQL
         SyncMetaEntity::class,
         ProductCacheEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 @ConstructedBy(AppDatabaseConstructor::class)
@@ -77,4 +77,9 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
     override suspend fun migrate(connection: SQLiteConnection) = Unit
 }
 
-val MIGRATIONS = arrayOf(MIGRATION_7_8, MIGRATION_8_9)
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override suspend fun migrate(connection: SQLiteConnection) =
+        connection.execSQL("ALTER TABLE pantry_items ADD COLUMN groupName TEXT")
+}
+
+val MIGRATIONS = arrayOf(MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
