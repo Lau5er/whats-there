@@ -17,6 +17,8 @@
 #include "store.h"
 #include "update.h"
 
+#define REMOVED_RETRY_MS (5 * 60 * 1000) // perhaps the access comes back
+
 static const char *TAG = "panel";
 static QueueHandle_t setups;
 static TaskHandle_t sync_task;
@@ -116,6 +118,7 @@ static void run_setup(setup_t *setup, account_t *account, const char *code)
         } else {
             switch (api_register(setup, account)) {
                 case API_OK: save(setup, account); return;
+                case API_REMOVED:
                 case API_REJECTED: error = "Der Server lehnt den Einladungscode ab. Bitte mit einem neuen versuchen."; break;
                 case API_UNREACHABLE:
                     snprintf(unreachable, sizeof unreachable, "WLAN ist verbunden, aber der Server ist nicht erreichbar:\n%s\n(%s)",
@@ -196,13 +199,16 @@ static void sync_forever(const setup_t *setup, const account_t *account)
         api_result_t result = api_sync(setup, account, body, &answer);
         ui_lock();
         bool changed = true;
+        // Gone from the server, or a member of no household any more.
+        bool removed = result == API_REMOVED || (result == API_OK && !cJSON_GetArraySize(cJSON_GetObjectItem(answer, "households")));
+        if (result != API_UNREACHABLE) ui_removed(removed);
         if (result == API_OK) changed = store_apply(answer);
         else if (result == API_REJECTED) store_rejected();
         else changed = false;
         ui_home_update(changed, result == API_UNREACHABLE ? api_problem() : NULL);
         ui_unlock();
         cJSON_Delete(answer);
-        if (result != API_UNREACHABLE) {
+        if (result == API_OK || result == API_REJECTED) {
             cJSON_free(body);
             body = NULL;
         }
@@ -222,7 +228,7 @@ static void sync_forever(const setup_t *setup, const account_t *account)
             shown = false;
         }
 
-        uint32_t wait = ui_is_asleep() ? 5 * 60 * 1000 : 15 * 1000;
+        uint32_t wait = ui_is_blocked() ? REMOVED_RETRY_MS : ui_is_asleep() ? 5 * 60 * 1000 : 15 * 1000;
         if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait)))
             // Several taps in a row become one change; but not forever, others want to see it too.
             for (int i = 0; i < 5 && ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000)); i++) {}
@@ -262,10 +268,9 @@ void app_main(void)
         api_result_t result;
         while ((result = api_login(&setup, &account)) != API_OK) {
             update_confirm(false);
-            ui_status("Keine Verbindung", result == API_REJECTED
-                ? "Der Server lehnt das Konto des Panels ab. Neuer Versuch in 15 Sekunden."
-                : "WLAN oder Server antwortet nicht. Neuer Versuch in 15 Sekunden.");
-            vTaskDelay(pdMS_TO_TICKS(15000));
+            if (result == API_REMOVED) ui_status("Dieses Panel wurde entfernt", "Es hat keinen Zugriff mehr. Zum Weiterbenutzen neu einrichten.");
+            else ui_status("Keine Verbindung", "WLAN oder Server antwortet nicht. Neuer Versuch in 15 Sekunden.");
+            vTaskDelay(pdMS_TO_TICKS(result == API_REMOVED ? REMOVED_RETRY_MS : 15000));
         }
     } else {
         run_setup(&setup, &account, code);

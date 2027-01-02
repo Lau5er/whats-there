@@ -268,7 +268,7 @@ static api_result_t result_of(int status)
 }
 
 // Signing in and registering both answer with tokens. The refresh token is not needed: the panel has its password.
-static api_result_t sign_in(const setup_t *setup, const char *path, cJSON *body)
+static api_result_t sign_in(const setup_t *setup, const char *path, cJSON *body, api_result_t unauthorized)
 {
     char *json = cJSON_PrintUnformatted(body);
     cJSON_Delete(body);
@@ -280,7 +280,7 @@ static api_result_t sign_in(const setup_t *setup, const char *path, cJSON *body)
     const char *token = cJSON_GetStringValue(cJSON_GetObjectItem(answer, "accessToken"));
     if (token) strlcpy(access_token, token, sizeof access_token);
     cJSON_Delete(answer);
-    return result_of(status);
+    return status == 401 ? unauthorized : result_of(status);
 }
 
 static cJSON *credentials(const account_t *account)
@@ -297,7 +297,7 @@ api_result_t api_register(const setup_t *setup, const account_t *account)
     cJSON *body = credentials(account);
     cJSON_AddStringToObject(body, "inviteCode", setup->invite);
     cJSON_AddBoolToObject(body, "isPanel", true); // the server never makes it an admin
-    return sign_in(setup, "/api/v1/auth/register", body);
+    return sign_in(setup, "/api/v1/auth/register", body, API_REJECTED);
 }
 
 const char *api_problem(void)
@@ -307,7 +307,7 @@ const char *api_problem(void)
 
 api_result_t api_login(const setup_t *setup, const account_t *account)
 {
-    return sign_in(setup, "/api/v1/auth/login", credentials(account));
+    return sign_in(setup, "/api/v1/auth/login", credentials(account), API_REMOVED);
 }
 
 api_result_t api_sync(const setup_t *setup, const account_t *account, const char *body, cJSON **answer)
@@ -315,6 +315,7 @@ api_result_t api_sync(const setup_t *setup, const account_t *account, const char
     int status = access_token[0] ? post(setup, "/api/v1/sync", body, answer) : 401;
     if (status == 401) { // the token lasts half an hour
         api_result_t signed_in = api_login(setup, account);
+        if (signed_in == API_REMOVED) return API_REMOVED;
         if (signed_in != API_OK) return API_UNREACHABLE; // the changes must not be dropped for that
         status = post(setup, "/api/v1/sync", body, answer);
     }

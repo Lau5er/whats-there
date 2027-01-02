@@ -159,8 +159,8 @@ void ui_scan(const char *scanned)
     static int64_t seen;
     static char last[16];
     ui_lock();
-    // An update restarts the panel: what is booked now would be lost.
-    if (ui_home_ready() && !ui_is_updating()) {
+    // During an update or without access to the household, what is booked would be lost.
+    if (ui_home_ready() && !ui_is_blocked()) {
         int64_t now = esp_timer_get_time();
         bool again = !strcmp(last, scanned) && now - seen < SAME_US;
         seen = now;

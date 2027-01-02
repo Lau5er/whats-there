@@ -257,9 +257,24 @@ lv_obj_t *ui_cover(void)
 
 static bool updating;
 
-bool ui_is_updating(void)
+static lv_obj_t *removed_page;
+
+bool ui_is_blocked(void)
 {
-    return updating;
+    return updating || removed_page;
+}
+
+void ui_removed(bool removed)
+{
+    if (!removed) {
+        if (removed_page) lv_obj_delete(removed_page);
+        removed_page = NULL;
+    } else if (!removed_page) {
+        removed_page = ui_cover();
+        lv_obj_set_style_text_color(ui_text(removed_page, "Dieses Panel wurde entfernt", &font_28), WARNING, 0);
+        ui_text(removed_page, "Es hat keinen Zugriff mehr auf den Haushalt. Zum Weiterbenutzen neu einrichten.", &font_24);
+        ui_button(removed_page, "Neu einrichten (halten)", LV_EVENT_LONG_PRESSED, ui_on_reset, NULL);
+    }
 }
 
 void ui_update(const char *text, int percent)

@@ -19,7 +19,8 @@ typedef struct {
     char device_key[41];
 } account_t;
 
-typedef enum { API_OK, API_REJECTED, API_UNREACHABLE } api_result_t;
+// API_REMOVED: the panel's user no longer exists, or not with this password.
+typedef enum { API_OK, API_REJECTED, API_REMOVED, API_UNREACHABLE } api_result_t;
 
 // main.c: checks the values and hands them to the main task; false if something is missing or too long.
 bool setup_submit(const char *ssid, const char *wifi_password, const char *server, const char *invite);
@@ -56,7 +57,8 @@ void ui_networks(const char *names);
 void ui_status(const char *title, const char *detail);
 // A page over everything else, with a bar if percent is not -1; text NULL closes it.
 void ui_update(const char *text, int percent);
-bool ui_is_updating(void);
+void ui_removed(bool removed); // the same for a panel that no longer has access; holding the lock
+bool ui_is_blocked(void); // one of these pages is open: nothing can be booked now
 
 // ui_home.c
 void ui_home(const char *account, const char *server);
